@@ -193,9 +193,6 @@
         <mxCell id="cgv_02_cb_14" value="Tất cả thể loại" style="strokeWidth=1;shadow=0;dashed=0;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=34;html=1;shape=mxgraph.mockup.forms.comboBox;mainText=;fontSize=12;fontColor=#0f172a;strokeColor=#64748b;fillColor=#e2e8f0;fillColor2=#cbd5e1;" vertex="1" parent="1">
           <mxGeometry x="822" y="104" width="190" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_02_btn_15" value="Xóa lọc" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
-          <mxGeometry x="1028" y="104" width="106" height="30" as="geometry" />
-        </mxCell>
         <mxCell id="cgv_02_box_16" value="&lt;b&gt;Hôm nay 30/11&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#334155;strokeColor=#64748b;strokeWidth=1.1;fontColor=#ffffff;fontSize=11.5;align=center;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="44" y="148" width="138" height="30" as="geometry" />
         </mxCell>
@@ -280,7 +277,7 @@
         <mxCell id="cgv_02_box_43" value="[ Poster Phim ]" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#94a3b8;strokeWidth=1.2;fontColor=#64748b;fontSize=11;align=center;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="60" y="544" width="96" height="124" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_02_txt_44" value="&lt;b&gt;PH03 · Dune: Phần Hai (C13)&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;fillColor=none;strokeColor=none;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=top;spacingLeft=0;spacingRight=4;spacingTop=2;spacingBottom=2;" vertex="1" parent="1">
+        <mxCell id="cgv_02_txt_44" value="&lt;b&gt;Dune: Phần Hai · C13&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;fillColor=none;strokeColor=none;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=top;spacingLeft=0;spacingRight=4;spacingTop=2;spacingBottom=2;" vertex="1" parent="1">
           <mxGeometry x="174" y="544" width="700" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_02_txt_45" value="166 phút · Khoa học viễn tưởng · Khởi chiếu: 08/11/2026" style="text;html=1;whiteSpace=wrap;fillColor=none;strokeColor=none;fontColor=#475569;fontSize=11.5;align=left;verticalAlign=top;spacingLeft=0;spacingRight=4;spacingTop=2;spacingBottom=2;" vertex="1" parent="1">
@@ -1103,9 +1100,6 @@
         <mxCell id="cgv_07_cb_13" value="Loại ưu đãi: Tất cả" style="strokeWidth=1;shadow=0;dashed=0;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=34;html=1;shape=mxgraph.mockup.forms.comboBox;mainText=;fontSize=12;fontColor=#0f172a;strokeColor=#64748b;fillColor=#e2e8f0;fillColor2=#cbd5e1;" vertex="1" parent="1">
           <mxGeometry x="622" y="104" width="220" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_07_btn_14" value="Xóa lọc" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
-          <mxGeometry x="856" y="104" width="100" height="30" as="geometry" />
-        </mxCell>
         <mxCell id="cgv_07_box_15" value="" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#64748b;strokeWidth=1.2;fontColor=#0f172a;fontSize=12;align=center;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="44" y="148" width="610" height="492" as="geometry" />
         </mxCell>
@@ -1518,11 +1512,8 @@
         <mxCell id="cgv_09_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;POS BÁN VÉ TẠI QUẦY (NHÂN VIÊN BÁN VÉ)&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1180" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_09_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_09_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="946" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_09_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1100" y="672" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_09_box_5" value="&lt;b&gt;Bán vé tại quầy&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#334155;strokeColor=#94a3b8;strokeWidth=1;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="228.75" height="32" as="geometry" />
@@ -1850,11 +1841,8 @@
         <mxCell id="cgv_10_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;POS BÁN VÉ — BẮP NƯỚC (F&amp;amp;B) &amp;amp; HOÀN VÉ TẠI QUẦY&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1320" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_10_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_10_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="1086" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_10_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1240" y="672" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_10_box_5" value="Bán vé tại quầy" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1;fontColor=#334155;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="263.75" height="32" as="geometry" />
@@ -2059,11 +2047,8 @@
         <mxCell id="cgv_11_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;POS BÁN VÉ — MỞ CA / ĐÓNG CA &amp;amp; LẬP BIÊN BẢN GIAO CA&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1180" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_11_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_11_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="946" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_11_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1100" y="692" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_11_box_5" value="Bán vé tại quầy" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1;fontColor=#334155;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="228.75" height="32" as="geometry" />
@@ -2307,11 +2292,8 @@
         <mxCell id="cgv_12_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;SOÁT VÉ CỬA PHÒNG CHIẾU (QR CHECK-IN)&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1140" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_12_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_12_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="906" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_12_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="592" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_12_box_5" value="&lt;b&gt;Soát vé QR&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#334155;strokeColor=#94a3b8;strokeWidth=1;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="291.6666666666667" height="32" as="geometry" />
@@ -2543,11 +2525,8 @@
         <mxCell id="cgv_13_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;QUẢN LÝ RẠP — QUẢN LÝ PHIM &amp;amp; LẬP LỊCH CHIẾU&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1140" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_13_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_13_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="906" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_13_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="602" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_13_box_5" value="&lt;b&gt;Phim &amp;amp; Lịch chiếu&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#334155;strokeColor=#94a3b8;strokeWidth=1;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="175.0" height="32" as="geometry" />
@@ -2791,11 +2770,8 @@
         <mxCell id="cgv_14_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;QUẢN LÝ RẠP — PHÒNG CHIẾU &amp;amp; THIẾT LẬP SƠ ĐỒ GHẾ&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1180" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_14_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_14_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="946" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_14_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1100" y="672" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_14_box_5" value="Phim &amp;amp; Lịch chiếu" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1;fontColor=#334155;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="183.0" height="32" as="geometry" />
@@ -3123,11 +3099,8 @@
         <mxCell id="cgv_15_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;QUẢN LÝ RẠP — THIẾT LẬP BẢNG GIÁ VÉ, COMBO F&amp;amp;B &amp;amp; VOUCHER&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1320" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_15_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_15_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="1086" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_15_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1240" y="672" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_15_box_5" value="Phim &amp;amp; Lịch chiếu" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1;fontColor=#334155;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="211.0" height="32" as="geometry" />
@@ -3482,11 +3455,8 @@
         <mxCell id="cgv_16_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;QUẢN LÝ &amp;amp; QUẢN TRỊ HỆ THỐNG — HỘI VIÊN, NHÂN VIÊN &amp;amp; PHÂN QUYỀN&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1320" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_16_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_16_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="1086" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_16_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1240" y="672" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_16_box_5" value="Phim &amp;amp; Lịch chiếu" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1;fontColor=#334155;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="211.0" height="32" as="geometry" />
@@ -3760,11 +3730,8 @@
         <mxCell id="cgv_17_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;KẾ TOÁN &amp;amp; QUẢN LÝ RẠP — ĐỐI SOÁT DOANH THU &amp;amp; THỐNG KÊ LẤP ĐẦY&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1320" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_17_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_17_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="1086" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_17_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1240" y="732" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_17_box_5" value="Phim &amp;amp; Lịch chiếu" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;strokeWidth=1;fontColor=#334155;fontSize=12;align=center;verticalAlign=middle;spacingLeft=0;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20.0" y="58" width="211.0" height="32" as="geometry" />
@@ -4038,11 +4005,8 @@
         <mxCell id="cgv_18_box_2" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;CÁC HỘP THOẠI ĐỐI THOẠI &amp;amp; CẢNH BÁO NGHIỆP VỤ (CGV CINEMAS)&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="1140" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="cgv_18_btn_3" value="← Cổng vận hành" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+        <mxCell id="cgv_18_btn_3" value="Trang khách hàng ↗" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#0f172a;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="906" y="26" width="144" height="26" as="geometry" />
-        </mxCell>
-        <mxCell id="cgv_18_btn_4" value="? Trợ giúp" style="strokeWidth=1.2;shadow=0;dashed=0;align=center;verticalAlign=middle;html=1;shape=mxgraph.mockup.buttons.button;buttonStyle=round;mainText=;fontSize=12;fontStyle=1;fontColor=#334155;fillColor=#f1f5f9;strokeColor=#94a3b8;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="1052" width="88" height="26" as="geometry" />
         </mxCell>
         <mxCell id="cgv_18_alrt_5" value="&lt;b&gt;Xác nhận Hoàn vé / Hủy đơn&lt;/b&gt;" style="strokeWidth=1.5;shadow=0;dashed=0;align=left;verticalAlign=top;spacingTop=5;spacingLeft=12;html=1;shape=mxgraph.mockup.containers.alertBox;mainText=;subText=;buttonText=;strokeColor=#475569;strokeColor2=#334155;strokeColor3=#cbd5e1;fillColor=#ffffff;fontColor=#0f172a;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="48" y="78" width="520" height="225" as="geometry" />
