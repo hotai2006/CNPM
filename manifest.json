@@ -1,0 +1,18 @@
+{
+  "name": "CGV Cinemas — Simple Design System Port (18 Screens)",
+  "id": "cgv-ooad-sds-wireframe-importer-n11",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "permissions": [
+    "teamlibrary"
+  ],
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  }
+}
