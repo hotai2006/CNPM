@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\DonHang;
 use App\Models\Phim;
 use App\Models\PhongChieu;
+use App\Models\RapChieu;
 use App\Models\SuatChieu;
 use App\Models\ThamSo;
+use App\Models\Ve;
 use App\Repositories\BangGiaKhuyenMaiRepository;
 use App\Repositories\KhachHangRepository;
 use App\Repositories\PhimRepository;
@@ -29,11 +32,11 @@ class CinemaAdminService
     ) {}
 
     /**
-     * Kiểm tra xung đột lịch chiếu theo RB1 & tương thích định dạng thiết bị phòng (UC24, UC25).
+     * Kiểm tra xung đột lịch chiếu theo RB1 & tương thích định dạng thiết bị phòng (UC24, UC25, VH01).
      *
      * @return array{ok: bool, message: string, conflict: ?SuatChieu, start: Carbon, end: Carbon}
      */
-    public function validateSchedule(string $maPhim, string $maPhong, string $ngayChieu, string $gioBatDau): array
+    public function validateSchedule(string $maPhim, string $maPhong, string $ngayChieu, string $gioBatDau, ?string $excludeMaSuat = null): array
     {
         $movie = $this->phimRepo->findOrFail($maPhim);
         $room = $this->roomRepo->findRoomWithSeats($maPhong);
@@ -42,10 +45,10 @@ class CinemaAdminService
         $cleanupMinutes = ThamSo::intValue('KHOANG_DON_PHONG', 15);
 
         $normalizedDate = str_contains($ngayChieu, '/')
-            ? Carbon::createFromFormat('d/m/Y', trim($ngayChieu))->format('Y-m-d')
+            ? Carbon::createFromFormat('d/m/Y', trim($ngayChieu), 'Asia/Ho_Chi_Minh')->format('Y-m-d')
             : trim($ngayChieu);
 
-        $start = Carbon::parse($normalizedDate.' '.trim($gioBatDau));
+        $start = Carbon::parse($normalizedDate.' '.trim($gioBatDau), 'Asia/Ho_Chi_Minh');
         $end = $start->copy()->addMinutes((int) $movie->thoi_luong + $adMinutes);
 
         // Kiểm tra tương thích định dạng phòng (Bảng 2.18)
@@ -60,7 +63,7 @@ class CinemaAdminService
             ];
         }
 
-        $conflict = $this->showtimeRepo->findConflictingShowtime($room->ma_phong, $start, $end, $cleanupMinutes);
+        $conflict = $this->showtimeRepo->findConflictingShowtime($room->ma_phong, $start, $end, $cleanupMinutes, $excludeMaSuat);
         if ($conflict) {
             $cTitle = $conflict->phim?->ten_phim ?? 'suất khác';
 
@@ -82,16 +85,34 @@ class CinemaAdminService
         ];
     }
 
-    public function publishShowtime(string $maPhim, string $maPhong, string $ngayChieu, string $gioBatDau): SuatChieu
-    {
+    public function publishShowtime(
+        string $maPhim,
+        string $maPhong,
+        string $ngayChieu,
+        string $gioBatDau,
+        ?string $dinhDangChieu = null,
+        string $trangThai = 'Mở bán'
+    ): SuatChieu {
         $check = $this->validateSchedule($maPhim, $maPhong, $ngayChieu, $gioBatDau);
         if (! $check['ok']) {
             throw new RuntimeException($check['message']);
         }
 
         $room = $this->roomRepo->findRoomWithSeats($maPhong);
-        $fmt = $room->dinh_dang_phong === '2D' ? '2D Phụ đề' : $room->dinh_dang_phong;
-        $basePrice = $this->pricingRepo->resolveSeatPrice('VIP', $room->dinh_dang_phong, 'Cuối tuần', 'Sau 17:00', 135000);
+        $fmt = trim((string) $dinhDangChieu) !== ''
+            ? trim((string) $dinhDangChieu)
+            : ($room->dinh_dang_phong === '2D' ? '2D Phụ đề' : $room->dinh_dang_phong);
+        $dayType = $check['start']->isWeekend() ? 'Cuối tuần' : 'Ngày thường';
+        $timeSlot = $check['start']->hour < 17 ? 'Trước 17:00' : 'Sau 17:00';
+        $basePrice = $this->pricingRepo->resolveSeatPrice(
+            'VIP',
+            $fmt,
+            $dayType,
+            $timeSlot,
+            135000,
+            null,
+            $check['start']->format('Y-m-d')
+        );
         $nextNum = SuatChieu::count() + 101;
         $code = 'SC-'.$nextNum;
         while (SuatChieu::find($code)) {
@@ -109,7 +130,59 @@ class CinemaAdminService
             'ket_thuc' => $check['end'],
             'dinh_dang_chieu' => $fmt,
             'gia_co_ban' => $basePrice,
-            'trang_thai' => 'Mở bán',
+            'trang_thai' => $trangThai,
+        ]);
+    }
+
+    public function updateShowtime(
+        string $maSuat,
+        string $maPhim,
+        string $maPhong,
+        string $ngayChieu,
+        string $gioBatDau,
+        ?string $dinhDangChieu = null,
+        string $trangThai = 'Mở bán'
+    ): SuatChieu {
+        $check = $this->validateSchedule($maPhim, $maPhong, $ngayChieu, $gioBatDau, $maSuat);
+        if (! $check['ok']) {
+            throw new RuntimeException($check['message']);
+        }
+
+        $room = $this->roomRepo->findRoomWithSeats($maPhong);
+        $fmt = trim((string) $dinhDangChieu) !== ''
+            ? trim((string) $dinhDangChieu)
+            : ($room->dinh_dang_phong === '2D' ? '2D Phụ đề' : $room->dinh_dang_phong);
+
+        return $this->showtimeRepo->updateShowtime($maSuat, [
+            'ma_phim' => $maPhim,
+            'ma_phong' => $maPhong,
+            'ngay_chieu' => $check['start']->format('Y-m-d'),
+            'bat_dau' => $check['start'],
+            'ket_thuc' => $check['end'],
+            'dinh_dang_chieu' => $fmt,
+            'trang_thai' => $trangThai,
+        ]);
+    }
+
+    public function saveCinema(array $input): RapChieu
+    {
+        $maRap = trim((string) ($input['ma_rap'] ?? ''));
+        if ($maRap === '') {
+            $next = RapChieu::count() + 1;
+            $maRap = 'RAP'.str_pad((string) $next, 2, '0', STR_PAD_LEFT);
+            while (RapChieu::find($maRap)) {
+                $next++;
+                $maRap = 'RAP'.str_pad((string) $next, 2, '0', STR_PAD_LEFT);
+            }
+        }
+
+        return $this->roomRepo->upsertCinema([
+            'ma_rap' => $maRap,
+            'ten_rap' => trim((string) $input['ten_rap']),
+            'thanh_pho' => trim((string) ($input['thanh_pho'] ?? 'TP. Hồ Chí Minh')),
+            'dia_chi' => trim((string) ($input['dia_chi'] ?? 'Đang cập nhật địa chỉ')),
+            'so_dien_thoai' => trim((string) ($input['so_dien_thoai'] ?? '19006017')),
+            'phu_thu_rap' => (int) ($input['phu_thu_rap'] ?? 0),
         ]);
     }
 
@@ -156,24 +229,35 @@ class CinemaAdminService
             ? Carbon::createFromFormat('d/m/Y', trim($input['ngay_khoi_chieu']))->format('Y-m-d')
             : $input['ngay_khoi_chieu'];
 
-        $status = str_contains($input['trang_thai'], 'Sắp')
+        $status = str_contains((string) $input['trang_thai'], 'Sắp')
             ? 'Sắp chiếu'
-            : (str_contains($input['trang_thai'], 'Ngừng') ? 'Ngừng chiếu' : 'Đang chiếu');
+            : (str_contains((string) $input['trang_thai'], 'Ngừng') ? 'Ngừng chiếu' : 'Đang chiếu');
+
+        $rawFormats = $input['dinh_dang_ho_tro'] ?? null;
+        if (is_string($rawFormats)) {
+            $formats = array_values(array_filter(array_map('trim', explode(',', $rawFormats))));
+        } elseif (is_array($rawFormats)) {
+            $formats = array_values(array_filter(array_map('trim', $rawFormats)));
+        } else {
+            $formats = $existing?->dinh_dang_ho_tro ?? ['2D Phụ đề', '3D', 'IMAX', '4DX'];
+        }
 
         return $this->phimRepo->upsert([
             'ma_phim' => $maPhim,
             'ten_phim' => $input['ten_phim'],
-            'tagline' => $existing?->tagline ?? 'Trải nghiệm điện ảnh đỉnh cao tại CGV.',
-            'tom_tat' => $existing?->tom_tat ?? 'Tác phẩm mới cập nhật trong hệ thống CGV Cinemas.',
+            'tagline' => trim((string) ($input['tagline'] ?? '')) ?: ($existing?->tagline ?? 'Trải nghiệm điện ảnh đỉnh cao tại CGV.'),
+            'tom_tat' => trim((string) ($input['tom_tat'] ?? '')) ?: ($existing?->tom_tat ?? 'Tác phẩm mới cập nhật trong hệ thống CGV Cinemas.'),
             'the_loai' => $input['the_loai'],
             'thoi_luong' => max(1, (int) preg_replace('/\D/', '', (string) $input['thoi_luong'])),
             'nhan_do_tuoi' => $input['nhan_do_tuoi'],
+            'ngon_ngu' => trim((string) ($input['ngon_ngu'] ?? '')) ?: ($existing?->ngon_ngu ?? 'Phụ đề Tiếng Việt'),
             'ngay_khoi_chieu' => $release,
             'dao_dien' => $existing?->dao_dien ?? 'Đang cập nhật',
             'dien_vien' => $existing?->dien_vien ?? 'Đang cập nhật',
-            'dinh_dang_ho_tro' => $existing?->dinh_dang_ho_tro ?? ['2D Phụ đề', 'IMAX'],
+            'dinh_dang_ho_tro' => $formats,
             'poster' => $existing?->poster ?? '/images/lat-mat-8-poster.jpg',
             'hero' => $existing?->hero ?? '/images/lat-mat-8-hero.jpg',
+            'trailer_url' => array_key_exists('trailer_url', $input) ? $input['trailer_url'] : $existing?->trailer_url,
             'trailer_duration' => $existing?->trailer_duration ?? '02:00',
             'trang_thai' => $status,
         ]);
@@ -199,24 +283,223 @@ class CinemaAdminService
     }
 
     /**
-     * Số liệu báo cáo & tỷ lệ lấp đầy cho trang quản trị báo cáo (UC36, UC37, UC38).
+     * Số liệu báo cáo, lọc theo rạp/ngày/ca/kênh bán và tra mã đơn chờ từ DB thực (VH04).
      *
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function buildReportAnalytics(): array
+    public function buildReportAnalytics(array $filters = []): array
     {
+        $cinemaFilter = trim((string) ($filters['cinema'] ?? 'ALL'));
+        $shiftFilter = trim((string) ($filters['shift'] ?? 'Tất cả các ca'));
+        $channelFilter = trim((string) ($filters['channel'] ?? 'ALL'));
+        $dateFrom = $this->showtimeRepo->normalizeDateYmd($filters['date_from'] ?? ($filters['date'] ?? null));
+        $dateTo = $this->showtimeRepo->normalizeDateYmd($filters['date_to'] ?? ($filters['date'] ?? null));
+        $pendingQuery = mb_strtolower(trim((string) ($filters['pending_q'] ?? '')));
+
+        $orders = DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'nhanVien.rapChieu', 'ves', 'giaoDichs'])
+            ->orderByDesc('thoi_gian_tao')
+            ->get();
+
+        $matchesOrder = function (DonHang $don) use ($cinemaFilter, $shiftFilter, $channelFilter, $dateFrom, $dateTo): bool {
+            $rapObj = $don->suatChieu?->phongChieu?->rapChieu ?? $don->nhanVien?->rapChieu;
+            $rapName = $rapObj?->ten_rap ?? 'CGV Hùng Vương Plaza';
+            $rapCode = $rapObj?->ma_rap ?? 'RAP01';
+
+            if ($cinemaFilter !== '' && strtoupper($cinemaFilter) !== 'ALL' && $cinemaFilter !== 'Tất cả rạp') {
+                if ($rapName !== $cinemaFilter && $rapCode !== $cinemaFilter) {
+                    return false;
+                }
+            }
+
+            if ($channelFilter !== '' && strtoupper($channelFilter) !== 'ALL' && $channelFilter !== 'Tất cả kênh') {
+                if ($don->kenh_ban !== $channelFilter) {
+                    return false;
+                }
+            }
+
+            $createdVn = ($don->thoi_gian_tao ?? $don->created_at)?->copy()->timezone('Asia/Ho_Chi_Minh');
+            if ($createdVn) {
+                $dYmd = $createdVn->format('Y-m-d');
+                if ($dateFrom && $dYmd < $dateFrom) {
+                    return false;
+                }
+                if ($dateTo && $dYmd > $dateTo) {
+                    return false;
+                }
+
+                if ($shiftFilter === 'Ca sáng' && $createdVn->hour >= 14) {
+                    return false;
+                }
+                if ($shiftFilter === 'Ca tối' && $createdVn->hour < 14) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+        $filteredOrders = $orders->filter($matchesOrder)->values();
+        $settledOrders = $filteredOrders->filter(fn (DonHang $d) => in_array($d->trang_thai, ['Đã thanh toán', 'Đã hủy'], true))->values();
+
+        $pendingOrders = $orders->filter(function (DonHang $d) use ($cinemaFilter, $pendingQuery): bool {
+            if (! in_array($d->trang_thai, ['Chờ thanh toán', 'Chờ cổng thanh toán'], true)) {
+                return false;
+            }
+            $rapObj = $d->suatChieu?->phongChieu?->rapChieu;
+            if ($pendingQuery !== '') {
+                $hay = mb_strtolower(
+                    $d->ma_don.' '.($d->ma_tra_cuu_cong ?? '').' '.($d->ten_nguoi_giu ?? '').' '.($d->email_nhan_ve ?? '').' '.($d->ma_ve_hien_thi ?? '')
+                );
+                if (! str_contains($hay, $pendingQuery)) {
+                    return false;
+                }
+            } elseif ($cinemaFilter !== '' && strtoupper($cinemaFilter) !== 'ALL' && $cinemaFilter !== 'Tất cả rạp') {
+                if ($rapObj && $rapObj->ten_rap !== $cinemaFilter && $rapObj->ma_rap !== $cinemaFilter) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        $grossRevenue = 0;
+        $ticketRevenue = 0;
+        $comboRevenue = 0;
+        $discountTotal = 0;
+        $refundTotal = 0;
+        $refundCount = 0;
+        $onlineRevenue = 0;
+        $onlineCount = 0;
+        $posRevenue = 0;
+        $posCount = 0;
+        $ticketsSold = 0;
+        $movieTotals = [];
+
+        foreach ($settledOrders as $o) {
+            if ($o->trang_thai === 'Đã hủy') {
+                $refundedAmt = (int) ($o->so_tien_da_hoan ?: $o->tong_thanh_toan);
+                $refundTotal += $refundedAmt;
+                $refundCount++;
+                continue;
+            }
+
+            $paidAmt = (int) $o->tong_thanh_toan;
+            $grossRevenue += $paidAmt;
+            $ticketRevenue += (int) $o->tong_tien_ve;
+            $comboRevenue += (int) $o->tong_tien_combo;
+            $discountTotal += (int) $o->tien_giam_gia;
+
+            $seatCount = $o->ves->whereIn('trang_thai', ['Đã bán', 'Đã sử dụng'])->count()
+                ?: ($o->ghe_tom_tat ? count(array_filter(explode(',', (string) $o->ghe_tom_tat))) : 0);
+            $ticketsSold += $seatCount;
+
+            if ($o->kenh_ban === 'Quầy') {
+                $posRevenue += $paidAmt;
+                $posCount++;
+            } else {
+                $onlineRevenue += $paidAmt;
+                $onlineCount++;
+            }
+
+            $mvName = $o->suatChieu?->phim?->ten_phim ?? ($o->tong_tien_ve > 0 ? 'Vé lẻ' : 'Bắp nước F&B');
+            $movieTotals[$mvName] = ($movieTotals[$mvName] ?? 0) + $paidAmt;
+        }
+
+        $netRevenue = max(0, $grossRevenue - $refundTotal);
+
+        // Lấp đầy theo phòng lọc theo rạp
+        $showtimes = SuatChieu::with(['phongChieu.rapChieu', 'ves'])
+            ->get()
+            ->filter(function (SuatChieu $st) use ($cinemaFilter, $dateFrom, $dateTo): bool {
+                $rap = $st->phongChieu?->rapChieu;
+                if ($cinemaFilter !== '' && strtoupper($cinemaFilter) !== 'ALL' && $cinemaFilter !== 'Tất cả rạp') {
+                    if ($rap?->ten_rap !== $cinemaFilter && $rap?->ma_rap !== $cinemaFilter) {
+                        return false;
+                    }
+                }
+                if ($dateFrom && $st->ngay_chieu->format('Y-m-d') < $dateFrom) {
+                    return false;
+                }
+                if ($dateTo && $st->ngay_chieu->format('Y-m-d') > $dateTo) {
+                    return false;
+                }
+
+                return true;
+            });
+
+        $byRoom = $showtimes->groupBy('ma_phong');
+        $roomOccupancy = [];
+        $totalSeatsAvailAll = 0;
+        $totalSeatsSoldAll = 0;
+        foreach ($byRoom as $roomCode => $roomShows) {
+            $firstRoom = $roomShows->first()->phongChieu;
+            $roomShowsCount = $roomShows->count();
+            $roomCap = 0;
+            $roomSold = 0;
+            $roomRev = 0;
+            foreach ($roomShows as $st) {
+                $roomCap += $st->ves->count() ?: (int) ($firstRoom?->so_ghe ?? 0);
+                $soldSt = $st->ves->whereIn('trang_thai', ['Đã bán', 'Đã sử dụng']);
+                $roomSold += $soldSt->count();
+                $roomRev += (int) $soldSt->sum('gia_ban');
+            }
+            $totalSeatsAvailAll += $roomCap;
+            $totalSeatsSoldAll += $roomSold;
+            $pct = $roomCap > 0 ? round(($roomSold / $roomCap) * 100, 1) : 0.0;
+            $roomOccupancy[] = [
+                'name' => $roomCode.' · '.($firstRoom?->dinh_dang_phong ?? '2D'),
+                'shows' => $roomShowsCount.' suất',
+                'sold' => number_format($roomSold, 0, ',', '.'),
+                'percent' => $pct,
+                'revenue' => \App\Support\CgvFormat::vnd($roomRev),
+                'detail' => "{$roomSold} vé / {$roomShowsCount} suất ({$firstRoom?->rapChieu?->ten_rap})",
+                'highlight' => $pct >= 20.0,
+            ];
+        }
+        usort($roomOccupancy, fn ($a, $b) => $b['percent'] <=> $a['percent']);
+        $avgOccupancy = $totalSeatsAvailAll > 0 ? round(($totalSeatsSoldAll / $totalSeatsAvailAll) * 100, 1) : 0.0;
+
+        $colors = ['bg-[#D92D43]', 'bg-[#1F2436]', 'bg-[#262B3D]', 'bg-[#A9B2C6]'];
+        arsort($movieTotals);
+        $chartBars = [];
+        $cIdx = 0;
+        foreach (array_slice($movieTotals, 0, 4, true) as $label => $amt) {
+            $chartBars[] = [
+                'label' => $label,
+                'value' => round($amt / 1000, 1),
+                'rawVnd' => $amt,
+                'color' => $colors[$cIdx % 4],
+            ];
+            $cIdx++;
+        }
+        if (count($chartBars) === 0) {
+            $chartBars = [
+                ['label' => 'Chưa có giao dịch', 'value' => 0, 'rawVnd' => 0, 'color' => 'bg-[#A9B2C6]'],
+            ];
+        }
+
         return [
-            'chartBars' => [
-                ['label' => 'Lật Mặt 8', 'value' => 820, 'color' => 'bg-[#D92D43]'],
-                ['label' => 'Dune: P2', 'value' => 590, 'color' => 'bg-[#1F2436]'],
-                ['label' => 'Kung Fu 4', 'value' => 440, 'color' => 'bg-[#262B3D]'],
-                ['label' => 'Bắp nước', 'value' => 310, 'color' => 'bg-[#A9B2C6]'],
+            'kpis' => [
+                'grossRevenue' => $grossRevenue,
+                'ticketRevenue' => $ticketRevenue,
+                'comboRevenue' => $comboRevenue,
+                'discountTotal' => $discountTotal,
+                'refundTotal' => $refundTotal,
+                'refundCount' => $refundCount,
+                'netRevenue' => $netRevenue,
+                'ticketsSold' => $ticketsSold,
+                'onlineRevenue' => $onlineRevenue,
+                'onlineCount' => $onlineCount,
+                'posRevenue' => $posRevenue,
+                'posCount' => $posCount,
+                'showtimeCount' => $showtimes->count(),
+                'avgOccupancy' => $avgOccupancy,
             ],
-            'roomOccupancy' => [
-                ['name' => 'P03 · IMAX', 'shows' => '90 suất', 'sold' => '8.420', 'percent' => 78.0, 'revenue' => '940.000.000 đ', 'detail' => '8.420 vé / 90 suất', 'highlight' => true],
-                ['name' => 'P01 · 2D', 'shows' => '110 suất', 'sold' => '5.120', 'percent' => 69.5, 'revenue' => '485.000.000 đ', 'detail' => '5.120 vé / 110 suất', 'highlight' => false],
-                ['name' => 'P04 · 4DX', 'shows' => '65 suất', 'sold' => '2.880', 'percent' => 68.2, 'revenue' => '425.000.000 đ', 'detail' => '2.880 vé / 65 suất', 'highlight' => false],
-            ],
+            'transactions' => $settledOrders,
+            'pendingOrders' => $pendingOrders,
+            'chartBars' => $chartBars,
+            'roomOccupancy' => array_slice($roomOccupancy, 0, 6),
         ];
     }
 }

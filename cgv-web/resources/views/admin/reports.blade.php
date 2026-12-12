@@ -7,56 +7,68 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Nắm số liệu. Ra quyết định.</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Báo cáo tháng 11/2026 · {{ $cinemaFilter }}</p>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Đối soát thực tế từ CSDL · {{ $cinemaFilter === 'ALL' ? 'Tất cả rạp' : $cinemaFilter }} · {{ $shiftFilter }} · {{ $channelFilter === 'ALL' ? 'Mọi kênh bán' : $channelFilter }}
+            </p>
         </div>
 
         <div class="flex items-center gap-2.5">
-            <button type="button" onclick="window.cgvToast('Đã đối chiếu tự động 265 suất chiếu & 2 biên bản ca.', 'info')" class="h-9 px-4 rounded-lg bg-white border border-slate-200 text-xs font-semibold cursor-pointer">
-                Đối chiếu số liệu
-            </button>
-            <a href="{{ route('admin.reports.export') }}" class="h-9 px-4 rounded-lg bg-white border border-slate-200 text-xs font-semibold inline-flex items-center">
-                Xuất Excel
+            <a href="{{ route('admin.reports.export', ['cinema' => $cinemaFilter, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'shift' => $shiftFilter, 'channel' => $channelFilter]) }}" class="h-9 px-4 rounded-lg bg-white border border-slate-200 text-xs font-semibold inline-flex items-center">
+                Xuất CSV / Excel
                 <x-icon name="download" class="size-3.5 ml-1.5" />
             </a>
-            <button type="button" onclick="window.print(); window.cgvToast('Đang tạo bản in PDF báo cáo tháng 11/2026...', 'success')" class="h-9 px-4 rounded-lg bg-white border border-slate-200 text-xs font-semibold inline-flex items-center cursor-pointer">
+            <button type="button" onclick="window.print(); window.cgvToast('Đang tạo bản in PDF báo cáo...', 'success')" class="h-9 px-4 rounded-lg bg-white border border-slate-200 text-xs font-semibold inline-flex items-center cursor-pointer">
                 Xuất PDF
                 <x-icon name="download" class="size-3.5 ml-1.5" />
             </button>
         </div>
     </div>
 
-    <form method="GET" action="{{ route('admin.reports') }}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <select name="range" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option value="01/11 – 30/11/2026" {{ $dateRange === '01/11 – 30/11/2026' ? 'selected' : '' }}>01/11 – 30/11/2026</option>
-            <option value="01/10 – 31/10/2026" {{ $dateRange === '01/10 – 31/10/2026' ? 'selected' : '' }}>01/10 – 31/10/2026</option>
+    <form method="GET" action="{{ route('admin.reports') }}" class="grid grid-cols-1 md:grid-cols-6 gap-2.5">
+        <select name="cinema" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <option value="ALL" @selected($cinemaFilter === 'ALL')>Tất cả rạp</option>
+            @foreach ($cinemas ?? [] as $rap)
+                <option value="{{ $rap->ten_rap }}" @selected($cinemaFilter === $rap->ten_rap || $cinemaFilter === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
+            @endforeach
         </select>
-        <select name="shift" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option value="Ca tối" {{ $shiftFilter === 'Ca tối' ? 'selected' : '' }}>Ca tối</option>
-            <option value="Ca sáng" {{ $shiftFilter === 'Ca sáng' ? 'selected' : '' }}>Ca sáng</option>
-            <option value="Tất cả các ca" {{ $shiftFilter === 'Tất cả các ca' ? 'selected' : '' }}>Tất cả các ca</option>
+        <input type="date" name="date_from" value="{{ $dateFrom }}" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none" />
+        <input type="date" name="date_to" value="{{ $dateTo }}" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none" />
+        <select name="shift" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <option value="Tất cả các ca" @selected($shiftFilter === 'Tất cả các ca')>Tất cả các ca</option>
+            <option value="Ca sáng" @selected($shiftFilter === 'Ca sáng')>Ca sáng (&lt; 14:00)</option>
+            <option value="Ca tối" @selected($shiftFilter === 'Ca tối')>Ca tối (≥ 14:00)</option>
         </select>
-        <select name="cinema" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option value="CGV Hùng Vương Plaza" {{ $cinemaFilter === 'CGV Hùng Vương Plaza' ? 'selected' : '' }}>CGV Hùng Vương Plaza</option>
-            <option value="CGV Crescent Mall" {{ $cinemaFilter === 'CGV Crescent Mall' ? 'selected' : '' }}>CGV Crescent Mall</option>
+        <select name="channel" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <option value="ALL" @selected($channelFilter === 'ALL')>Tất cả kênh bán</option>
+            <option value="Trực tuyến" @selected($channelFilter === 'Trực tuyến')>Trực tuyến (Online)</option>
+            <option value="Quầy" @selected($channelFilter === 'Quầy')>Tại quầy (POS)</option>
         </select>
+        <button type="submit" class="h-10 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
+            Lọc báo cáo
+        </button>
     </form>
 
-    {{-- 3 KPI Cards --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    {{-- 4 KPI Cards từ CSDL thực --}}
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-            <p class="text-[11px] text-slate-400">Doanh thu vé theo phòng</p>
-            <p class="text-2xl font-extrabold text-[#141620] tabular-nums">1.850.000.000 đ</p>
-            <p class="text-[11px] text-slate-400">265 suất chiếu</p>
+            <p class="text-[11px] text-slate-400">Doanh thu thuần (Gross − Hoàn)</p>
+            <p id="report-net-revenue" class="text-2xl font-extrabold text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($kpis['netRevenue']) }}</p>
+            <p class="text-[11px] text-slate-400">Thu gộp {{ \App\Support\CgvFormat::vnd($kpis['grossRevenue']) }}</p>
         </div>
         <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <p class="text-[11px] text-slate-400">Tổng số vé đã bán</p>
-            <p class="text-2xl font-extrabold text-[#141620] tabular-nums">16.420 vé</p>
-            <p class="text-[11px] text-slate-400">Online &amp; tại quầy</p>
+            <p class="text-2xl font-extrabold text-[#141620] tabular-nums">{{ number_format($kpis['ticketsSold'], 0, ',', '.') }} vé</p>
+            <p class="text-[11px] text-slate-400">Online {{ $kpis['onlineCount'] }} đơn · Quầy {{ $kpis['posCount'] }} đơn</p>
         </div>
         <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-            <p class="text-[11px] text-slate-400">Tỷ lệ lấp đầy trung bình</p>
-            <p class="text-2xl font-extrabold text-[#141620] tabular-nums">72,5%</p>
-            <p class="text-[11px] text-slate-400">Theo báo cáo phòng chiếu</p>
+            <p class="text-[11px] text-slate-400">Online vs Quầy (POS)</p>
+            <p class="text-sm font-extrabold text-[#141620] tabular-nums">Online: {{ \App\Support\CgvFormat::vnd($kpis['onlineRevenue']) }}</p>
+            <p class="text-sm font-extrabold text-[#1F7A47] tabular-nums">Quầy: {{ \App\Support\CgvFormat::vnd($kpis['posRevenue']) }}</p>
+        </div>
+        <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <p class="text-[11px] text-slate-400">Hoàn vé &amp; Lấp đầy</p>
+            <p class="text-xl font-extrabold text-[#C6283B] tabular-nums">-{{ \App\Support\CgvFormat::vnd($kpis['refundTotal']) }}</p>
+            <p class="text-[11px] text-slate-400">{{ $kpis['refundCount'] }} lượt hoàn · {{ str_replace('.', ',', number_format($kpis['avgOccupancy'], 1)) }}% lấp đầy</p>
         </div>
     </div>
 
@@ -65,12 +77,13 @@
         <div class="rounded-2xl bg-white p-5 flex flex-col justify-between gap-5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex items-center justify-between">
                 <h2 class="text-base font-bold text-[#141620]">Doanh thu theo phim &amp; F&amp;B</h2>
-                <span class="text-[11px] text-slate-400">Triệu đồng</span>
+                <span class="text-[11px] text-slate-400">Nghìn đồng</span>
             </div>
 
+            @php $maxChart = max(1, collect($chartBars)->max('value') ?? 1); @endphp
             <div class="grid grid-cols-4 gap-4 sm:gap-6 items-end h-[210px] pt-6 px-2">
                 @foreach ($chartBars as $bar)
-                    @php $heightPct = round(($bar['value'] / 850) * 100); @endphp
+                    @php $heightPct = max(8, round(($bar['value'] / $maxChart) * 100)); @endphp
                     <div class="flex flex-col items-center justify-end h-full gap-2 group">
                         <span class="text-xs font-bold text-[#141620] tabular-nums">{{ $bar['value'] }}</span>
                         <div style="height: {{ $heightPct }}%" class="w-full max-w-[78px] rounded-xl transition-opacity group-hover:opacity-90 {{ $bar['color'] }}"></div>
@@ -143,11 +156,11 @@
             <div class="space-y-1.5 pt-2 text-xs">
                 <div class="flex justify-between text-slate-500">
                     <span>Doanh thu vé (quầy + online)</span>
-                    <span class="font-bold text-[#141620]">31.200.000 đ</span>
+                    <span class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($kpis['ticketRevenue']) }}</span>
                 </div>
                 <div class="flex justify-between text-slate-500">
-                    <span>Doanh thu F&amp;B trong ca</span>
-                    <span class="font-bold text-[#141620]">11.300.000 đ</span>
+                    <span>Doanh thu F&amp;B trong bộ lọc</span>
+                    <span class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($kpis['comboRevenue']) }}</span>
                 </div>
             </div>
         </div>
@@ -205,6 +218,67 @@
         @endif
     </div>
 
+    {{-- Tra cứu đơn chờ thanh toán / chờ đối soát cổng + Chi tiết giao dịch thực tế (VH04) --}}
+    <div class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
+        <div id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+            <h2 class="text-base font-bold text-[#141620]">Chi tiết giao dịch khớp báo cáo ({{ $transactions->count() }} đơn)</h2>
+            <table class="w-full text-left border-collapse min-w-[600px]">
+                <thead>
+                    <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
+                        <th class="py-2 px-3 font-medium">Mã đơn</th>
+                        <th class="py-2 px-3 font-medium">Kênh / Rạp</th>
+                        <th class="py-2 px-3 font-medium">Phương thức</th>
+                        <th class="py-2 px-3 font-medium text-right">Thực thu / Hoàn</th>
+                        <th class="py-2 px-3 font-medium text-right">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach ($transactions->take(25) as $tx)
+                        @php $isRef = $tx->trang_thai === 'Đã hủy'; @endphp
+                        <tr>
+                            <td class="py-2 px-3 text-xs font-bold text-[#141620]">{{ $tx->ma_don }}</td>
+                            <td class="py-2 px-3 text-xs text-slate-600">{{ $tx->kenh_ban }} · {{ $tx->suatChieu?->phongChieu?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza' }}</td>
+                            <td class="py-2 px-3 text-xs text-slate-600">{{ $tx->phuong_thuc }}</td>
+                            <td class="py-2 px-3 text-xs font-bold text-right tabular-nums {{ $isRef ? 'text-[#C6283B]' : 'text-[#141620]' }}">
+                                {{ $isRef ? '-'.\App\Support\CgvFormat::vnd($tx->so_tien_da_hoan ?: $tx->tong_thanh_toan) : \App\Support\CgvFormat::vnd($tx->tong_thanh_toan) }}
+                            </td>
+                            <td class="py-2 px-3 text-[11px] font-semibold text-right">{{ $tx->trang_thai }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        <div id="pending-order-lookup" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <h2 class="text-base font-bold text-[#141620]">Tra mã đơn chờ thanh toán / đối soát cổng</h2>
+            <form method="GET" action="{{ route('admin.reports') }}" class="flex gap-2">
+                <input type="hidden" name="cinema" value="{{ $cinemaFilter }}" />
+                <input type="hidden" name="shift" value="{{ $shiftFilter }}" />
+                <input type="hidden" name="channel" value="{{ $channelFilter }}" />
+                <input name="pending_q" value="{{ $pendingQuery ?? '' }}" placeholder="Nhập mã đơn (DH...) hoặc mã tra cứu cổng..." class="flex-1 h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                <button type="submit" class="h-9 px-3.5 rounded-lg bg-[#141620] text-white text-xs font-semibold cursor-pointer">Tra cứu</button>
+            </form>
+            <div class="divide-y divide-slate-100 max-h-[260px] overflow-y-auto text-xs">
+                @forelse ($pendingOrders ?? [] as $po)
+                    <div class="py-2.5 flex items-center justify-between gap-2">
+                        <div>
+                            <p class="font-bold text-[#141620]">{{ $po->ma_don }} · {{ $po->ten_nguoi_giu }}</p>
+                            <p class="text-[11px] text-slate-500">
+                                Cổng: {{ $po->ma_tra_cuu_cong ?: 'Chưa tạo' }} · Ghế: {{ $po->ghe_tom_tat ?: '—' }}
+                            </p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($po->tong_thanh_toan) }}</p>
+                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800">{{ $po->trang_thai }}</span>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-slate-400 py-3">Không có đơn chờ phù hợp từ khóa.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
     <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
         <h2 class="text-base font-bold text-[#141620]">Doanh thu &amp; tỷ lệ lấp đầy theo phòng chiếu</h2>
         <table class="w-full text-left border-collapse min-w-[540px]">
@@ -228,11 +302,11 @@
                     </tr>
                 @endforeach
                 <tr class="bg-[#F8F9FC]">
-                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">Tổng cộng</td>
-                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">265 suất</td>
-                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620] tabular-nums">16.420</td>
-                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">72,5%</td>
-                    <td class="py-2.5 px-3 text-xs font-extrabold text-right text-[#141620] tabular-nums">1.850.000.000 đ</td>
+                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">Tổng cộng (theo bộ lọc)</td>
+                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">{{ $kpis['showtimeCount'] }} suất</td>
+                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620] tabular-nums">{{ $kpis['ticketsSold'] }}</td>
+                    <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">{{ str_replace('.', ',', number_format($kpis['avgOccupancy'], 1)) }}%</td>
+                    <td class="py-2.5 px-3 text-xs font-extrabold text-right text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($kpis['netRevenue']) }}</td>
                 </tr>
             </tbody>
         </table>

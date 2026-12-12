@@ -106,6 +106,120 @@
             </div>
         </form>
     </div>
+
+    {{-- VH05 · Kiểm kê combo & kho nguyên liệu (Lab CNPM) --}}
+    @if (! empty($inventory))
+    <section id="vh05-inventory-section" class="space-y-4 pt-2 border-t border-slate-200">
+        <div>
+            <h2 class="text-lg font-bold tracking-tight text-[#141620]">Kho nguyên liệu &amp; Kiểm kê combo cuối ca (VH05)</h2>
+            <p class="text-xs text-slate-500">Định lượng theo combo, nhập kho, xuất tự động theo đơn bán và đối chiếu tồn sổ (= Tồn đầu + Nhập − Xuất) với tồn thực tế.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
+            <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+                <h3 class="text-sm font-bold text-[#141620]">Bảng tồn kho theo ca</h3>
+                <table class="w-full text-left border-collapse min-w-[520px]">
+                    <thead>
+                        <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
+                            <th class="py-2 px-3 font-medium">Mã / Nguyên liệu</th>
+                            <th class="py-2 px-3 font-medium text-right">Tồn đầu</th>
+                            <th class="py-2 px-3 font-medium text-right">Nhập</th>
+                            <th class="py-2 px-3 font-medium text-right">Xuất bán</th>
+                            <th class="py-2 px-3 font-medium text-right">Tồn sổ cuối ca</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($inventory['materials'] as $nl)
+                            <tr data-inventory-material="{{ $nl->ma_nl }}">
+                                <td class="py-2.5 px-3 text-xs font-semibold text-[#141620]">{{ $nl->ma_nl }} · {{ $nl->ten_nl }} ({{ $nl->don_vi }})</td>
+                                <td class="py-2.5 px-3 text-xs text-right tabular-nums">{{ $nl->ton_dau_ca }}</td>
+                                <td class="py-2.5 px-3 text-xs text-right tabular-nums text-[#1F7A47]">+{{ $nl->nhap_trong_ca }}</td>
+                                <td class="py-2.5 px-3 text-xs text-right tabular-nums text-[#C6283B]">-{{ $nl->xuat_trong_ca }}</td>
+                                <td class="py-2.5 px-3 text-xs font-extrabold text-right tabular-nums text-[#141620]">{{ $nl->ton_so_cuoi_ca }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+
+                <div class="pt-2 space-y-2">
+                    <h4 class="text-xs font-bold text-[#141620]">Biên bản kiểm kê cuối ca gần nhất</h4>
+                    <div class="divide-y divide-slate-100 text-xs">
+                        @forelse ($inventory['audits'] as $au)
+                            <div class="py-2 flex flex-wrap items-center justify-between gap-2">
+                                <span><strong>{{ $au->ma_kiem_ke }}</strong> · {{ $au->nguyenLieu?->ten_nl }} · Sổ {{ $au->ton_so_cuoi_ca }} / Thực tế {{ $au->ton_thuc_te }}</span>
+                                <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ (int) $au->chenh_lech === 0 ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
+                                    {{ $au->trang_thai }} ({{ $au->chenh_lech > 0 ? '+'.$au->chenh_lech : $au->chenh_lech }})
+                                </span>
+                            </div>
+                        @empty
+                            <p class="text-[11px] text-slate-400">Chưa có biên bản kiểm kê kho cuối ca nào.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                {{-- Nhập kho --}}
+                <form method="POST" action="{{ route('ops.concessions.stock_in') }}" class="rounded-2xl bg-white p-4 space-y-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                    @csrf
+                    <h3 class="text-xs font-bold text-[#141620]">1. Nhập kho nguyên liệu trong ca</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select name="ma_nl" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                            @foreach ($inventory['materials'] as $nl)
+                                <option value="{{ $nl->ma_nl }}">{{ $nl->ma_nl }} · {{ $nl->ten_nl }}</option>
+                            @endforeach
+                        </select>
+                        <input name="so_luong" type="number" min="1" value="500" placeholder="Số lượng nhập" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    </div>
+                    <input name="ghi_chu" placeholder="Ghi chú phiếu nhập..." class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <button type="submit" class="w-full h-9 rounded-lg bg-[#141620] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                        Ghi nhận nhập kho
+                    </button>
+                </form>
+
+                {{-- Định lượng combo --}}
+                <form method="POST" action="{{ route('ops.concessions.recipe') }}" class="rounded-2xl bg-white p-4 space-y-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                    @csrf
+                    <h3 class="text-xs font-bold text-[#141620]">2. Định lượng nguyên liệu theo combo</h3>
+                    <div class="grid grid-cols-3 gap-2">
+                        <select name="ma_combo" class="h-9 px-2 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                            @foreach ($inventory['combos'] as $cb)
+                                <option value="{{ $cb->ma_combo }}">{{ $cb->ten_combo }}</option>
+                            @endforeach
+                        </select>
+                        <select name="ma_nl" class="h-9 px-2 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                            @foreach ($inventory['materials'] as $nl)
+                                <option value="{{ $nl->ma_nl }}">{{ $nl->ma_nl }} ({{ $nl->don_vi }})</option>
+                            @endforeach
+                        </select>
+                        <input name="so_luong_can" type="number" min="1" value="150" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    </div>
+                    <button type="submit" class="w-full h-9 rounded-lg bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                        Lưu định lượng combo
+                    </button>
+                </form>
+
+                {{-- Kiểm kê thực tế cuối ca --}}
+                <form method="POST" action="{{ route('ops.concessions.audit') }}" class="rounded-2xl bg-white p-4 space-y-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                    @csrf
+                    <h3 class="text-xs font-bold text-[#141620]">3. Kiểm kê thực tế cuối ca</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select name="ma_nl" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                            @foreach ($inventory['materials'] as $nl)
+                                <option value="{{ $nl->ma_nl }}">{{ $nl->ma_nl }} · Tồn sổ {{ $nl->ton_so_cuoi_ca }}</option>
+                            @endforeach
+                        </select>
+                        <input name="ton_thuc_te" type="number" min="0" value="{{ $inventory['materials']->first()?->ton_so_cuoi_ca ?? 0 }}" placeholder="Tồn thực tế" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    </div>
+                    <input name="ghi_chu" placeholder="Ghi chú kiểm kê / nguyên nhân chênh lệch..." class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <button type="submit" class="w-full h-9 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
+                        Chốt kiểm kê cuối ca
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+    @endif
 </div>
 @endsection
 

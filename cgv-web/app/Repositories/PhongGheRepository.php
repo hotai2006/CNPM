@@ -17,9 +17,15 @@ class PhongGheRepository
         return RapChieu::orderBy('ma_rap')->get();
     }
 
-    public function allRooms(?string $search = null): Collection
+    public function upsertCinema(array $data): RapChieu
     {
-        return PhongChieu::with('ghes')
+        return RapChieu::updateOrCreate(['ma_rap' => $data['ma_rap']], $data);
+    }
+
+    public function allRooms(?string $search = null, ?string $cinemaId = null): Collection
+    {
+        return PhongChieu::with(['ghes', 'rapChieu'])
+            ->when($cinemaId && $cinemaId !== 'ALL', fn ($q) => $q->where('ma_rap', $cinemaId))
             ->when($search, function ($q) use ($search) {
                 $term = '%'.trim($search).'%';
                 $q->where(fn ($sub) => $sub->where('ma_phong', 'like', $term)

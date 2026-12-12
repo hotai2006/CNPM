@@ -333,6 +333,7 @@ class PayosService
                 'voucher_code' => $voucher,
                 'redeem_points' => $redeem,
                 'payment_method' => $draft['paymentMethod'] ?? 'VietQR / Ngân hàng (payOS)',
+                'hold_order_id' => $draft['holdOrderId'] ?? null,
                 'is_pos' => false,
                 'amount' => $amount,
                 'payos' => collect($res['data'])->except('qrSvg')->all(),
@@ -385,6 +386,7 @@ class PayosService
                     'voucher_code' => $context['voucher_code'] ?? '',
                     'redeem_points' => (bool) ($context['redeem_points'] ?? false),
                     'payment_method' => $context['payment_method'] ?? 'VietQR / Ngân hàng (payOS)',
+                    'hold_order_id' => $context['hold_order_id'] ?? null,
                     'is_pos' => (bool) ($context['is_pos'] ?? false),
                     'payment_reference' => $reference,
                 ]);

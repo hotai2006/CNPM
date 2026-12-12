@@ -24,9 +24,19 @@
     <div class="grid grid-cols-1 lg:grid-cols-[1.5fr_0.95fr] gap-5 items-start">
         <div class="space-y-4">
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-                <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold {{ $eligible ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
-                    {{ $eligible ? '✓ Đủ điều kiện hoàn' : '✕ Không đủ điều kiện hoàn' }}
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold {{ $eligible ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
+                        {{ $eligible ? '✓ Đủ điều kiện hoàn' : '✕ Không đủ điều kiện hoàn' }}
+                    </span>
+                    @if (! empty($ticket->yeu_cau_ho_tro) || ! empty($ticket->ma_yeu_cau))
+                        <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">
+                            {{ $ticket->ma_yeu_cau ? $ticket->ma_yeu_cau.' · ' : '' }}{{ $ticket->trang_thai_ho_tro ?? 'Đang chờ xử lý' }}: {{ $ticket->yeu_cau_ho_tro }}
+                        </span>
+                    @endif
+                </div>
+                @if (! $eligible && ! empty($ineligibleReason))
+                    <p class="text-xs font-semibold text-[#C6283B]">Lý do: {{ $ineligibleReason }}</p>
+                @endif
 
                 <div class="space-y-1">
                     <h2 class="text-xl font-extrabold text-[#141620]">{{ $ticket->suatChieu?->phim?->ten_phim ?? 'Vé xem phim' }}</h2>
@@ -42,7 +52,7 @@
                 <div class="pt-3 flex items-center justify-between text-xs">
                     <div>
                         <p class="text-slate-500">Trạng thái soát vé</p>
-                        <p class="text-[11px] text-slate-400 mt-1">Trước giờ chiếu từ 2 giờ · Phí hoàn 0 đ</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Trước giờ chiếu từ {{ $minRefundHours ?? 2 }} giờ · Phí hoàn 0 đ</p>
                     </div>
                     <span class="font-bold {{ $eligible ? 'text-[#1F7A47]' : 'text-[#C6283B]' }}">
                         {{ $ticketStatus === 'Sắp chiếu' ? 'Chưa sử dụng' : $ticketStatus }}
@@ -59,6 +69,28 @@
                 </div>
                 <p class="pt-2 text-[11px] text-slate-400">Chỉ xác nhận sau khi đã đối chiếu thông tin với khách.</p>
             </div>
+
+            <form method="POST" action="{{ route('ops.refund.support') }}" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                @csrf
+                <input type="hidden" name="code" value="{{ $ticket->ma_don }}" />
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-[#141620]">Cập nhật tiến độ yêu cầu hỗ trợ (LS03)</h3>
+                    @if ($ticket->ma_yeu_cau)
+                        <span class="text-xs font-bold text-[#D92D43]">{{ $ticket->ma_yeu_cau }}</span>
+                    @endif
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-[0.9fr_1.4fr_auto] gap-2.5">
+                    <select name="trang_thai_ho_tro" class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        @foreach (['Đang chờ xử lý', 'Đang tiếp nhận', 'Đã giải quyết', 'Đã hoàn tiền', 'Từ chối'] as $stOpt)
+                            <option value="{{ $stOpt }}" @selected(($ticket->trang_thai_ho_tro ?? 'Đang chờ xử lý') === $stOpt)>{{ $stOpt }}</option>
+                        @endforeach
+                    </select>
+                    <input name="phan_hoi_ho_tro" value="{{ $ticket->phan_hoi_ho_tro ?? '' }}" placeholder="Ghi chú phản hồi gửi khách..." class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <button type="submit" class="h-9 px-4 rounded-lg bg-[#141620] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                        Cập nhật hỗ trợ
+                    </button>
+                </div>
+            </form>
         </div>
 
         <form method="POST" action="{{ route('ops.refund.post') }}" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
@@ -85,18 +117,24 @@
 
             <div class="space-y-2 py-3 text-xs">
                 <div class="flex justify-between">
-                    <span class="text-slate-500">Tiền vé gốc</span>
-                    <span class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($ticket->tong_tien_ve) }}</span>
+                    <span class="text-slate-500">Tổng đã thanh toán</span>
+                    <span class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($ticket->tong_thanh_toan ?: $ticket->tong_tien_ve) }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Phí hoàn vé</span>
                     <span class="font-bold text-[#141620]">0 đ</span>
                 </div>
+                @if ((int) $ticket->so_tien_da_hoan > 0)
+                    <div class="flex justify-between text-[#1F7A47]">
+                        <span>Đã hoàn trước đó</span>
+                        <span class="font-bold">{{ \App\Support\CgvFormat::vnd($ticket->so_tien_da_hoan) }}</span>
+                    </div>
+                @endif
             </div>
 
             <div class="space-y-1">
                 <p class="text-xs font-medium text-slate-500">Số tiền hoàn trả</p>
-                <p class="text-3xl font-extrabold text-[#1F7A47] tabular-nums">{{ \App\Support\CgvFormat::vnd($ticket->tong_tien_ve) }}</p>
+                <p class="text-3xl font-extrabold text-[#1F7A47] tabular-nums">{{ \App\Support\CgvFormat::vnd($refundAmount ?? ($ticket->tong_thanh_toan ?: $ticket->tong_tien_ve)) }}</p>
                 <p class="text-[11px] text-slate-400 leading-relaxed pt-1">Xác nhận sẽ hoàn tiền và trả ghế về sơ đồ còn trống.</p>
             </div>
 
@@ -109,6 +147,33 @@
             </button>
         </form>
     </div>
+    @endif
+
+    @if (($supportOrders ?? collect())->isNotEmpty())
+        <div id="ops-support-queue" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <h2 class="text-sm font-bold text-[#141620]">Yêu cầu hỗ trợ khách hàng gần đây</h2>
+            <div class="divide-y divide-slate-100">
+                @foreach ($supportOrders as $so)
+                    <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div class="space-y-0.5">
+                            <p class="font-bold text-[#141620]">
+                                {{ $so->ma_yeu_cau ?? 'HT-ĐƠN' }} · Đơn {{ $so->ma_don }} · {{ $so->khachHang?->ho_ten ?? $so->ten_nguoi_giu ?? 'Khách hàng' }}
+                            </p>
+                            <p class="text-slate-600">{{ $so->yeu_cau_ho_tro }}</p>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800">{{ $so->trang_thai_ho_tro ?? 'Đang chờ xử lý' }}</span>
+                            @if ((int) $so->so_tien_da_hoan > 0)
+                                <span class="font-bold text-[#1F7A47]">{{ \App\Support\CgvFormat::vnd($so->so_tien_da_hoan) }}</span>
+                            @endif
+                            <a href="{{ route('ops.refund', ['q' => $so->ma_don]) }}" class="h-7 px-3 rounded-lg bg-[#F2F4F8] hover:bg-slate-200 text-[#141620] font-semibold inline-flex items-center">
+                                Xử lý
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
     @endif
 </div>
 @endsection

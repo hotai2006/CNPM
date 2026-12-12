@@ -6,11 +6,13 @@ use App\Models\BangGia;
 use App\Models\BienBanBanGiaoCa;
 use App\Models\ChiTietCombo;
 use App\Models\Combo;
+use App\Models\DinhLuongCombo;
 use App\Models\DonHang;
 use App\Models\Ghe;
 use App\Models\GiaoDichThanhToan;
 use App\Models\KhachHang;
 use App\Models\LichSuDiem;
+use App\Models\NguyenLieu;
 use App\Models\NhanVien;
 use App\Models\NhatKySoatVe;
 use App\Models\PhanQuyen;
@@ -22,6 +24,7 @@ use App\Models\ThamSo;
 use App\Models\TheHoiVien;
 use App\Models\Ve;
 use App\Models\Voucher;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -48,27 +51,45 @@ class CgvDatabaseSeeder extends Seeder
             ]);
         }
 
-        // 2. Cụm rạp
+        // 2. Cụm rạp (đa khu vực: TP. Hồ Chí Minh, Hà Nội, Đà Nẵng, Cần Thơ; phụ thu/ưu đãi theo cụm rạp cho GH05)
         $raps = [
-            ['RAP01', 'CGV Hùng Vương Plaza', 'TP. Hồ Chí Minh', '126 Hồng Bàng, Phường 12, Quận 5, TP.HCM', '19006017'],
-            ['RAP02', 'CGV Crescent Mall', 'TP. Hồ Chí Minh', '101 Tôn Dật Tiên, Quận 7, TP.HCM', '19006017'],
-            ['RAP03', 'CGV Vincom Đồng Khởi', 'TP. Hồ Chí Minh', '72 Lê Thánh Tôn, Quận 1, TP.HCM', '19006017'],
+            ['RAP01', 'CGV Hùng Vương Plaza', 'TP. Hồ Chí Minh', '126 Hồng Bàng, Phường 12, Quận 5, TP.HCM', '19006017', 0],
+            ['RAP02', 'CGV Crescent Mall', 'TP. Hồ Chí Minh', '101 Tôn Dật Tiên, Quận 7, TP.HCM', '19006017', 0],
+            ['RAP03', 'CGV Vincom Đồng Khởi', 'TP. Hồ Chí Minh', '72 Lê Thánh Tôn, Quận 1, TP.HCM', '19006017', 10000],
+            ['RAP04', 'CGV Vincom Bà Triệu', 'Hà Nội', '191 Bà Triệu, Hai Bà Trưng, Hà Nội', '19006017', 0],
+            ['RAP05', 'CGV Vĩnh Trung Plaza', 'Đà Nẵng', '255-257 Hùng Vương, Thanh Khê, Đà Nẵng', '19006017', -10000],
+            ['RAP06', 'CGV Sense City Cần Thơ', 'Cần Thơ', '01 Đại lộ Hòa Bình, Ninh Kiều, Cần Thơ', '19006017', 0],
         ];
-        foreach ($raps as [$id, $ten, $city, $addr, $phone]) {
+        foreach ($raps as [$id, $ten, $city, $addr, $phone, $cinemaSurcharge]) {
             RapChieu::updateOrCreate(['ma_rap' => $id], [
                 'ten_rap' => $ten,
                 'thanh_pho' => $city,
                 'dia_chi' => $addr,
                 'so_dien_thoai' => $phone,
+                'phu_thu_rap' => $cinemaSurcharge,
             ]);
         }
 
-        // 3. Phòng chiếu & Sơ đồ ghế
+        $nowVn = Carbon::now('Asia/Ho_Chi_Minh');
+        $today = $nowVn->copy()->startOfDay();
+        $tomorrow = $today->copy()->addDay();
+        $dayAfter = $today->copy()->addDays(2);
+        $yesterday = $today->copy()->subDay();
+
+        // 3. Phòng chiếu & Sơ đồ ghế (đầy đủ 6 cụm rạp với kích thước sơ đồ khác nhau cho RP03)
         $rooms = [
             ['P01', 'RAP01', 'Phòng 01', '2D', 10, 12, 'Hoạt động', []],
             ['P02', 'RAP01', 'Phòng 02', '3D', 9, 10, 'Hoạt động', []],
             ['P03', 'RAP01', 'Phòng 03', 'IMAX', 10, 12, 'Hoạt động', ['E3']],
             ['P04', 'RAP01', 'Phòng 04', '4DX', 8, 10, 'Bảo trì ghế E3', ['E3']],
+            ['P05', 'RAP02', 'Phòng 05 · Crescent', '2D', 8, 10, 'Hoạt động', []],
+            ['P06', 'RAP02', 'Phòng 06 · Crescent IMAX', 'IMAX', 8, 10, 'Hoạt động', []],
+            ['P07', 'RAP03', 'Phòng 07 · Đồng Khởi', '2D', 8, 10, 'Hoạt động', []],
+            ['P08', 'RAP03', 'Phòng 08 · Đồng Khởi 3D', '3D', 8, 10, 'Hoạt động', []],
+            ['P09', 'RAP04', 'Phòng 09 · Bà Triệu 2D', '2D', 9, 11, 'Hoạt động', []],
+            ['P10', 'RAP05', 'Phòng 10 · Vĩnh Trung 2D', '2D', 7, 9, 'Hoạt động', []],
+            ['P11', 'RAP01', 'Phòng 11 · Hùng Vương Gold', '2D', 6, 8, 'Hoạt động', []],
+            ['P12', 'RAP06', 'Phòng 12 · Sense City', '2D', 6, 8, 'Hoạt động', []],
         ];
         $letters = 'ABCDEFGHIJ';
         foreach ($rooms as [$maPhong, $maRap, $tenPhong, $dinhDang, $rows, $cols, $status, $maint]) {
@@ -104,7 +125,7 @@ class CgvDatabaseSeeder extends Seeder
             }
         }
 
-        // 4. Phim (chuẩn nhãn Luật Điện ảnh 2022: P, K, T13, T16, T18, C)
+        // 4. Phim (chuẩn nhãn Luật Điện ảnh 2022: P, K, T13, T16, T18, C; đủ Đang chiếu, Sắp chiếu, có/thiếu trailer)
         $movies = [
             [
                 'ma_phim' => 'PH01',
@@ -114,12 +135,14 @@ class CgvDatabaseSeeder extends Seeder
                 'the_loai' => 'Tâm lý, Hành động',
                 'thoi_luong' => 132,
                 'nhan_do_tuoi' => 'T16',
-                'ngay_khoi_chieu' => '2026-11-20',
+                'ngon_ngu' => 'Tiếng Việt · Phụ đề Tiếng Anh',
+                'ngay_khoi_chieu' => $today->copy()->subDays(10)->toDateString(),
                 'dao_dien' => 'Lý Hải',
                 'dien_vien' => 'Quốc Cường, Minh Khuê, Võ Thành Tâm',
-                'dinh_dang_ho_tro' => ['2D Phụ đề', 'IMAX', '4DX'],
+                'dinh_dang_ho_tro' => ['2D Phụ đề', '3D', 'IMAX', '4DX'],
                 'poster' => '/images/lat-mat-8-poster.jpg',
                 'hero' => '/images/lat-mat-8-hero.jpg',
+                'trailer_url' => 'https://www.youtube.com/embed/r9SHyC3SKJ0',
                 'trailer_duration' => '02:15',
                 'trang_thai' => 'Đang chiếu',
             ],
@@ -131,12 +154,14 @@ class CgvDatabaseSeeder extends Seeder
                 'the_loai' => 'Hoạt hình, Gia đình',
                 'thoi_luong' => 94,
                 'nhan_do_tuoi' => 'P',
-                'ngay_khoi_chieu' => '2026-11-15',
+                'ngon_ngu' => 'Tiếng Anh · Lồng tiếng / Phụ đề Việt',
+                'ngay_khoi_chieu' => $today->copy()->subDays(15)->toDateString(),
                 'dao_dien' => 'Mike Mitchell',
                 'dien_vien' => 'Jack Black, Awkwafina, Viola Davis',
                 'dinh_dang_ho_tro' => ['2D Phụ đề', '3D'],
                 'poster' => '/images/kung-fu-panda-4.jpg',
                 'hero' => '/images/kung-fu-panda-4.jpg',
+                'trailer_url' => 'https://www.youtube.com/embed/JK-Rws_pB4w',
                 'trailer_duration' => '01:58',
                 'trang_thai' => 'Đang chiếu',
             ],
@@ -148,14 +173,54 @@ class CgvDatabaseSeeder extends Seeder
                 'the_loai' => 'Khoa học viễn tưởng',
                 'thoi_luong' => 166,
                 'nhan_do_tuoi' => 'T13',
-                'ngay_khoi_chieu' => '2026-11-08',
+                'ngon_ngu' => 'Tiếng Anh · Phụ đề Tiếng Việt',
+                'ngay_khoi_chieu' => $today->copy()->subDays(22)->toDateString(),
                 'dao_dien' => 'Denis Villeneuve',
                 'dien_vien' => 'Timothée Chalamet, Zendaya, Rebecca Ferguson',
                 'dinh_dang_ho_tro' => ['IMAX', '4DX', '2D Phụ đề'],
                 'poster' => '/images/dune-poster.jpg',
                 'hero' => '/images/dune-poster.jpg',
+                'trailer_url' => 'https://www.youtube.com/embed/Way9Dexny3w',
                 'trailer_duration' => '02:44',
                 'trang_thai' => 'Đang chiếu',
+            ],
+            [
+                'ma_phim' => 'PH04',
+                'ten_phim' => 'Địa Đạo: Mặt Trời Trong Bóng Tối',
+                'tagline' => 'Bản hùng ca dưới lòng đất thép Củ Chi.',
+                'tom_tat' => 'Bộ phim chiến tranh tái hiện tinh thần quả cảm của đội du kích Củ Chi trong những năm tháng gian khổ.',
+                'the_loai' => 'Tâm lý, Hành động',
+                'thoi_luong' => 128,
+                'nhan_do_tuoi' => 'T16',
+                'ngon_ngu' => 'Tiếng Việt · Phụ đề Tiếng Anh',
+                'ngay_khoi_chieu' => $today->copy()->addDays(7)->toDateString(),
+                'dao_dien' => 'Bùi Thạc Chuyên',
+                'dien_vien' => 'Thái Hòa, Quang Tuấn, Hồ Thu Anh',
+                'dinh_dang_ho_tro' => ['2D Phụ đề', 'IMAX'],
+                'poster' => '/images/lat-mat-8-hero.jpg',
+                'hero' => '/images/lat-mat-8-hero.jpg',
+                'trailer_url' => 'https://www.youtube.com/embed/r9SHyC3SKJ0',
+                'trailer_duration' => '02:05',
+                'trang_thai' => 'Sắp chiếu',
+            ],
+            [
+                'ma_phim' => 'PH05',
+                'ten_phim' => 'Thám Tử Lừng Danh Conan 28',
+                'tagline' => 'Dư ảnh của Độc Nhãn.',
+                'tom_tat' => 'Vụ án bí ẩn mới tại vùng núi tuyết Nagano kéo Conan và Sở Cảnh sát vào cuộc truy tìm hung thủ.',
+                'the_loai' => 'Hoạt hình, Gia đình',
+                'thoi_luong' => 110,
+                'nhan_do_tuoi' => 'K',
+                'ngon_ngu' => 'Tiếng Nhật · Phụ đề Tiếng Việt',
+                'ngay_khoi_chieu' => $today->copy()->addDays(14)->toDateString(),
+                'dao_dien' => 'Katsuya Shigehara',
+                'dien_vien' => 'Minami Takayama, Wakana Yamazaki',
+                'dinh_dang_ho_tro' => ['2D Phụ đề'],
+                'poster' => '/images/kung-fu-panda-4.jpg',
+                'hero' => '/images/kung-fu-panda-4.jpg',
+                'trailer_url' => null,
+                'trailer_duration' => '',
+                'trang_thai' => 'Sắp chiếu',
             ],
         ];
         foreach ($movies as $mv) {
@@ -201,6 +266,8 @@ class CgvDatabaseSeeder extends Seeder
                 'email' => $email,
                 'ngay_sinh' => $dob,
                 'mat_khau_bam' => $pwKhach,
+                'trang_thai' => 'Đã kích hoạt',
+                'email_verified_at' => now(),
             ]);
             TheHoiVien::updateOrCreate(['ma_the' => $maThe], [
                 'ma_kh' => $maKh,
@@ -222,19 +289,20 @@ class CgvDatabaseSeeder extends Seeder
 
         // 7. Nhân viên & Phân quyền
         $staff = [
-            ['NV01', 'RAP01', 'Trần Hùng', 'Nhân viên bán vé', 'Ca tối', 'NV01', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN']],
-            ['NV02', 'RAP01', 'Lê Hoàng', 'Nhân viên soát vé', 'Ca tối', 'NV02', ['TRA_CUU_HOI_VIEN', 'SOAT_VE']],
-            ['NV03', 'RAP01', 'Nguyễn Lan', 'Kế toán rạp', 'Hành chính', 'NV03', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN', 'LICH_CHIEU_DOI_SOAT']],
-            ['QL01', 'RAP01', 'Phạm Tuấn', 'Quản lý rạp', 'Ca tối', 'QL01', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN', 'LICH_CHIEU_DOI_SOAT', 'QUAN_LY_RAP']],
+            ['NV01', 'RAP01', 'Trần Hùng', 'Nhân viên bán vé', 'Ca tối', 'NV01', 'nv01@cgv.vn', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN']],
+            ['NV02', 'RAP01', 'Lê Hoàng', 'Nhân viên soát vé', 'Ca tối', 'NV02', 'nv02@cgv.vn', ['TRA_CUU_HOI_VIEN', 'SOAT_VE']],
+            ['NV03', 'RAP01', 'Nguyễn Lan', 'Kế toán rạp', 'Hành chính', 'NV03', 'nv03@cgv.vn', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN', 'LICH_CHIEU_DOI_SOAT']],
+            ['QL01', 'RAP01', 'Phạm Tuấn', 'Quản lý rạp', 'Ca tối', 'QL01', 'ql01@cgv.vn', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN', 'LICH_CHIEU_DOI_SOAT', 'QUAN_LY_RAP']],
         ];
         $pwNv = Hash::make('cgv2026demo');
-        foreach ($staff as [$maNv, $maRap, $hoTen, $chucVu, $ca, $user, $perms]) {
+        foreach ($staff as [$maNv, $maRap, $hoTen, $chucVu, $ca, $user, $email, $perms]) {
             NhanVien::updateOrCreate(['ma_nv' => $maNv], [
                 'ma_rap' => $maRap,
                 'ho_ten' => $hoTen,
                 'chuc_vu' => $chucVu,
                 'ca_lam_viec' => $ca,
                 'ten_dang_nhap' => $user,
+                'email' => $email,
                 'mat_khau_bam' => $pwNv,
                 'trang_thai' => 'Hoạt động',
             ]);
@@ -270,7 +338,7 @@ class CgvDatabaseSeeder extends Seeder
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => 50000,
                 'don_toi_thieu' => 200000,
-                'han_su_dung' => '2026-12-31',
+                'han_su_dung' => $today->copy()->addDays(45)->toDateString(),
                 'so_luot_con_lai' => 5,
                 'quy_tac' => [
                     'Giảm 50.000 đ cho đơn vé từ 200.000 đ.',
@@ -289,7 +357,7 @@ class CgvDatabaseSeeder extends Seeder
                 'loai_giam' => 'percent',
                 'gia_tri_giam' => 20,
                 'don_toi_thieu' => 90000,
-                'han_su_dung' => '2026-12-31',
+                'han_su_dung' => $today->copy()->addDays(45)->toDateString(),
                 'so_luot_con_lai' => 10,
                 'quy_tac' => [
                     'Giảm 20% giá vé cho thành viên U22 vào thứ Tư hàng tuần.',
@@ -306,7 +374,7 @@ class CgvDatabaseSeeder extends Seeder
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => 30000,
                 'don_toi_thieu' => 150000,
-                'han_su_dung' => '2026-12-15',
+                'han_su_dung' => $today->copy()->addDays(3)->toDateString(),
                 'so_luot_con_lai' => 3,
                 'quy_tac' => [
                     'Giảm 30.000 đ khi đặt vé IMAX kèm My Combo hoặc CGV Couple.',
@@ -315,24 +383,80 @@ class CgvDatabaseSeeder extends Seeder
                 'trang_thai' => 'Còn hiệu lực',
                 'da_luu' => false,
             ],
+            [
+                'ma_voucher' => 'OLD-EXP-20',
+                'tieu_de' => 'ƯU ĐÃI CŨ HẾT HẠN',
+                'badge' => 'HẾT HẠN',
+                'hien_thi_giam' => '20%',
+                'loai_giam' => 'percent',
+                'gia_tri_giam' => 20,
+                'don_toi_thieu' => 50000,
+                'han_su_dung' => $yesterday->toDateString(),
+                'so_luot_con_lai' => 0,
+                'quy_tac' => [
+                    'Chương trình đã kết thúc vào '.$yesterday->format('d/m/Y').'.',
+                ],
+                'trang_thai' => 'Hết hạn',
+                'da_luu' => false,
+            ],
         ];
         foreach ($vouchers as $v) {
             Voucher::updateOrCreate(['ma_voucher' => $v['ma_voucher']], $v);
         }
 
-        // 9. Suất chiếu & Vé (sinh đủ dòng VE cho mọi ghế phòng chiếu theo thiết kế)
+        // 9. Suất chiếu & Vé (sinh suất theo ngày thực Việt Nam, trải đều 3 rạp, có suất đã qua giờ & suất hết ghế)
+        $tomorrowStr = $tomorrow->toDateString();
+        $dayAfterStr = $dayAfter->toDateString();
+        $tenDaysStr = $today->copy()->addDays(10)->toDateString();
+        $yesterdayStr = $yesterday->toDateString();
+        $todayOpenHour = min(23, $nowVn->copy()->addHours(2)->hour);
+        $todayOpenStart = $nowVn->hour < 21
+            ? $today->copy()->setTime($todayOpenHour, 0, 0)
+            : $tomorrow->copy()->setTime(10, 30, 0);
+        $pastShowStart = $nowVn->hour >= 2
+            ? $nowVn->copy()->subHours(2)->startOfMinute()
+            : $yesterday->copy()->setTime(19, 0, 0);
+
         $showtimes = [
-            ['SC-101', 'PH01', 'P03', 'BG03', '2026-11-30', '2026-11-30 19:45:00', '2026-11-30 21:57:00', 'IMAX', 135000, ['B3', 'B4', 'C5', 'C6', 'D2']],
-            ['SC-102', 'PH01', 'P01', 'BG07', '2026-11-30', '2026-11-30 18:30:00', '2026-11-30 20:42:00', '2D Phụ đề', 95000, ['B2', 'C4', 'C5']],
-            ['SC-103', 'PH01', 'P04', 'BG12', '2026-11-30', '2026-11-30 22:30:00', '2026-12-01 00:42:00', '4DX', 165000, ['C3', 'C4', 'D4']],
-            ['SC-104', 'PH01', 'P01', 'BG07', '2026-11-30', '2026-11-30 21:15:00', '2026-11-30 23:27:00', '2D Phụ đề', 95000, ['C3', 'C4']],
-            ['SC-201', 'PH02', 'P02', 'BG09', '2026-11-30', '2026-11-30 17:00:00', '2026-11-30 18:34:00', '2D Phụ đề', 90000, ['B5', 'B6']],
-            ['SC-202', 'PH02', 'P02', 'BG09', '2026-11-30', '2026-11-30 18:45:00', '2026-11-30 20:19:00', '3D', 110000, ['B5', 'B6', 'C4']],
-            ['SC-203', 'PH02', 'P01', 'BG07', '2026-11-30', '2026-11-30 20:10:00', '2026-11-30 21:44:00', '2D Phụ đề', 95000, ['C2']],
-            ['SC-301', 'PH03', 'P03', 'BG03', '2026-11-30', '2026-11-30 19:00:00', '2026-11-30 21:46:00', 'IMAX', 150000, ['C4', 'C5', 'D3']],
-            ['SC-302', 'PH03', 'P04', 'BG12', '2026-11-30', '2026-11-30 21:30:00', '2026-12-01 00:16:00', '4DX', 165000, ['B4', 'B5', 'D5']],
+            // Suất chuẩn P03 IMAX ngày mai (luôn mở bán để đặt & test RB1)
+            ['SC-101', 'PH01', 'P03', 'BG03', $tomorrowStr, "{$tomorrowStr} 19:45:00", "{$tomorrowStr} 21:57:00", 'IMAX', 135000, ['B3', 'B4', 'C5', 'C6', 'D2'], 'Mở bán', false],
+            ['SC-102', 'PH01', 'P01', 'BG07', $tomorrowStr, "{$tomorrowStr} 16:30:00", "{$tomorrowStr} 18:42:00", '2D Phụ đề', 95000, ['B2', 'C4', 'C5'], 'Mở bán', false],
+            ['SC-103', 'PH01', 'P04', 'BG12', $tomorrowStr, "{$tomorrowStr} 22:30:00", "{$dayAfterStr} 00:42:00", '4DX', 165000, ['C3', 'C4', 'D4'], 'Mở bán', false],
+            ['SC-104', 'PH01', 'P01', 'BG07', $tomorrowStr, "{$tomorrowStr} 21:15:00", "{$tomorrowStr} 23:27:00", '2D Phụ đề', 95000, ['C3', 'C4'], 'Mở bán', false],
+            // Suất hôm nay còn mở bán (hoặc sáng mai nếu đã khuya)
+            ['SC-105', 'PH01', 'P01', 'BG07', $todayOpenStart->toDateString(), $todayOpenStart->format('Y-m-d H:i:s'), $todayOpenStart->copy()->addMinutes(142)->format('Y-m-d H:i:s'), '2D Phụ đề', 95000, ['A1', 'A2'], 'Mở bán', false],
+            // Suất đã qua giờ chiếu hôm nay/hôm qua (PH05)
+            ['SC-199', 'PH01', 'P01', 'BG07', $pastShowStart->toDateString(), $pastShowStart->format('Y-m-d H:i:s'), $pastShowStart->copy()->addMinutes(142)->format('Y-m-d H:i:s'), '2D Phụ đề', 95000, ['B1', 'B2'], 'Mở bán', false],
+            ['SC-198', 'PH02', 'P02', 'BG09', $yesterdayStr, "{$yesterdayStr} 20:00:00", "{$yesterdayStr} 21:44:00", '3D', 110000, ['C1'], 'Mở bán', false],
+            // Suất hết ghế 0/90 tại RAP01 (PH05)
+            ['SC-190', 'PH01', 'P02', 'BG09', $tomorrowStr, "{$tomorrowStr} 14:30:00", "{$tomorrowStr} 16:52:00", '3D', 110000, [], 'Mở bán', true],
+
+            // Kung Fu Panda 4 & Dune tại RAP01
+            ['SC-201', 'PH02', 'P02', 'BG09', $tomorrowStr, "{$tomorrowStr} 17:00:00", "{$tomorrowStr} 18:34:00", '2D Phụ đề', 90000, ['B5', 'B6'], 'Mở bán', false],
+            ['SC-202', 'PH02', 'P02', 'BG09', $tomorrowStr, "{$tomorrowStr} 19:00:00", "{$tomorrowStr} 20:34:00", '3D', 110000, ['B5', 'B6', 'C4'], 'Mở bán', false],
+            ['SC-203', 'PH02', 'P07', 'BG07', $dayAfterStr, "{$dayAfterStr} 20:10:00", "{$dayAfterStr} 21:44:00", '2D Phụ đề', 95000, ['C2'], 'Mở bán', false],
+            ['SC-301', 'PH03', 'P03', 'BG03', $dayAfterStr, "{$dayAfterStr} 19:00:00", "{$dayAfterStr} 21:46:00", 'IMAX', 150000, ['C4', 'C5', 'D3'], 'Mở bán', false],
+            ['SC-302', 'PH03', 'P04', 'BG12', $tomorrowStr, "{$tomorrowStr} 20:00:00", "{$tomorrowStr} 22:46:00", '4DX', 165000, ['B4', 'B5', 'D5'], 'Mở bán', false],
+
+            // Suất chiếu tại RAP02 (CGV Crescent Mall) & RAP03 (CGV Vincom Đồng Khởi)
+            ['SC-501', 'PH01', 'P05', 'BG07', $dayAfterStr, "{$dayAfterStr} 19:00:00", "{$dayAfterStr} 21:22:00", '2D Phụ đề', 95000, ['C1', 'C2'], 'Mở bán', false],
+            ['SC-502', 'PH02', 'P05', 'BG07', $tomorrowStr, "{$tomorrowStr} 18:15:00", "{$tomorrowStr} 19:59:00", '2D Phụ đề', 95000, ['D1'], 'Mở bán', false],
+            ['SC-601', 'PH03', 'P06', 'BG03', $tomorrowStr, "{$tomorrowStr} 20:15:00", "{$tomorrowStr} 23:11:00", 'IMAX', 150000, ['D3', 'D4'], 'Mở bán', false],
+            ['SC-701', 'PH03', 'P07', 'BG07', $tomorrowStr, "{$tomorrowStr} 16:00:00", "{$tomorrowStr} 18:56:00", '2D Phụ đề', 95000, ['B3'], 'Mở bán', false],
+            ['SC-801', 'PH01', 'P08', 'BG09', $tomorrowStr, "{$tomorrowStr} 20:45:00", "{$tomorrowStr} 23:07:00", '3D', 110000, ['E1', 'E2'], 'Mở bán', false],
+            // Hai suất cùng giờ 19:30 ngày mai cho cùng phim PH02 tại hai rạp khác nhau (RAP01 P11 6x8 vs RAP03 P07 8x10)
+            ['SC-111', 'PH02', 'P11', 'BG07', $tomorrowStr, "{$tomorrowStr} 19:30:00", "{$tomorrowStr} 21:14:00", '2D Phụ đề', 95000, ['B2', 'C3'], 'Mở bán', false],
+            ['SC-702', 'PH02', 'P07', 'BG07', $tomorrowStr, "{$tomorrowStr} 19:30:00", "{$tomorrowStr} 21:14:00", '2D Lồng tiếng', 95000, ['B4'], 'Mở bán', false],
+            ['SC-703', 'PH02', 'P05', 'BG07', $tomorrowStr, "{$tomorrowStr} 20:30:00", "{$tomorrowStr} 22:14:00", '2D Lồng tiếng', 95000, ['C4'], 'Mở bán', false],
+            // Suất tại các khu vực Hà Nội, Đà Nẵng, Cần Thơ (RP01)
+            ['SC-901', 'PH01', 'P09', 'BG07', $tomorrowStr, "{$tomorrowStr} 19:30:00", "{$tomorrowStr} 21:52:00", '2D Phụ đề', 95000, ['B3'], 'Mở bán', false],
+            ['SC-902', 'PH01', 'P09', 'BG07', $todayOpenStart->toDateString(), $todayOpenStart->format('Y-m-d H:i:s'), $todayOpenStart->copy()->addMinutes(142)->format('Y-m-d H:i:s'), '2D Phụ đề', 95000, ['A1'], 'Mở bán', false],
+            ['SC-951', 'PH02', 'P10', 'BG07', $tomorrowStr, "{$tomorrowStr} 19:30:00", "{$tomorrowStr} 21:14:00", '2D Lồng tiếng', 95000, ['C2'], 'Mở bán', false],
+            ['SC-961', 'PH01', 'P12', 'BG07', $tomorrowStr, "{$tomorrowStr} 19:30:00", "{$tomorrowStr} 21:52:00", '2D Phụ đề', 95000, ['B1'], 'Mở bán', false],
+            // Suất mở bán xa hơn dải 7 ngày (+10 ngày) cho kịch bản NG06 "Xem lịch khác"
+            ['SC-110', 'PH01', 'P03', 'BG03', $tenDaysStr, "{$tenDaysStr} 19:30:00", "{$tenDaysStr} 21:42:00", 'IMAX', 135000, ['C4'], 'Mở bán', false],
         ];
-        foreach ($showtimes as [$maSuat, $maPhim, $maPhong, $maBg, $ngay, $batDau, $ketThuc, $fmt, $gia, $soldCodes]) {
+        foreach ($showtimes as [$maSuat, $maPhim, $maPhong, $maBg, $ngay, $batDau, $ketThuc, $fmt, $gia, $soldCodes, $trangThaiSuat, $forceSoldOut]) {
             SuatChieu::updateOrCreate(['ma_suat' => $maSuat], [
                 'ma_phim' => $maPhim,
                 'ma_phong' => $maPhong,
@@ -342,7 +466,7 @@ class CgvDatabaseSeeder extends Seeder
                 'ket_thuc' => $ketThuc,
                 'dinh_dang_chieu' => $fmt,
                 'gia_co_ban' => $gia,
-                'trang_thai' => 'Mở bán',
+                'trang_thai' => $trangThaiSuat,
             ]);
 
             if (Ve::where('ma_suat', $maSuat)->count() === 0) {
@@ -350,7 +474,7 @@ class CgvDatabaseSeeder extends Seeder
                 $rows = [];
                 foreach ($seats as $seat) {
                     $code = $seat->hang_ghe.$seat->so_thu_tu;
-                    $isSold = in_array($code, $soldCodes, true);
+                    $isSold = $forceSoldOut || in_array($code, $soldCodes, true);
                     $maVe = $maSuat.'-'.$code;
                     $rows[] = [
                         'ma_ve' => $maVe,
@@ -497,6 +621,48 @@ class CgvDatabaseSeeder extends Seeder
                 'chenh_lech' => $lech,
                 'ghi_chu' => $note,
                 'trang_thai' => $st,
+            ]);
+        }
+
+        // 12. Nguyên liệu kho & Định lượng combo (VH05 · Lab CNPM)
+        $materials = [
+            ['NL01', 'Bắp hạt bơ caramen', 'gram', 5000, 0, 0],
+            ['NL02', 'Bơ & bột phô mai', 'gram', 2000, 0, 0],
+            ['NL03', 'Syrup Pepsi / Coca', 'ml', 10000, 0, 0],
+            ['NL04', 'Ly & Hộp giấy combo', 'cái', 200, 0, 0],
+        ];
+        foreach ($materials as [$maNl, $tenNl, $donVi, $tonDau, $nhap, $xuat]) {
+            NguyenLieu::firstOrCreate(['ma_nl' => $maNl], [
+                'ten_nl' => $tenNl,
+                'don_vi' => $donVi,
+                'ton_dau_ca' => $tonDau,
+                'nhap_trong_ca' => $nhap,
+                'xuat_trong_ca' => $xuat,
+            ]);
+        }
+
+        $recipes = [
+            ['CB01', 'NL01', 150],
+            ['CB01', 'NL03', 350],
+            ['CB01', 'NL04', 2],
+            ['CB02', 'NL01', 180],
+            ['CB02', 'NL03', 700],
+            ['CB02', 'NL04', 3],
+            ['CB03', 'NL01', 300],
+            ['CB03', 'NL03', 1400],
+            ['CB03', 'NL04', 6],
+            ['CB04', 'NL01', 150],
+            ['CB04', 'NL02', 40],
+            ['CB04', 'NL04', 1],
+        ];
+        foreach ($recipes as [$maCombo, $maNl, $qtyNeed]) {
+            \Illuminate\Support\Facades\DB::table('dinh_luong_combo')->updateOrInsert([
+                'ma_combo' => $maCombo,
+                'ma_nl' => $maNl,
+            ], [
+                'so_luong_can' => $qtyNeed,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
         }
     }

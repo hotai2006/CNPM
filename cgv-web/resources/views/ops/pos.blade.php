@@ -22,11 +22,19 @@
         </div>
 
         <form method="GET" action="{{ route('ops.pos') }}" class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            <select name="date" onchange="this.form.submit()" class="h-10 w-44 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-                <option value="30/11/2026" {{ $selectedDate === '30/11/2026' ? 'selected' : '' }}>Ngày: 30/11/2026</option>
-                <option value="01/12/2026" {{ $selectedDate === '01/12/2026' ? 'selected' : '' }}>Ngày: 01/12/2026</option>
+            <select name="cinema" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+                <option value="ALL" @selected(($cinemaFilter ?? 'ALL') === 'ALL')>Tất cả rạp</option>
+                @foreach ($cinemas ?? [] as $rap)
+                    <option value="{{ $rap->ma_rap }}" @selected(($cinemaFilter ?? 'ALL') === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
+                @endforeach
             </select>
-            <div class="relative flex-1 sm:w-64">
+            <select name="date" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+                <option value="ALL" @selected(($selectedDate ?? 'ALL') === 'ALL')>Tất cả ngày chiếu</option>
+                @foreach ($dateOptions ?? [] as $dYmd)
+                    <option value="{{ $dYmd }}" @selected(($selectedDate ?? 'ALL') === $dYmd)>Ngày: {{ \Carbon\Carbon::parse($dYmd)->format('d/m/Y') }}</option>
+                @endforeach
+            </select>
+            <div class="relative flex-1 sm:w-56">
                 <input name="q" value="{{ $search }}" placeholder="Tìm tên phim / mã suất" class="w-full h-10 px-3 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
                 <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#141620] cursor-pointer">
                     <x-icon name="search" class="size-3.5" />
@@ -35,19 +43,52 @@
         </form>
     </div>
 
+    @if (! empty($lastPosOrder))
+        <div id="pos-receipt-card" class="rounded-2xl bg-[#FAF7F2] border border-emerald-200 p-5 space-y-3 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A47]">Biên nhận bán vé tại quầy · {{ $lastPosOrder->ma_don }}</p>
+                    <h2 class="text-base font-bold text-[#141620]">{{ $lastPosOrder->suatChieu?->phim?->ten_phim ?? 'CGV Cinemas' }} · {{ $lastPosOrder->ma_ve_hien_thi }}</h2>
+                </div>
+                <span class="rounded-full bg-[#EAF5EE] px-3 py-1 text-xs font-extrabold text-[#1F7A47]">
+                    {{ \App\Support\CgvFormat::vnd($lastPosOrder->tong_thanh_toan) }} · {{ $lastPosOrder->phuong_thuc }}
+                </span>
+            </div>
+            <div class="text-xs text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
+                <span><strong>Rạp/Phòng:</strong> {{ $lastPosOrder->suatChieu?->phongChieu?->rapChieu?->ten_rap }} · {{ $lastPosOrder->suatChieu?->phongChieu?->ten_phong }}</span>
+                <span><strong>Ghế:</strong> {{ $lastPosOrder->ghe_tom_tat }} ({{ \App\Support\CgvFormat::vnd($lastPosOrder->tong_tien_ve) }})</span>
+                <span><strong>Combo:</strong> {{ $lastPosOrder->combo_tom_tat ?: 'Không kèm' }} ({{ \App\Support\CgvFormat::vnd($lastPosOrder->tong_tien_combo) }})</span>
+                <span><strong>Giảm:</strong> -{{ \App\Support\CgvFormat::vnd($lastPosOrder->tien_giam_gia) }}</span>
+            </div>
+            @if ($lastPosOrder->ves->isNotEmpty())
+                <div class="flex flex-wrap gap-3 pt-1">
+                    @foreach ($lastPosOrder->ves as $pv)
+                        <div class="rounded-xl bg-white border border-slate-200 p-2 flex items-center gap-2 text-[11px]">
+                            <x-qr-code :value="$pv->ma_qr ?? $lastPosOrder->ma_ve_hien_thi" :size="48" />
+                            <div>
+                                <p class="font-bold text-[#141620]">Ghế {{ $pv->ghe?->hang_ghe }}{{ $pv->ghe?->so_thu_tu }}</p>
+                                <p class="text-[#D92D43] font-semibold">{{ $pv->ma_qr }}</p>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-[1.55fr_0.95fr] gap-5 items-start">
         <div class="space-y-4">
             {{-- Showtime Selector Cards --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 @foreach ($featuredShowtimes as $st)
                     @php $active = $st->ma_suat === $activeShowtime->ma_suat; @endphp
-                    <a href="{{ route('ops.pos', ['showtime' => $st->ma_suat, 'q' => $search, 'date' => $selectedDate]) }}" class="rounded-2xl p-4 text-left transition-all block {{ $active ? 'bg-[#141620] text-white shadow-md' : 'bg-white text-[#141620]' }}">
+                    <a href="{{ route('ops.pos', ['showtime' => $st->ma_suat, 'q' => $search, 'date' => $selectedDate, 'cinema' => $cinemaFilter ?? 'ALL']) }}" class="rounded-2xl p-4 text-left transition-all block {{ $active ? 'bg-[#141620] text-white shadow-md' : 'bg-white text-[#141620]' }}">
                         <p class="text-sm font-bold truncate">{{ $st->phim?->ten_phim }}</p>
                         <p class="text-[11px] mt-1 {{ $active ? 'text-slate-300' : 'text-slate-500' }}">
-                            {{ $st->bat_dau->format('H:i') }} · {{ $st->ma_phong }} · {{ $st->dinh_dang_chieu === '2D Phụ đề' ? '2D' : $st->dinh_dang_chieu }}
+                            {{ $st->bat_dau->format('H:i d/m') }} · {{ $st->ma_phong }} · {{ $st->dinh_dang_chieu === '2D Phụ đề' ? '2D' : $st->dinh_dang_chieu }}
                         </p>
                         <p class="text-[11px] font-semibold mt-3 {{ $active ? 'text-white' : 'text-slate-600' }}">
-                            {{ \App\Support\CgvFormat::vnd($st->gia_co_ban) }} · {{ $st->available_seats }} ghế
+                            Từ {{ \App\Support\CgvFormat::vnd($st->min_price ?? $st->gia_co_ban) }} · {{ $st->available_seats }} ghế
                         </p>
                     </a>
                 @endforeach
@@ -73,11 +114,12 @@
                                 @foreach ($cols as $col)
                                     @php
                                         $code = $row.$col;
-                                        $info = $seatInventory[$code] ?? ['status' => 'Trống', 'roomMaintenance' => false];
-                                        $sold = $info['status'] !== 'Trống' || $info['roomMaintenance'];
+                                        $info = $seatInventory[$code] ?? ['type' => 'Thường', 'status' => 'Trống', 'roomMaintenance' => false, 'price' => (int) $activeShowtime->gia_co_ban];
+                                        $isMaint = (bool) ($info['roomMaintenance'] ?? false) || $info['status'] === 'Bảo trì';
+                                        $sold = $info['status'] !== 'Trống' || $isMaint;
                                     @endphp
-                                    <button type="button" data-pos-seat="{{ $code }}" {{ $sold ? 'disabled' : '' }} class="h-7 rounded-md text-[10px] font-semibold transition-all {{ $sold ? 'bg-[#F2F4F8] text-slate-400 cursor-not-allowed' : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100 cursor-pointer' }}">
-                                        {{ $sold ? '×' : $code }}
+                                    <button type="button" data-pos-seat="{{ $code }}" data-pos-price="{{ (int) ($info['price'] ?? $activeShowtime->gia_co_ban) }}" data-pos-type="{{ $info['type'] ?? 'Thường' }}" {{ $isMaint ? 'data-pos-maintenance=1' : '' }} {{ $sold ? 'disabled' : '' }} class="h-7 rounded-md text-[10px] font-semibold transition-all {{ $isMaint ? 'bg-amber-100 text-amber-700 cursor-not-allowed' : ($sold ? 'bg-[#F2F4F8] text-slate-400 cursor-not-allowed' : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100 cursor-pointer') }}">
+                                        {{ $isMaint ? '🔧' : ($sold ? '×' : $code) }}
                                     </button>
                                 @endforeach
                             </div>
@@ -85,26 +127,30 @@
                     @endforeach
                 </div>
 
-                <div class="flex items-center justify-center gap-6 text-[11px] text-slate-500 pt-1">
+                <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-500 pt-1">
                     <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#E6E9F2]"></span>Còn trống</span>
                     <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#D92D43]"></span>Đang chọn</span>
                     <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#F2F4F8] inline-flex items-center justify-center text-[9px]">×</span>Đã bán</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-amber-100 inline-flex items-center justify-center text-[9px]">🔧</span>Bảo trì</span>
+                    @foreach ($seatPriceByType ?? [] as $tName => $tPrice)
+                        <span class="font-semibold text-slate-700">{{ $tName }}: {{ \App\Support\CgvFormat::vnd($tPrice) }}</span>
+                    @endforeach
                 </div>
             </div>
 
             {{-- Quick Combo Row --}}
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h2 class="text-sm font-bold text-[#141620]">Thêm combo cho khách</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:divide-x sm:divide-black/[0.05]">
-                    @foreach ($combos->take(2) as $idx => $combo)
-                        <div class="flex flex-col justify-between gap-3 {{ $idx > 0 ? 'sm:pl-5' : '' }}">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    @foreach ($combos as $combo)
+                        <div class="flex flex-col justify-between gap-2.5 p-3 rounded-xl bg-[#F8FAFC]">
                             <div>
                                 <p class="text-xs font-bold text-[#141620]">{{ $combo->ten_combo }}</p>
                                 <p class="text-[11px] text-slate-500">{{ $combo->mo_ta }}</p>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($combo->don_gia) }}</span>
-                                <div class="inline-flex items-center gap-2 rounded-lg bg-[#F3F5F9] px-2 py-0.5">
+                                <div class="inline-flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2 py-0.5">
                                     <button type="button" data-pos-combo-btn="-1" data-id="{{ $combo->ma_combo }}" data-price="{{ $combo->don_gia }}" data-name="{{ $combo->ten_combo }}" class="p-1 text-slate-500 hover:text-[#141620] cursor-pointer">
                                         <x-icon name="minus" class="size-3" />
                                     </button>
@@ -129,8 +175,11 @@
             @csrf
             <input type="hidden" name="ma_suat" value="{{ $activeShowtime->ma_suat }}" />
             <input type="hidden" name="seats" id="pos-seats-hidden" value="" />
-            <input type="hidden" name="combo_quantities[CB01]" id="pos-hidden-CB01" value="1" />
-            <input type="hidden" name="combo_quantities[CB02]" id="pos-hidden-CB02" value="0" />
+            <div id="pos-combo-hidden-inputs">
+                @foreach ($combos as $combo)
+                    <input type="hidden" name="combo_quantities[{{ $combo->ma_combo }}]" id="pos-hidden-{{ $combo->ma_combo }}" value="{{ $combo->ma_combo === 'CB01' ? 1 : 0 }}" />
+                @endforeach
+            </div>
 
             <h2 class="text-base font-bold text-[#141620]">Đơn bán vé mới</h2>
 
@@ -218,13 +267,31 @@
 
 @push('scripts')
 <script>
-    const basePrice = {{ (int) $activeShowtime->gia_co_ban }};
+    const seatInventoryMap = @json($seatInventory);
+    const quoteUrl = @json(route('ops.pos.quote'));
     const membersList = @json($membersJson);
     let posSeats = [];
-    const posCombos = { CB01: { qty: 1, price: 89000, name: 'My Combo' }, CB02: { qty: 0, price: 119000, name: 'CGV Couple' } };
+    const posCombos = @json($combos->mapWithKeys(fn ($c) => [$c->ma_combo => ['qty' => $c->ma_combo === 'CB01' ? 1 : 0, 'price' => (int) $c->don_gia, 'name' => $c->ten_combo]]));
 
-    function recalcPos() {
-        const ticketTotal = posSeats.length * basePrice;
+    function applyPosSummaryUi(ticketTotal, comboTotal, discount, grand, lines) {
+        const cash = Number(document.getElementById('pos-cash-received')?.value || 0);
+        const change = Math.max(0, cash - grand);
+        document.getElementById('pos-seats-hidden').value = posSeats.join(',');
+        document.getElementById('pos-seats-summary').textContent = posSeats.length ? posSeats.join(', ') : 'Chưa chọn';
+        document.getElementById('pos-ticket-count-label').textContent = posSeats.length
+            ? `${posSeats.length} vé (bảng giá động)`
+            : '0 vé';
+        document.getElementById('pos-ticket-total').textContent = window.cgvFormatVnd(ticketTotal);
+        document.getElementById('pos-combo-summary-list').innerHTML = lines.join('') + (discount > 0 ? `<div class="flex justify-between text-emerald-700"><span>Giảm giá voucher</span><span>-${window.cgvFormatVnd(discount)}</span></div>` : '');
+        document.getElementById('pos-grand-total').textContent = window.cgvFormatVnd(grand);
+        document.getElementById('pos-change-amount').textContent = window.cgvFormatVnd(change);
+    }
+
+    async function recalcPos(verifyServer = false) {
+        let ticketTotal = 0;
+        posSeats.forEach((code) => {
+            ticketTotal += Number(seatInventoryMap[code]?.price || {{ (int) $activeShowtime->gia_co_ban }});
+        });
         let comboTotal = 0;
         const lines = [];
         Object.entries(posCombos).forEach(([id, c]) => {
@@ -235,19 +302,30 @@
             const hidden = document.getElementById(`pos-hidden-${id}`);
             if (hidden) hidden.value = String(c.qty);
         });
-        const vCode = (document.getElementById('pos-voucher-input')?.value || '').trim().toUpperCase();
-        const discount = vCode === 'CGV-GOLD-50K' && ticketTotal >= 200000 ? 50000 : 0;
-        const grand = Math.max(0, ticketTotal + comboTotal - discount);
-        const cash = Number(document.getElementById('pos-cash-received')?.value || 0);
-        const change = Math.max(0, cash - grand);
 
-        document.getElementById('pos-seats-hidden').value = posSeats.join(',');
-        document.getElementById('pos-seats-summary').textContent = posSeats.length ? posSeats.join(', ') : 'Chưa chọn';
-        document.getElementById('pos-ticket-count-label').textContent = `${posSeats.length} vé × ${window.cgvFormatVnd(basePrice)}`;
-        document.getElementById('pos-ticket-total').textContent = window.cgvFormatVnd(ticketTotal);
-        document.getElementById('pos-combo-summary-list').innerHTML = lines.join('');
-        document.getElementById('pos-grand-total').textContent = window.cgvFormatVnd(grand);
-        document.getElementById('pos-change-amount').textContent = window.cgvFormatVnd(change);
+        let discount = 0;
+        let grand = Math.max(0, ticketTotal + comboTotal);
+        applyPosSummaryUi(ticketTotal, comboTotal, discount, grand, lines);
+
+        if (verifyServer || (posSeats.length > 0 && (document.getElementById('pos-voucher-input')?.value || '').trim() !== '')) {
+            try {
+                const params = new URLSearchParams();
+                params.set('ma_suat', @json($activeShowtime->ma_suat));
+                params.set('seats', posSeats.join(','));
+                params.set('voucher_code', document.getElementById('pos-voucher-input')?.value || '');
+                params.set('member_phone', document.getElementById('pos-member-phone')?.value || '');
+                Object.entries(posCombos).forEach(([id, c]) => params.set(`combo_quantities[${id}]`, String(c.qty)));
+                const res = await fetch(`${quoteUrl}?${params.toString()}`, { headers: { Accept: 'application/json' } });
+                const data = await res.json();
+                if (data?.ok && data.summary) {
+                    applyPosSummaryUi(data.summary.ticketSubtotal, data.summary.comboSubtotal, data.summary.discount, data.summary.totalPayable, lines);
+                    if (verifyServer) {
+                        if (data.summary.voucherError) window.cgvToast(data.summary.voucherError, 'error');
+                        else if (data.summary.voucherMessage) window.cgvToast(data.summary.voucherMessage, 'success');
+                    }
+                }
+            } catch (_) {}
+        }
     }
 
     document.querySelectorAll('[data-pos-seat]').forEach((btn) => {
@@ -268,7 +346,7 @@
                 btn.classList.add('bg-[#D92D43]', 'text-white', 'shadow-sm');
                 btn.classList.remove('bg-[#F8FAFC]', 'text-slate-600');
             }
-            recalcPos();
+            recalcPos(false);
         });
     });
 
@@ -278,16 +356,12 @@
             const delta = Number(btn.dataset.posComboBtn);
             posCombos[id].qty = Math.max(0, posCombos[id].qty + delta);
             document.getElementById(`pos-cqty-${id}`).textContent = String(posCombos[id].qty);
-            recalcPos();
+            recalcPos(false);
         });
     });
 
-    document.getElementById('pos-cash-received')?.addEventListener('input', recalcPos);
-    document.getElementById('pos-apply-voucher')?.addEventListener('click', () => {
-        recalcPos();
-        const code = document.getElementById('pos-voucher-input').value.trim().toUpperCase();
-        window.cgvToast(code ? `Đã kiểm tra mã ${code}` : 'Nhập CGV-GOLD-50K để giảm 50.000 đ', 'info');
-    });
+    document.getElementById('pos-cash-received')?.addEventListener('input', () => recalcPos(false));
+    document.getElementById('pos-apply-voucher')?.addEventListener('click', () => recalcPos(true));
     document.getElementById('pos-member-phone')?.addEventListener('input', (e) => {
         const phone = e.target.value.trim();
         const m = membersList.find(item => item.phone === phone);

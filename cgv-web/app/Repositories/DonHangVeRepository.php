@@ -21,7 +21,7 @@ class DonHangVeRepository
 
     public function ordersForMemberOrAll(?string $maKh = null, ?string $query = null, ?string $status = null): Collection
     {
-        return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo'])
+        return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'ves.ghe', 'giaoDichs'])
             ->when($maKh, fn ($q) => $q->where('ma_kh', $maKh))
             ->orderByDesc('thoi_gian_tao')
             ->get()
@@ -33,12 +33,26 @@ class DonHangVeRepository
                 if ($query) {
                     $needle = mb_strtolower(trim($query));
                     $title = $don->suatChieu?->phim?->ten_phim ?? 'Đơn F&B';
-                    $hay = mb_strtolower($don->ma_don.' '.($don->ma_ve_hien_thi ?? '').' '.$title);
+                    $cinemaName = $don->suatChieu?->phongChieu?->rapChieu?->ten_rap ?? '';
+                    $hay = mb_strtolower(
+                        $don->ma_don.' '
+                        .($don->ma_ve_hien_thi ?? '').' '
+                        .($don->ma_tra_cuu_cong ?? '').' '
+                        .($don->ma_yeu_cau ?? '').' '
+                        .($don->yeu_cau_ho_tro ?? '').' '
+                        .$cinemaName.' '
+                        .$title
+                    );
                     $okQ = str_contains($hay, $needle);
                 }
                 $okSt = true;
                 if ($status && $status !== 'ALL') {
-                    $okSt = $displayStatus === $status;
+                    $okSt = match ($status) {
+                        'UPCOMING' => $displayStatus === 'Sắp chiếu',
+                        'PENDING' => in_array($displayStatus, ['Chờ thanh toán', 'Chờ xác nhận cổng'], true),
+                        'HISTORY' => in_array($displayStatus, ['Đã sử dụng', 'Đã hủy', 'Hết hạn'], true),
+                        default => $displayStatus === $status,
+                    };
                 }
 
                 return $okQ && $okSt;
@@ -50,9 +64,55 @@ class DonHangVeRepository
     {
         $clean = strtoupper(trim($code));
 
-        return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'khachHang.theHoiVien'])
+        $order = DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'khachHang.theHoiVien', 'ves.ghe', 'giaoDichs'])
             ->whereRaw('UPPER(ma_don) = ?', [$clean])
             ->orWhereRaw('UPPER(ma_ve_hien_thi) = ?', [$clean])
+            ->orWhereRaw('UPPER(ma_yeu_cau) = ?', [$clean])
+            ->first();
+
+        if ($order) {
+            return $order;
+        }
+
+        // Hỗ trợ tra cứu theo QR riêng từng ghế (VE-xxxxx-D4)
+        $ve = Ve::whereRaw('UPPER(ma_qr) = ?', [$clean])->first();
+        if ($ve && $ve->ma_don) {
+            return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'khachHang.theHoiVien', 'ves.ghe', 'giaoDichs'])
+                ->find($ve->ma_don);
+        }
+
+        return null;
+    }
+
+    public function findTicketByQrCode(string $code): ?Ve
+    {
+        $clean = strtoupper(trim($code));
+        if ($clean === '') {
+            return null;
+        }
+
+        return Ve::with(['ghe', 'suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'donHang.khachHang'])
+            ->whereRaw('UPPER(ma_qr) = ?', [$clean])
+            ->first();
+    }
+
+    public function findCanceledOrderForScannedQr(string $code): ?DonHang
+    {
+        $clean = strtoupper(trim($code));
+        if ($clean === '') {
+            return null;
+        }
+
+        $baseCode = preg_match('/^(VE-\d+)-[A-Z]\d+$/', $clean, $m) ? $m[1] : $clean;
+
+        return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu'])
+            ->whereIn('trang_thai', ['Đã hủy', 'Hết hạn'])
+            ->where(function ($q) use ($clean, $baseCode) {
+                $q->whereRaw('UPPER(ma_don) = ?', [$clean])
+                    ->orWhereRaw('UPPER(ma_ve_hien_thi) = ?', [$clean])
+                    ->orWhereRaw('UPPER(ma_ve_hien_thi) = ?', [$baseCode]);
+            })
+            ->latest('updated_at')
             ->first();
     }
 
@@ -61,11 +121,32 @@ class DonHangVeRepository
         if ($don->trang_thai === 'Đã hủy') {
             return 'Đã hủy';
         }
-        if ($don->gio_checkin_cuoi) {
-            return 'Đã sử dụng';
+        if ($don->trang_thai === 'Hết hạn') {
+            return 'Hết hạn';
+        }
+        if ($don->trang_thai === 'Chờ cổng thanh toán') {
+            return 'Chờ xác nhận cổng';
         }
         if ($don->trang_thai === 'Chờ thanh toán') {
             return 'Chờ thanh toán';
+        }
+
+        $ves = $don->relationLoaded('ves') ? $don->ves : $don->ves()->get();
+        if ($ves->isNotEmpty()) {
+            $activeSeats = $ves->whereNotIn('trang_thai', ['Đã hủy']);
+            $hasRemaining = $activeSeats->where('trang_thai', 'Đã bán')->isNotEmpty();
+            $hasUsed = $activeSeats->where('trang_thai', 'Đã sử dụng')->isNotEmpty();
+
+            if ($hasUsed && ! $hasRemaining) {
+                return 'Đã sử dụng';
+            }
+            if ($hasRemaining) {
+                return 'Sắp chiếu';
+            }
+        }
+
+        if ($don->gio_checkin_cuoi) {
+            return 'Đã sử dụng';
         }
 
         return 'Sắp chiếu';

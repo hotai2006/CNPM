@@ -4,23 +4,32 @@
 
 @php
     $mode = $mode ?? 'ops';
-    $opsNav = [
-        ['label' => 'Tổng quan vận hành', 'route' => 'ops.overview', 'icon' => 'layout-grid'],
-        ['label' => 'Bán vé', 'route' => 'ops.pos', 'icon' => 'ticket'],
-        ['label' => 'Bắp nước', 'route' => 'ops.concessions', 'icon' => 'popcorn'],
-        ['label' => 'Hoàn vé', 'route' => 'ops.refund', 'icon' => 'arrow-left-right'],
-        ['label' => 'Giao ca', 'route' => 'ops.shift', 'icon' => 'clock'],
-        ['label' => 'Soát vé QR', 'route' => 'ops.checkin', 'icon' => 'qr-code'],
-    ];
-    $adminNav = [
-        ['label' => 'Phim & lịch chiếu', 'route' => 'admin.movies', 'icon' => 'film'],
-        ['label' => 'Phòng chiếu', 'route' => 'admin.rooms', 'icon' => 'layout-grid'],
-        ['label' => 'Giá vé & ưu đãi', 'route' => 'admin.pricing', 'icon' => 'tag'],
-        ['label' => 'Hội viên & nhân sự', 'route' => 'admin.people', 'icon' => 'users'],
-        ['label' => 'Báo cáo & đối soát', 'route' => 'admin.reports', 'icon' => 'bar-chart-3'],
-    ];
+    $perms = $authPermissions ?? session('auth_permissions', []);
+    $hasManagerPerm = in_array('QUAN_LY_RAP', $perms, true);
+    $hasPosPerm = $hasManagerPerm || in_array('BAN_VE_HOAN_VE', $perms, true);
+    $hasCheckinPerm = $hasManagerPerm || $hasPosPerm || in_array('SOAT_VE', $perms, true);
+    $hasReportPerm = $hasManagerPerm || in_array('LICH_CHIEU_DOI_SOAT', $perms, true);
+
+    $opsNav = collect([
+        ['label' => 'Tổng quan vận hành', 'route' => 'ops.overview', 'icon' => 'layout-grid', 'allow' => true],
+        ['label' => 'Bán vé', 'route' => 'ops.pos', 'icon' => 'ticket', 'allow' => $hasPosPerm],
+        ['label' => 'Bắp nước', 'route' => 'ops.concessions', 'icon' => 'popcorn', 'allow' => $hasPosPerm],
+        ['label' => 'Hoàn vé', 'route' => 'ops.refund', 'icon' => 'arrow-left-right', 'allow' => $hasPosPerm],
+        ['label' => 'Giao ca', 'route' => 'ops.shift', 'icon' => 'clock', 'allow' => $hasPosPerm],
+        ['label' => 'Soát vé QR', 'route' => 'ops.checkin', 'icon' => 'qr-code', 'allow' => $hasCheckinPerm],
+    ])->where('allow', true)->values()->all();
+
+    $adminNav = collect([
+        ['label' => 'Phim & lịch chiếu', 'route' => 'admin.movies', 'icon' => 'film', 'allow' => $hasManagerPerm],
+        ['label' => 'Phòng chiếu', 'route' => 'admin.rooms', 'icon' => 'layout-grid', 'allow' => $hasManagerPerm],
+        ['label' => 'Giá vé & ưu đãi', 'route' => 'admin.pricing', 'icon' => 'tag', 'allow' => $hasManagerPerm],
+        ['label' => 'Hội viên & nhân sự', 'route' => 'admin.people', 'icon' => 'users', 'allow' => $hasManagerPerm],
+        ['label' => 'Báo cáo & đối soát', 'route' => 'admin.reports', 'icon' => 'bar-chart-3', 'allow' => $hasReportPerm],
+    ])->where('allow', true)->values()->all();
+
     $navItems = $mode === 'ops' ? $opsNav : $adminNav;
     $titleText = $mode === 'ops' ? 'Không gian vận hành' : 'Không gian quản trị';
+    $workspaceHomeRoute = $hasManagerPerm ? route('admin.movies') : ($hasReportPerm ? route('admin.reports') : route('ops.overview'));
 @endphp
 
 @section('shell')
@@ -29,7 +38,7 @@
     <aside class="lg:w-[232px] lg:h-full lg:shrink-0 lg:overflow-y-auto bg-[#101117] text-white flex flex-col justify-between p-4">
         <div class="space-y-4">
             <div class="px-1 pt-1">
-                <a href="{{ route('home') }}">
+                <a href="{{ $workspaceHomeRoute }}">
                     <x-brand-logo :subtitle="$mode === 'ops' ? 'WORKSPACE' : 'MANAGEMENT'" />
                 </a>
             </div>
@@ -68,32 +77,51 @@
             <div class="h-14 px-5 sm:px-7 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-4 sm:gap-5">
                     <p class="text-xs font-semibold text-[#1B2030]">{{ $titleText }}</p>
-                    <span class="hidden sm:inline text-slate-300">·</span>
-                    <a href="{{ route('home') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
-                        Trang khách hàng ↗
-                    </a>
+                    @if ($hasManagerPerm)
+                        <span class="hidden sm:inline text-slate-300">·</span>
+                        <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
+                            {{ $mode === 'ops' ? 'Không gian quản trị ↗' : 'Không gian vận hành ↗' }}
+                        </a>
+                    @elseif ($hasReportPerm)
+                        <span class="hidden sm:inline text-slate-300">·</span>
+                        <a href="{{ $mode === 'ops' ? route('admin.reports') : route('ops.overview') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
+                            {{ $mode === 'ops' ? 'Báo cáo đối soát ↗' : 'Không gian vận hành ↗' }}
+                        </a>
+                    @endif
                 </div>
 
                 <div class="flex items-center gap-5">
                     <span class="hidden sm:inline text-xs font-medium text-slate-500">30 / 11 / 2026</span>
-                    <a href="{{ route('admin.notifications') }}" title="Xem thông báo & trạng thái hệ thống" class="relative p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 {{ request()->routeIs('admin.notifications') ? 'bg-[#FFF1F3] text-[#D92D43]' : '' }}">
-                        <x-icon name="bell" class="size-4" />
-                        <span class="absolute top-1 right-1 size-1.5 rounded-full bg-[#D92D43]"></span>
-                    </a>
+                    @if ($hasManagerPerm)
+                        <a href="{{ route('admin.notifications') }}" title="Xem thông báo & trạng thái hệ thống" class="relative p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 {{ request()->routeIs('admin.notifications') ? 'bg-[#FFF1F3] text-[#D92D43]' : '' }}">
+                            <x-icon name="bell" class="size-4" />
+                            <span class="absolute top-1 right-1 size-1.5 rounded-full bg-[#D92D43]"></span>
+                        </a>
+                    @endif
                     <div class="relative">
                         <button type="button" onclick="document.getElementById('cgv-staff-dropdown').classList.toggle('hidden')" class="text-right leading-tight rounded-lg px-2 py-1 hover:bg-slate-100 transition-colors cursor-pointer">
-                            <p class="text-xs font-bold text-[#141620]">{{ $staffName ?? 'Phạm Tuấn' }}</p>
-                            <p class="text-[10px] text-slate-400">{{ $staffSub ?? 'Quản lý rạp' }}</p>
+                            <p class="text-xs font-bold text-[#141620]">{{ $staffName ?? 'Nhân viên CGV' }}</p>
+                            <p class="text-[10px] text-slate-400">{{ $staffSub ?? 'Vận hành rạp' }}</p>
                         </button>
-                        <div id="cgv-staff-dropdown" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl bg-white p-1.5 shadow-xl z-50 text-xs border border-slate-100">
-                            <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
-                                <span>{{ $mode === 'ops' ? 'Chuyển Quản trị' : 'Chuyển Vận hành' }}</span>
-                                <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                            </a>
-                            <a href="{{ route('auth.login') }}" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-[#D92D43] hover:bg-rose-50">
-                                <x-icon name="log-out" class="size-3.5" />
-                                Đăng xuất
-                            </a>
+                        <div id="cgv-staff-dropdown" class="hidden absolute right-0 mt-1.5 w-48 rounded-xl bg-white p-1.5 shadow-xl z-50 text-xs border border-slate-100">
+                            @if ($hasManagerPerm)
+                                <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
+                                    <span>{{ $mode === 'ops' ? 'Chuyển Quản trị' : 'Chuyển Vận hành' }}</span>
+                                    <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                                </a>
+                            @elseif ($hasReportPerm)
+                                <a href="{{ $mode === 'ops' ? route('admin.reports') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
+                                    <span>{{ $mode === 'ops' ? 'Xem Báo cáo' : 'Chuyển Vận hành' }}</span>
+                                    <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                                </a>
+                            @endif
+                            <form method="POST" action="{{ route('auth.logout') }}">
+                                @csrf
+                                <button type="submit" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-[#D92D43] hover:bg-rose-50 cursor-pointer">
+                                    <x-icon name="log-out" class="size-3.5" />
+                                    Đăng xuất
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>

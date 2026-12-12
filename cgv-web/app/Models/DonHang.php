@@ -26,11 +26,16 @@ class DonHang extends Model
         'ma_voucher',
         'kenh_ban',
         'thoi_gian_tao',
+        'han_giu_cho',
         'tong_tien_ve',
         'tong_tien_combo',
         'tien_giam_gia',
         'tong_thanh_toan',
+        'so_tien_da_hoan',
         'phuong_thuc',
+        'ma_tra_cuu_cong',
+        'trang_thai_cong',
+        'ly_do_cong',
         'ma_suat',
         'ma_ve_hien_thi',
         'ma_fb_hien_thi',
@@ -39,13 +44,26 @@ class DonHang extends Model
         'combo_tom_tat',
         'so_luong_combo',
         'ten_nguoi_giu',
+        'email_nhan_ve',
+        'email_gui_trang_thai',
+        'email_gui_loi',
+        'email_gui_luc',
+        'hold_token',
         'nam_sinh_nguoi_giu',
         'gio_checkin_cuoi',
+        'yeu_cau_ho_tro',
+        'ma_yeu_cau',
+        'trang_thai_ho_tro',
+        'phan_hoi_ho_tro',
+        'thoi_gian_ho_tro',
         'trang_thai',
     ];
 
     protected $casts = [
         'thoi_gian_tao' => 'datetime',
+        'han_giu_cho' => 'datetime',
+        'email_gui_luc' => 'datetime',
+        'thoi_gian_ho_tro' => 'datetime',
     ];
 
     public function khachHang(): BelongsTo

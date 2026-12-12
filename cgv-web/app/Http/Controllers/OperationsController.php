@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DonHang;
 use App\Repositories\BangGiaKhuyenMaiRepository;
 use App\Repositories\DonHangVeRepository;
 use App\Repositories\KhachHangRepository;
 use App\Repositories\PhimRepository;
+use App\Repositories\PhongGheRepository;
 use App\Repositories\SuatChieuRepository;
 use App\Services\BookingService;
+use App\Services\InventoryService;
 use App\Services\OperationsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,13 +29,14 @@ class OperationsController extends Controller
         private DonHangVeRepository $orderRepo,
         private KhachHangRepository $customerRepo,
         private BangGiaKhuyenMaiRepository $pricingRepo,
+        private PhongGheRepository $roomRepo,
         private BookingService $bookingService,
         private OperationsService $opsService,
+        private InventoryService $inventoryService,
     ) {}
 
     public function overview(): View
     {
-        session(['auth_role' => 'staff']);
         $metrics = $this->opsService->computeShiftMetrics();
 
         return view('ops.overview', [
@@ -43,52 +48,135 @@ class OperationsController extends Controller
 
     public function pos(Request $request): View
     {
-        session(['auth_role' => 'staff']);
-        $search = $request->input('q', '');
-        $selectedDate = $request->input('date', '30/11/2026');
-        $showtimes = $this->showtimeRepo->allWithRelations();
+        $search = (string) $request->input('q', '');
+        $selectedDate = (string) $request->input('date', 'ALL');
+        $cinemaFilter = (string) $request->input('cinema', 'ALL');
+        $allShowtimes = $this->showtimeRepo->allWithRelations();
 
-        $featuredIds = ['SC-101', 'SC-202', 'SC-302'];
-        $featuredShowtimes = $showtimes->whereIn('ma_suat', $featuredIds)->values();
-        if ($featuredShowtimes->isEmpty()) {
-            $featuredShowtimes = $showtimes->take(3);
-        }
-        if (trim($search) !== '') {
-            $needle = mb_strtolower(trim($search));
-            $featuredShowtimes = $featuredShowtimes->filter(fn ($st) => str_contains(mb_strtolower(($st->phim?->ten_phim ?? '').' '.$st->ma_suat), $needle))->values();
-        }
+        $dateOptions = $allShowtimes
+            ->map(fn ($st) => $st->ngay_chieu?->format('Y-m-d'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
+        $featuredShowtimes = $allShowtimes
+            ->filter(function ($st) use ($search, $selectedDate, $cinemaFilter): bool {
+                if (! $st->isBookable() && $st->ma_suat !== 'SC-101') {
+                    return false;
+                }
+                if ($selectedDate !== '' && strtoupper($selectedDate) !== 'ALL') {
+                    $normDate = $this->showtimeRepo->normalizeDateYmd($selectedDate);
+                    if ($normDate && $st->ngay_chieu->format('Y-m-d') !== $normDate) {
+                        return false;
+                    }
+                }
+                if ($cinemaFilter !== 'ALL' && $st->phongChieu?->ma_rap !== $cinemaFilter && $st->phongChieu?->rapChieu?->ten_rap !== $cinemaFilter) {
+                    return false;
+                }
+                if (trim($search) !== '') {
+                    $needle = mb_strtolower(trim($search));
+                    $hay = mb_strtolower(($st->phim?->ten_phim ?? '').' '.$st->ma_suat.' '.($st->phongChieu?->rapChieu?->ten_rap ?? ''));
+                    if (! str_contains($hay, $needle)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })
+            ->values();
+
+        $requestedShowtimeId = (string) $request->input('showtime', '');
         $activeShowtime = $this->showtimeRepo->findDetailed(
-            $request->input('showtime', $featuredShowtimes->first()?->ma_suat ?? 'SC-101')
+            $requestedShowtimeId !== ''
+                ? $requestedShowtimeId
+                : ($featuredShowtimes->firstWhere('ma_suat', 'SC-101')?->ma_suat ?? $featuredShowtimes->first()?->ma_suat ?? 'SC-101')
         );
+        $this->bookingService->releaseExpiredHolds($activeShowtime->ma_suat);
         $tickets = $this->orderRepo->ticketsForShowtime($activeShowtime->ma_suat);
 
         $seatInventory = [];
+        $seatPriceByType = [];
+        foreach (['Thường', 'VIP', 'Sweetbox'] as $stType) {
+            $seatPriceByType[$stType] = $this->pricingRepo->resolveSeatPriceForShowtime($stType, $activeShowtime);
+        }
         foreach ($tickets as $ve) {
             if ($ve->ghe) {
                 $code = $ve->ghe->hang_ghe.$ve->ghe->so_thu_tu;
+                $seatType = $ve->ghe->loai_ghe;
                 $seatInventory[$code] = [
-                    'type' => $ve->ghe->loai_ghe,
+                    'type' => $seatType,
                     'status' => $ve->trang_thai,
                     'roomMaintenance' => $ve->ghe->trang_thai === 'Bảo trì',
+                    'price' => $seatPriceByType[$seatType] ?? (int) $activeShowtime->gia_co_ban,
                 ];
             }
         }
 
         $combos = $this->pricingRepo->allCombos()->where('trang_thai', 'Đang bán')->values();
         $members = $this->customerRepo->filterMembers(null, null);
+        $lastPosOrderId = session('last_pos_order');
+        $lastPosOrder = $lastPosOrderId
+            ? DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'ves.ghe', 'chiTietCombos.combo'])->find($lastPosOrderId)
+            : null;
 
         return view('ops.pos', [
-            'featuredShowtimes' => $featuredShowtimes,
+            'featuredShowtimes' => $featuredShowtimes->take(12),
             'activeShowtime' => $activeShowtime,
             'seatInventory' => $seatInventory,
+            'seatPriceByType' => $seatPriceByType,
             'combos' => $combos,
             'members' => $members,
+            'cinemas' => $this->roomRepo->allCinemas(),
+            'dateOptions' => $dateOptions,
+            'cinemaFilter' => $cinemaFilter,
             'search' => $search,
             'selectedDate' => $selectedDate,
+            'lastPosOrder' => $lastPosOrder,
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
+    }
+
+    public function posQuote(Request $request): JsonResponse
+    {
+        try {
+            $showtimeId = (string) $request->input('ma_suat', 'SC-101');
+            $showtime = $this->showtimeRepo->findDetailed($showtimeId);
+            $seats = is_array($request->input('seats'))
+                ? $request->input('seats')
+                : array_filter(explode(',', (string) $request->input('seats', '')));
+            $comboQty = $request->input('combo_quantities', []);
+            $voucherCode = (string) $request->input('voucher_code', '');
+            $phone = trim((string) $request->input('member_phone', ''));
+            $customer = $phone !== '' ? $this->customerRepo->findByPhoneOrEmail($phone) : null;
+
+            $summary = $this->bookingService->calculateSummary(
+                $showtime,
+                $seats,
+                is_array($comboQty) ? $comboQty : [],
+                $voucherCode,
+                false,
+                $customer
+            );
+
+            return response()->json([
+                'ok' => true,
+                'summary' => [
+                    'seats' => $summary['seats'],
+                    'seatBreakdown' => $summary['seatBreakdown'],
+                    'ticketSubtotal' => $summary['ticketSubtotal'],
+                    'comboSubtotal' => $summary['comboSubtotal'],
+                    'comboLines' => $summary['comboLines'],
+                    'discount' => $summary['discount'],
+                    'totalPayable' => $summary['totalPayable'],
+                    'voucherError' => $summary['voucherError'],
+                    'voucherMessage' => $summary['voucherMessage'],
+                ],
+            ]);
+        } catch (Throwable $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
     }
 
     public function submitPos(Request $request): RedirectResponse
@@ -107,7 +195,8 @@ class OperationsController extends Controller
             ]);
 
             return redirect()->route('ops.pos', ['showtime' => $don->ma_suat])
-                ->with('toast_success', "Đã xuất vé {$don->ma_ve_hien_thi} ({$don->ghe_tom_tat})");
+                ->with('last_pos_order', $don->ma_don)
+                ->with('toast_success', "Đã xuất vé {$don->ma_ve_hien_thi} ({$don->ghe_tom_tat}) · ".\App\Support\CgvFormat::vnd($don->tong_thanh_toan));
         } catch (Throwable $e) {
             return back()->with('toast_error', $e->getMessage());
         }
@@ -115,7 +204,6 @@ class OperationsController extends Controller
 
     public function concessions(Request $request): View
     {
-        session(['auth_role' => 'staff']);
         $search = $request->input('q', '');
         $combos = $this->pricingRepo->allCombos($search);
 
@@ -123,9 +211,64 @@ class OperationsController extends Controller
             'combos' => $combos,
             'search' => $search,
             'lastFbOrder' => session('last_fb_order'),
+            'inventory' => $this->inventoryService->summary(),
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
+    }
+
+    public function saveInventoryRecipe(Request $request): RedirectResponse
+    {
+        try {
+            $this->inventoryService->saveRecipe(
+                (string) $request->input('ma_combo'),
+                (string) $request->input('ma_nl'),
+                (int) $request->input('so_luong_can', 0)
+            );
+
+            return redirect()->route('ops.concessions')
+                ->with('toast_success', 'Đã cập nhật định lượng nguyên liệu cho combo.');
+        } catch (Throwable $e) {
+            return back()->with('toast_error', $e->getMessage());
+        }
+    }
+
+    public function stockInInventory(Request $request): RedirectResponse
+    {
+        try {
+            $phieu = $this->inventoryService->recordStockIn(
+                (string) $request->input('ma_nl'),
+                (int) $request->input('so_luong', 0),
+                session('auth_staff_id', 'NV01'),
+                $request->input('ghi_chu')
+            );
+
+            return redirect()->route('ops.concessions')
+                ->with('toast_success', "Đã nhập kho +{$phieu->so_luong} ({$phieu->ma_nl}).");
+        } catch (Throwable $e) {
+            return back()->with('toast_error', $e->getMessage());
+        }
+    }
+
+    public function auditInventory(Request $request): RedirectResponse
+    {
+        try {
+            $audit = $this->inventoryService->submitShiftAudit(
+                (string) $request->input('ma_nl'),
+                (int) $request->input('ton_thuc_te', 0),
+                session('auth_staff_id', 'NV01'),
+                (string) $request->input('ca_lam_viec', 'Ca tối'),
+                $request->input('ghi_chu')
+            );
+            $diffLabel = $audit->chenh_lech === 0
+                ? 'Khớp sổ (chênh lệch 0)'
+                : 'Chênh lệch '.($audit->chenh_lech > 0 ? '+'.$audit->chenh_lech : $audit->chenh_lech);
+
+            return redirect()->route('ops.concessions')
+                ->with($audit->chenh_lech === 0 ? 'toast_success' : 'toast_warning', "Đã lập kiểm kê {$audit->ma_kiem_ke}: Tồn sổ {$audit->ton_so_cuoi_ca}, Thực tế {$audit->ton_thuc_te} ({$diffLabel}).");
+        } catch (Throwable $e) {
+            return back()->with('toast_error', $e->getMessage());
+        }
     }
 
     public function submitConcessions(Request $request): RedirectResponse
@@ -155,31 +298,51 @@ class OperationsController extends Controller
 
     public function refund(Request $request): View
     {
-        session(['auth_role' => 'staff']);
         $query = $request->input('q', 'VE-88412');
-        $ticket = $this->orderRepo->findOrderByTicketOrOrderCode($query)
-            ?? $this->orderRepo->findOrderByTicketOrOrderCode('VE-88412');
+        $ticket = $this->orderRepo->findOrderByTicketOrOrderCode($query);
+        if (! $ticket && ! $request->filled('q')) {
+            $ticket = $this->orderRepo->findOrderByTicketOrOrderCode('VE-88412');
+        }
 
-        $status = $ticket ? $this->orderRepo->resolveTicketDisplayStatus($ticket) : 'Sắp chiếu';
-        $eligible = $ticket && $status !== 'Đã hủy' && $status !== 'Đã sử dụng';
+        $perms = session('auth_permissions', []);
+        $status = $ticket ? $this->orderRepo->resolveTicketDisplayStatus($ticket) : 'Không tìm thấy';
+        $eval = $this->opsService->evaluateRefundEligibility($ticket, is_array($perms) ? $perms : []);
+        $supportOrders = $this->opsService->recentSupportOrders();
 
         return view('ops.refund', [
             'query' => $query,
             'ticket' => $ticket,
             'ticketStatus' => $status,
-            'eligible' => $eligible,
+            'eligible' => $eval['eligible'],
+            'ineligibleReason' => $eval['reason'],
+            'refundAmount' => $eval['refundAmount'],
+            'minRefundHours' => $eval['minHours'],
+            'supportOrders' => $supportOrders,
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
     }
 
+    public function updateSupportStatus(Request $request): RedirectResponse
+    {
+        $code = trim((string) $request->input('code', ''));
+        $status = trim((string) $request->input('trang_thai_ho_tro', ''));
+        $responseNote = trim((string) $request->input('phan_hoi_ho_tro', ''));
+
+        $res = $this->opsService->updateSupportStatus($code, $status, $responseNote);
+
+        return redirect()->route('ops.refund', ['q' => $res['ok'] ? $res['order']->ma_don : $code])
+            ->with($res['ok'] ? 'toast_success' : 'toast_error', $res['message']);
+    }
+
     public function submitRefund(Request $request): RedirectResponse
     {
         $code = (string) $request->input('ticket_code', 'VE-88412');
-        $reason = (string) $request->input('reason', 'Khách đổi lịch / sai suất');
+        $reason = (string) $request->input('reason', '');
         $method = (string) $request->input('refund_method', 'Tiền mặt tại quầy');
+        $perms = session('auth_permissions', []);
 
-        $res = $this->opsService->refundTicket($code, $reason, $method);
+        $res = $this->opsService->refundTicket($code, $reason, $method, is_array($perms) ? $perms : []);
 
         return redirect()->route('ops.refund', ['q' => $code])
             ->with($res['ok'] ? 'toast_success' : 'toast_error', $res['message']);
@@ -187,12 +350,12 @@ class OperationsController extends Controller
 
     public function shift(Request $request): View
     {
-        session(['auth_role' => 'staff']);
-        $metrics = $this->opsService->computeShiftMetrics();
+        $shiftSelect = (string) $request->input('shift', 'Tất cả ca hôm nay');
+        $metrics = $this->opsService->computeShiftMetrics($shiftSelect);
 
         return view('ops.shift', [
             'metrics' => $metrics,
-            'shiftSelect' => $request->input('shift', 'Ca tối · 30/11/2026'),
+            'shiftSelect' => $shiftSelect,
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
@@ -200,19 +363,21 @@ class OperationsController extends Controller
 
     public function submitShift(Request $request): RedirectResponse
     {
-        $metrics = $this->opsService->computeShiftMetrics();
-        $n500 = max(0, (int) $request->input('n500', 42));
-        $n200 = max(0, (int) $request->input('n200', 25));
-        $n100_50 = max(0, (int) $request->input('n100_50', 38));
-        $actualCounted = $n500 * 500000 + $n200 * 200000 + 2300000 + ($n100_50 - 38) * 50000;
+        $shiftSelect = (string) $request->input('shift_select', 'Tất cả ca hôm nay');
+        $metrics = $this->opsService->computeShiftMetrics($shiftSelect);
+        $actualCounted = $request->filled('actual_counted_direct')
+            ? max(0, (int) $request->input('actual_counted_direct'))
+            : (max(0, (int) $request->input('n500', 0)) * 500000
+                + max(0, (int) $request->input('n200', 0)) * 200000
+                + max(0, (int) $request->input('n100_50', 0)) * 50000);
 
         $this->opsService->saveShiftHandover([
             'ma_bb' => 'BB-3011-C2',
             'ma_nv' => session('auth_staff_id', 'NV01'),
-            'ca_lam_viec' => $request->input('shift_select', 'Ca tối · 30/11/2026'),
+            'ca_lam_viec' => $shiftSelect,
             'system_revenue' => $metrics['cashExpected'],
             'actual_counted' => $actualCounted,
-            'ghi_chu' => $request->input('diff_explanation', 'Không phát sinh chênh lệch'),
+            'ghi_chu' => $request->input('diff_explanation', 'Đối chiếu tiền mặt cuối ca'),
         ]);
 
         $manager = $request->input('receiver_manager', 'Lê Thị Mai');
@@ -222,10 +387,11 @@ class OperationsController extends Controller
 
     public function checkin(Request $request): View
     {
-        session(['auth_role' => 'staff']);
         $statusFilter = $request->input('status', 'Tất cả lượt soát');
         $roomFilter = $request->input('room', 'Phòng 03 (IMAX)');
+        $expectedShowtimeId = (string) $request->input('showtime_id', 'ALL');
         $logs = $this->orderRepo->recentCheckInLogs($statusFilter);
+        $showtimesList = $this->showtimeRepo->allWithRelations();
 
         $state = session('checkin_state', [
             'stage' => 'admitted',
@@ -234,8 +400,8 @@ class OperationsController extends Controller
                 'movieTitle' => 'Lật Mặt 8',
                 'ageRating' => 'T16',
                 'time' => '19:45',
-                'seats' => 'D4 · D5',
-                'room' => '2 ghế VIP / Phòng 03 IMAX',
+                'seats' => 'D4',
+                'room' => 'Phòng 03 (IMAX)',
                 'holder' => 'Nguyễn Minh Anh',
                 'birthYear' => 2004,
                 'note' => 'Đã ghi nhận lúc 19:32 · Không ghi nhận trùng lần nữa.',
@@ -251,6 +417,8 @@ class OperationsController extends Controller
             'scanStage' => $state['stage'],
             'lastResult' => $state['result'],
             'logs' => $logs,
+            'showtimesList' => $showtimesList,
+            'expectedShowtimeId' => $expectedShowtimeId,
             'roomFilter' => $roomFilter,
             'statusFilter' => $statusFilter,
             'staffName' => session('auth_staff_name', 'Lê Hoàng'),
@@ -262,9 +430,11 @@ class OperationsController extends Controller
     {
         $action = (string) $request->input('action', 'inspect');
         $code = (string) $request->input('scan_code', 'VE-88412');
+        $expectedShowtimeId = $request->input('showtime_id');
+        $expectedShowtimeId = ($expectedShowtimeId && $expectedShowtimeId !== 'ALL') ? (string) $expectedShowtimeId : null;
 
         if ($action === 'admit') {
-            $res = $this->opsService->admitTicket($code, session('auth_staff_id', 'NV02'));
+            $res = $this->opsService->admitTicket($code, session('auth_staff_id', 'NV02'), $expectedShowtimeId);
             session(['checkin_state' => ['stage' => $res['stage'], 'result' => $res['result'] ?? []]]);
 
             return back()->with($res['ok'] ? 'toast_success' : 'toast_error', $res['reason']);
@@ -288,7 +458,7 @@ class OperationsController extends Controller
             return back()->with('active_modal', 'age-denied');
         }
 
-        $res = $this->opsService->inspectTicket($code);
+        $res = $this->opsService->inspectTicket($code, $expectedShowtimeId);
         session(['checkin_state' => ['stage' => $res['stage'], 'result' => $res['result']]]);
 
         $redirect = back()->with($res['ok'] ? 'toast_info' : 'toast_error', $res['reason']);

@@ -3,12 +3,14 @@
 @section('title', 'Bàn giao ca — CGV Workspace')
 
 @php
-    $transactions = [
-        ['group' => 'Bán vé tại quầy', 'qty' => (148 + $metrics['extraTickets']).' vé', 'method' => 'Tiền mặt + QR', 'amount' => 21450000 + $metrics['extraCash'], 'bold' => false],
-        ['group' => 'Vé online nhận tại quầy', 'qty' => '62 vé', 'method' => 'Đã TT online', 'amount' => 9750000 + $metrics['extraQr'], 'bold' => false],
-        ['group' => 'Bắp nước F&B', 'qty' => (94 + $metrics['extraFb']).' đơn', 'method' => 'Tiền mặt + QR', 'amount' => 11840000, 'bold' => false],
-        ['group' => 'Hoàn vé tại quầy', 'qty' => '2 GD', 'method' => 'Hoàn tiền mặt', 'amount' => -(540000 + $metrics['extraRefund']), 'bold' => false],
-        ['group' => 'Tổng cộng', 'qty' => (306 + $metrics['extraTickets'] + $metrics['extraFb']).' GD', 'method' => '—', 'amount' => $metrics['systemRevenue'], 'bold' => true],
+    $tb = $metrics['ticketByMethod'] ?? ['cash' => 0, 'qr' => 0, 'card' => 0];
+    $cb = $metrics['comboByMethod'] ?? ['cash' => 0, 'qr' => 0, 'card' => 0];
+    $rf = $metrics['refundByMethod'] ?? ['cash' => 0, 'qr' => 0, 'card' => 0];
+    $methodBreakdownRows = [
+        ['group' => 'Tiền vé', 'cash' => $tb['cash'], 'qr' => $tb['qr'], 'card' => $tb['card'], 'total' => $metrics['ticketTotal'] ?? 0, 'bold' => false],
+        ['group' => 'Combo bắp nước F&B', 'cash' => $cb['cash'], 'qr' => $cb['qr'], 'card' => $cb['card'], 'total' => $metrics['comboTotal'] ?? 0, 'bold' => false],
+        ['group' => 'Hoàn vé tại quầy (-)', 'cash' => -$rf['cash'], 'qr' => -$rf['qr'], 'card' => -$rf['card'], 'total' => -($metrics['refundTotal'] ?? 0), 'bold' => false],
+        ['group' => 'Doanh thu thuần thực tế', 'cash' => $tb['cash'] + $cb['cash'] - $rf['cash'], 'qr' => $tb['qr'] + $cb['qr'] - $rf['qr'], 'card' => $tb['card'] + $cb['card'] - $rf['card'], 'total' => $metrics['systemRevenue'] ?? 0, 'bold' => true],
     ];
 @endphp
 
@@ -28,8 +30,9 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <form method="GET" action="{{ route('ops.shift') }}">
             <select name="shift" onchange="this.form.submit()" class="h-9 w-52 px-3 bg-white rounded-lg text-xs shadow-xs outline-none cursor-pointer">
-                <option value="Ca tối · 30/11/2026" {{ $shiftSelect === 'Ca tối · 30/11/2026' ? 'selected' : '' }}>Ca tối · 30/11/2026</option>
-                <option value="Ca sáng · 30/11/2026" {{ $shiftSelect === 'Ca sáng · 30/11/2026' ? 'selected' : '' }}>Ca sáng · 30/11/2026</option>
+                <option value="Tất cả ca hôm nay" @selected($shiftSelect === 'Tất cả ca hôm nay')>Tất cả ca hôm nay</option>
+                <option value="Ca tối" @selected(str_contains($shiftSelect, 'Ca tối'))>Ca tối (Từ 14:00)</option>
+                <option value="Ca sáng" @selected(str_contains($shiftSelect, 'Ca sáng'))>Ca sáng (Trước 14:00)</option>
             </select>
         </form>
 
@@ -65,27 +68,31 @@
         <div class="space-y-3">
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div>
-                    <h2 class="text-base font-bold text-[#141620]">Tổng hợp giao dịch</h2>
-                    <p class="text-[11px] text-slate-400">{{ 306 + $metrics['extraTickets'] + $metrics['extraFb'] }} giao dịch / Hệ thống ghi nhận</p>
+                    <h2 class="text-base font-bold text-[#141620]">Đối chiếu tiền vé, combo và hoàn theo phương thức (VH03)</h2>
+                    <p class="text-[11px] text-slate-400">
+                        {{ $metrics['totalTicketsToday'] }} vé ({{ $metrics['posTicketsCount'] }} quầy · {{ $metrics['onlineTicketsCount'] }} online) · {{ $metrics['comboOrdersCount'] }} đơn combo · {{ $metrics['refundCount'] }} lượt hoàn
+                    </p>
                 </div>
 
-                <table class="w-full text-left border-collapse">
+                <table id="shift-method-breakdown" class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
-                            <th class="py-2 px-3 font-medium">Nhóm giao dịch</th>
-                            <th class="py-2 px-3 font-medium">SL</th>
-                            <th class="py-2 px-3 font-medium">Hình thức thu</th>
-                            <th class="py-2 px-3 font-medium text-right">Thành tiền</th>
+                            <th class="py-2 px-3 font-medium">Khoản mục</th>
+                            <th class="py-2 px-3 font-medium text-right">Tiền mặt</th>
+                            <th class="py-2 px-3 font-medium text-right">QR / Ví</th>
+                            <th class="py-2 px-3 font-medium text-right">Thẻ POS</th>
+                            <th class="py-2 px-3 font-medium text-right">Tổng</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @foreach ($transactions as $row)
+                        @foreach ($methodBreakdownRows as $row)
                             <tr>
                                 <td class="py-2.5 px-3 text-xs {{ $row['bold'] ? 'font-bold text-[#141620]' : 'text-slate-700' }}">{{ $row['group'] }}</td>
-                                <td class="py-2.5 px-3 text-xs text-slate-500">{{ $row['qty'] }}</td>
-                                <td class="py-2.5 px-3 text-xs text-slate-500">{{ $row['method'] }}</td>
+                                <td class="py-2.5 px-3 text-xs text-right tabular-nums {{ $row['cash'] < 0 ? 'text-[#C6283B]' : '' }}">{{ $row['cash'] < 0 ? '-'.\App\Support\CgvFormat::vnd(abs($row['cash'])) : \App\Support\CgvFormat::vnd($row['cash']) }}</td>
+                                <td class="py-2.5 px-3 text-xs text-right tabular-nums {{ $row['qr'] < 0 ? 'text-[#C6283B]' : '' }}">{{ $row['qr'] < 0 ? '-'.\App\Support\CgvFormat::vnd(abs($row['qr'])) : \App\Support\CgvFormat::vnd($row['qr']) }}</td>
+                                <td class="py-2.5 px-3 text-xs text-right tabular-nums {{ $row['card'] < 0 ? 'text-[#C6283B]' : '' }}">{{ $row['card'] < 0 ? '-'.\App\Support\CgvFormat::vnd(abs($row['card'])) : \App\Support\CgvFormat::vnd($row['card']) }}</td>
                                 <td class="py-2.5 px-3 text-xs text-right tabular-nums {{ $row['bold'] ? 'font-extrabold text-[#141620]' : 'font-semibold' }}">
-                                    {{ $row['amount'] < 0 ? '-'.\App\Support\CgvFormat::vnd(abs($row['amount'])) : \App\Support\CgvFormat::vnd($row['amount']) }}
+                                    {{ $row['total'] < 0 ? '-'.\App\Support\CgvFormat::vnd(abs($row['total'])) : \App\Support\CgvFormat::vnd($row['total']) }}
                                 </td>
                             </tr>
                         @endforeach
@@ -93,8 +100,8 @@
                 </table>
 
                 <div class="flex items-center justify-between pt-2 text-xs">
-                    <span class="text-slate-500">Quỹ tiền lẻ đầu ca</span>
-                    <span class="font-bold text-[#141620]">2.000.000 đ</span>
+                    <span class="text-slate-500">Quỹ tiền lẻ đầu ca (tiền mặt cộng thêm)</span>
+                    <span class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($metrics['openingCashFloat'] ?? 2000000) }}</span>
                 </div>
 
                 <button type="button" onclick="window.cgvOpenModal('cgv-shift-detail-modal')" class="w-full h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
@@ -124,18 +131,18 @@
                     <tbody class="divide-y divide-slate-100">
                         <tr>
                             <td class="py-2 px-3 text-xs text-slate-700">500.000 đ</td>
-                            <td class="py-2 px-3"><input id="cnt-500" name="n500" type="number" value="42" class="h-7 w-14 text-xs px-2 rounded bg-[#F8F9FC] outline-none" /></td>
-                            <td id="sub-500" class="py-2 px-3 text-xs font-semibold text-right tabular-nums">21.000.000 đ</td>
+                            <td class="py-2 px-3"><input id="cnt-500" name="n500" type="number" value="{{ intdiv((int) $metrics['cashExpected'], 500000) }}" class="h-7 w-14 text-xs px-2 rounded bg-[#F8F9FC] outline-none" /></td>
+                            <td id="sub-500" class="py-2 px-3 text-xs font-semibold text-right tabular-nums">0 đ</td>
                         </tr>
                         <tr>
                             <td class="py-2 px-3 text-xs text-slate-700">200.000 đ</td>
-                            <td class="py-2 px-3"><input id="cnt-200" name="n200" type="number" value="25" class="h-7 w-14 text-xs px-2 rounded bg-[#F8F9FC] outline-none" /></td>
-                            <td id="sub-200" class="py-2 px-3 text-xs font-semibold text-right tabular-nums">5.000.000 đ</td>
+                            <td class="py-2 px-3"><input id="cnt-200" name="n200" type="number" value="{{ intdiv(((int) $metrics['cashExpected']) % 500000, 200000) }}" class="h-7 w-14 text-xs px-2 rounded bg-[#F8F9FC] outline-none" /></td>
+                            <td id="sub-200" class="py-2 px-3 text-xs font-semibold text-right tabular-nums">0 đ</td>
                         </tr>
                         <tr>
-                            <td class="py-2 px-3 text-xs text-slate-700">100K / 50K</td>
-                            <td class="py-2 px-3"><input id="cnt-100" name="n100_50" type="number" value="38" class="h-7 w-14 text-xs px-2 rounded bg-[#F8F9FC] outline-none" /></td>
-                            <td id="sub-100" class="py-2 px-3 text-xs font-semibold text-right tabular-nums">2.300.000 đ</td>
+                            <td class="py-2 px-3 text-xs text-slate-700">50.000 đ</td>
+                            <td class="py-2 px-3"><input id="cnt-100" name="n100_50" type="number" value="{{ intdiv((((int) $metrics['cashExpected']) % 500000) % 200000, 50000) }}" class="h-7 w-14 text-xs px-2 rounded bg-[#F8F9FC] outline-none" /></td>
+                            <td id="sub-100" class="py-2 px-3 text-xs font-semibold text-right tabular-nums">0 đ</td>
                         </tr>
                     </tbody>
                 </table>
@@ -190,15 +197,17 @@
             </div>
             <button type="button" onclick="window.cgvCloseModal('cgv-shift-detail-modal')" class="text-slate-400 hover:text-slate-700 px-1 cursor-pointer">✕</button>
         </div>
-        <div class="space-y-2 text-xs mt-4">
-            <div class="flex justify-between p-2.5 rounded-lg bg-[#F8F9FC]">
-                <span>DH20261130-01 (Vé + My Combo)</span>
-                <span class="font-bold">309.000 đ</span>
-            </div>
-            <div class="flex justify-between p-2.5 rounded-lg bg-[#F8F9FC]">
-                <span>HD-FB-2091 (Quầy bắp nước)</span>
-                <span class="font-bold">158.000 đ</span>
-            </div>
+        <div class="space-y-2 text-xs mt-4 max-h-64 overflow-y-auto">
+            @forelse ($metrics['shiftOrders'] ?? [] as $so)
+                <div class="flex justify-between p-2.5 rounded-lg bg-[#F8F9FC]">
+                    <span>{{ $so->ma_don }} ({{ $so->kenh_ban }} · {{ $so->phuong_thuc }})</span>
+                    <span class="font-bold {{ $so->trang_thai === 'Đã hủy' ? 'text-[#C6283B]' : '' }}">
+                        {{ $so->trang_thai === 'Đã hủy' ? '-'.\App\Support\CgvFormat::vnd($so->so_tien_da_hoan ?: $so->tong_thanh_toan) : \App\Support\CgvFormat::vnd($so->tong_thanh_toan) }}
+                    </span>
+                </div>
+            @empty
+                <p class="text-slate-400">Chưa có giao dịch trong ca này.</p>
+            @endforelse
         </div>
     </div>
 </div>
@@ -213,7 +222,7 @@
         const n100 = Number(document.getElementById('cnt-100')?.value || 0);
         const s500 = n500 * 500000;
         const s200 = n200 * 200000;
-        const s100 = 2300000 + (n100 - 38) * 50000;
+        const s100 = n100 * 50000;
         const total = s500 + s200 + s100;
         const diff = total - expectedCash;
 

@@ -4,6 +4,7 @@
     $movie = $showtime->phim;
     $cinema = $showtime->phongChieu?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza';
     $fmt = $showtime->dinh_dang_chieu === 'IMAX' ? 'IMAX 2D' : $showtime->dinh_dang_chieu;
+    $audioLabel = $showtime->audioLabel();
 @endphp
 
 <div class="space-y-2.5">
@@ -13,7 +14,9 @@
             <div class="space-y-1.5 min-w-0">
                 <h3 class="text-base font-bold text-white leading-tight">{{ $movie->ten_phim }}</h3>
                 <p class="text-[11px] text-slate-400">{{ $movie->nhan_do_tuoi }} · {{ $movie->thoi_luong }} phút</p>
-                <span class="inline-flex rounded-full bg-[#1B1D27] px-2.5 py-0.5 text-[10px] font-bold text-white">{{ $fmt }}</span>
+                <span class="inline-flex rounded-full bg-[#1B1D27] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    {{ $fmt }}@if ($audioLabel && ! str_contains(mb_strtolower($fmt), mb_strtolower($audioLabel))) · {{ $audioLabel }} @endif
+                </span>
             </div>
         </div>
 
@@ -42,7 +45,16 @@
         </div>
 
         <div class="space-y-2 pb-3">
-            <p class="text-xs font-medium text-slate-400">Mã ưu đãi</p>
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-medium text-slate-400">Mã ưu đãi</p>
+                <button
+                    type="button"
+                    id="summary-remove-voucher"
+                    class="text-[11px] text-rose-300 hover:text-rose-200 hover:underline cursor-pointer {{ !empty($draft['voucherCode']) ? '' : 'hidden' }}"
+                >
+                    Gỡ mã
+                </button>
+            </div>
             <div class="flex gap-2">
                 <input id="summary-voucher-input" type="text" value="{{ $draft['voucherCode'] ?? '' }}" placeholder="Nhập mã ưu đãi..." class="flex-1 h-9 px-3 bg-[#1B1D27] text-white rounded-lg text-xs font-semibold uppercase outline-none" />
                 <button type="button" id="summary-apply-voucher" class="h-9 px-3.5 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-white text-xs font-semibold cursor-pointer">
@@ -56,6 +68,9 @@
                         Đã giảm {{ $summary['appliedVoucher']->hien_thi_giam }} cho hội viên
                     @endif
                 </span>
+            </p>
+            <p id="summary-voucher-error" role="alert" class="text-[11px] font-medium text-rose-300 {{ !empty($summary['voucherError']) ? '' : 'hidden' }}">
+                {{ $summary['voucherError'] ?? '' }}
             </p>
             <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer pt-0.5">
                 <input id="summary-redeem-checkbox" type="checkbox" {{ !empty($draft['redeemPoints']) ? 'checked' : '' }} class="size-4 rounded accent-[#D92D43] cursor-pointer" />
@@ -73,7 +88,7 @@
                 <span id="summary-combo-subtotal" class="font-semibold text-white">{{ \App\Support\CgvFormat::vnd($summary['comboSubtotal']) }}</span>
             </div>
             <div class="flex justify-between text-emerald-400">
-                <span>Ưu đãi</span>
+                <span>Giảm giá</span>
                 <span id="summary-discount" class="font-semibold">
                     {{ $summary['discount'] > 0 ? '-'.\App\Support\CgvFormat::vnd($summary['discount']) : '0 đ' }}
                 </span>

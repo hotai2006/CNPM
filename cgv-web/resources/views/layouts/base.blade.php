@@ -14,17 +14,25 @@
 <body class="antialiased @yield('body_class')">
     @yield('shell')
 
-    {{-- Global Toast Container --}}
-    <div id="cgv-toast-container" class="pointer-events-none fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full"></div>
+    {{-- Global Toast Container (accessible on small screens & keyboard/screen readers) --}}
+    <div id="cgv-toast-container" role="status" aria-live="polite" class="pointer-events-none fixed inset-x-3 sm:inset-x-auto top-4 sm:right-4 z-[100] flex flex-col gap-2 sm:max-w-sm sm:w-full"></div>
 
     {{-- Global System Modals Dialog (SystemModalsDialog.tsx equivalent) --}}
     <div id="cgv-system-modal-overlay" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]">
         <div data-cgv-backdrop class="absolute inset-0"></div>
         <div class="relative z-10 w-full max-w-md">
+            @php
+                $isStaffSession = session('auth_type') === 'staff';
+                $allowedModalKinds = $isStaffSession
+                    ? ['payment-success', 'payment-pending', 'payment-error', 'cancel-confirm', 'age-denied', 'schedule-conflict', 'unsaved-changes', 'delete-room', 'email-invalid']
+                    : ['payment-success', 'payment-pending', 'payment-error', 'cancel-confirm', 'email-invalid'];
+            @endphp
             @foreach (\App\Support\CgvFormat::systemModals() as $spec)
-                <div data-system-modal-item="{{ $spec['kind'] }}" class="hidden">
-                    <x-system-modal-card :spec="$spec" :overlay="true" />
-                </div>
+                @if (in_array($spec['kind'], $allowedModalKinds, true))
+                    <div data-system-modal-item="{{ $spec['kind'] }}" class="hidden">
+                        <x-system-modal-card :spec="$spec" :overlay="true" />
+                    </div>
+                @endif
             @endforeach
         </div>
     </div>

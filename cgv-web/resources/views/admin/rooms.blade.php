@@ -14,25 +14,27 @@
             <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Không gian chuẩn. Trải nghiệm tốt.</h1>
             <p class="text-xs text-slate-500 mt-0.5">Quản lý phòng chiếu và gán loại ghế trực quan.</p>
         </div>
-        <form method="POST" action="{{ route('admin.rooms.post') }}">
+        <form method="POST" action="{{ route('admin.rooms.post') }}" class="flex items-center gap-2">
             @csrf
-            <input type="hidden" name="action" value="add_room" />
-            <button type="submit" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
+            <input type="hidden" name="ma_rap" value="{{ ($cinemaFilter ?? 'ALL') !== 'ALL' ? $cinemaFilter : ($room?->ma_rap ?? 'RAP01') }}" />
+            <button type="submit" name="action" value="add_room" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
                 + Thêm phòng
             </button>
         </form>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-[0.75fr_1.65fr] gap-4">
-        <form method="GET" action="{{ route('admin.rooms') }}" class="relative">
+    <form method="GET" action="{{ route('admin.rooms') }}" class="grid grid-cols-1 md:grid-cols-[0.75fr_1.65fr] gap-4">
+        <div class="relative">
             <input name="q" value="{{ $roomSearch }}" placeholder="Tìm mã / tên phòng..." class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
             <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"><x-icon name="search" class="size-3.5" /></button>
-        </form>
-        <select class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option>Rạp: CGV Hùng Vương Plaza</option>
-            <option>Rạp: CGV Crescent Mall</option>
+        </div>
+        <select name="cinema" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <option value="ALL" @selected(($cinemaFilter ?? 'ALL') === 'ALL')>Tất cả cụm rạp ({{ ($cinemas ?? collect())->count() }} rạp)</option>
+            @foreach ($cinemas ?? [] as $rap)
+                <option value="{{ $rap->ma_rap }}" @selected(($cinemaFilter ?? 'ALL') === $rap->ma_rap)>Rạp: {{ $rap->ten_rap }} ({{ $rap->thanh_pho }})</option>
+            @endforeach
         </select>
-    </div>
+    </form>
 
     <div class="grid grid-cols-1 lg:grid-cols-[0.75fr_1.65fr] gap-5 items-start">
         <div class="space-y-4">
@@ -54,12 +56,38 @@
                 </div>
             </div>
 
+            @if ($activeCinema ?? null)
+            <form method="POST" action="{{ route('admin.rooms.post') }}" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                @csrf
+                <h2 class="text-sm font-bold text-[#141620]">Quản lý cụm rạp ({{ $activeCinema->ma_rap }})</h2>
+                <input type="hidden" name="ma_rap" value="{{ $activeCinema->ma_rap }}" />
+                <input name="ten_rap" value="{{ $activeCinema->ten_rap }}" placeholder="Tên rạp CGV..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                <div class="grid grid-cols-2 gap-2">
+                    <input name="thanh_pho" value="{{ $activeCinema->thanh_pho }}" placeholder="Thành phố" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <input name="phu_thu_rap" type="number" value="{{ (int) $activeCinema->phu_thu_rap }}" placeholder="Phụ thu rạp (đ)" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                </div>
+                <input name="dia_chi" value="{{ $activeCinema->dia_chi }}" placeholder="Địa chỉ rạp..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="submit" name="action" value="save_cinema" class="h-9 rounded-xl bg-[#141620] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Lưu rạp</button>
+                    <button type="submit" name="action" value="add_cinema" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Tạo rạp mới</button>
+                </div>
+            </form>
+            @endif
+
             @if ($room)
             <form method="POST" action="{{ route('admin.rooms.post') }}" class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 @csrf
-                <input type="hidden" name="action" value="save_room" />
+                <input type="hidden" name="cinema" value="{{ $cinemaFilter ?? 'ALL' }}" />
                 <h2 class="text-sm font-bold text-[#141620]">Chi tiết phòng {{ $room->ma_phong }}</h2>
 
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Cụm rạp</label>
+                    <select name="ma_rap" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        @foreach ($cinemas ?? [] as $rap)
+                            <option value="{{ $rap->ma_rap }}" @selected($room->ma_rap === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Mã phòng</label>
                     <input name="ma_phong" value="{{ $room->ma_phong }}" readonly class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -87,8 +115,8 @@
                 <p class="text-[11px] text-slate-400">{{ $room->so_ghe }} ghế / {{ $room->so_hang }} hàng × {{ $room->so_cot }} cột</p>
 
                 <div class="grid grid-cols-[1.5fr_0.75fr] gap-2.5 pt-1">
-                    <button type="submit" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu phòng</button>
-                    <button type="button" onclick="window.cgvOpenSystemModal('delete-room')" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
+                    <button type="submit" name="action" value="save_room" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu phòng</button>
+                    <button type="submit" name="action" value="delete_room" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
                 </div>
             </form>
             @endif

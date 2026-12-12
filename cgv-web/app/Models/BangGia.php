@@ -24,5 +24,13 @@ class BangGia extends Model
         'loai_ngay',
         'khung_gio',
         'gia_co_ban',
+        'hieu_luc_tu',
+        'hieu_luc_den',
+        'trang_thai',
+    ];
+
+    protected $casts = [
+        'hieu_luc_tu' => 'date',
+        'hieu_luc_den' => 'date',
     ];
 }

@@ -19,25 +19,38 @@ class KhachHangRepository
         return KhachHang::with(['theHoiVien.lichSuDiems'])->findOrFail('KH01');
     }
 
-    public function findCustomerWithCard(?string $maKh): KhachHang
+    public function findCustomerWithCard(?string $maKh): ?KhachHang
     {
-        if ($maKh) {
-            $found = KhachHang::with(['theHoiVien.lichSuDiems'])->find($maKh);
-            if ($found) {
-                return $found;
-            }
+        if (! $maKh) {
+            return null;
         }
 
-        return $this->findDefaultCustomer();
+        return KhachHang::with(['theHoiVien.lichSuDiems'])->find($maKh);
+    }
+
+    public function findByNormalizedEmail(string $email): ?KhachHang
+    {
+        $normalized = mb_strtolower(trim($email));
+        if ($normalized === '') {
+            return null;
+        }
+
+        return KhachHang::with('theHoiVien')
+            ->whereRaw('LOWER(email) = ?', [$normalized])
+            ->first();
     }
 
     public function findByPhoneOrEmail(string $identifier): ?KhachHang
     {
         $clean = trim($identifier);
+        if ($clean === '') {
+            return null;
+        }
+        $lower = mb_strtolower($clean);
 
         return KhachHang::with('theHoiVien')
             ->where('so_dien_thoai', $clean)
-            ->orWhere('email', $clean)
+            ->orWhereRaw('LOWER(email) = ?', [$lower])
             ->first();
     }
 
@@ -109,7 +122,17 @@ class KhachHangRepository
 
     public function findStaffByUsername(string $username): ?NhanVien
     {
-        return NhanVien::with('quyens')->whereRaw('UPPER(ten_dang_nhap) = ?', [strtoupper(trim($username))])->first();
+        $clean = trim($username);
+        if ($clean === '') {
+            return null;
+        }
+        $upper = strtoupper($clean);
+        $lower = mb_strtolower($clean);
+
+        return NhanVien::with('quyens')
+            ->whereRaw('UPPER(ten_dang_nhap) = ?', [$upper])
+            ->orWhereRaw('LOWER(email) = ?', [$lower])
+            ->first();
     }
 
     public function upsertStaffWithPermissions(array $staffData, array $permissions): NhanVien

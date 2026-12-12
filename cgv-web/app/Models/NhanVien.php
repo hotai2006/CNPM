@@ -26,6 +26,7 @@ class NhanVien extends Model
         'chuc_vu',
         'ca_lam_viec',
         'ten_dang_nhap',
+        'email',
         'mat_khau_bam',
         'trang_thai',
     ];

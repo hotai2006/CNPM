@@ -4,9 +4,9 @@
 
 @php
     $hasActiveFilter = trim($promoSearch) !== '' || $tierFilter !== 'ALL' || $typeFilter !== 'ALL';
-    $points = (int) ($card?->diem_tich_luy ?? 1450);
-    $spend = (int) ($card?->tong_chi_tieu_nam ?? 4200000);
-    $threshold = (int) ($card?->nguong_vip ?? 5000000);
+    $points = (int) ($card?->diem_tich_luy ?? 0);
+    $spend = (int) ($card?->tong_chi_tieu_nam ?? 0);
+    $threshold = (int) ($card?->nguong_vip ?? 2500000);
     $vipPercent = min(100, (int) round(($spend / max(1, $threshold)) * 100));
     $remainingVip = max(0, $threshold - $spend);
     $pointsAfter = max(0, $points - 500);

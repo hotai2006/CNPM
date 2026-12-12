@@ -7,11 +7,78 @@
     $activeMethod = in_array($draft['paymentMethod'] ?? '', $methods, true) ? $draft['paymentMethod'] : $methods[0];
     $payosOk = ! empty($payos['ok']) && ! empty($payos['data']);
     $payosData = $payosOk ? $payos['data'] : [];
+    $movie = $showtime->phim;
+    $room = $showtime->phongChieu;
+    $cinema = $room?->rapChieu;
+    $deliveryEmail = $holdOrder->email_nhan_ve ?? $customer?->email ?? $currentMember?->email;
 @endphp
 
 @section('content')
 <div class="space-y-6">
-    <x-booking-steps-header title="Thanh toán an toàn" :initialSeconds="492" :currentStep="3" />
+    <x-booking-steps-header
+        title="Xác nhận đơn & Thanh toán"
+        :initialSeconds="$remainingSeconds ?? 600"
+        :currentStep="3"
+        :expiresAt="$holdExpiresAtIso ?? null"
+        :hasHold="true"
+        :expiredRedirectUrl="route('booking.seats', $showtime->ma_suat)"
+    />
+
+    @if (! empty($holdOrder?->ly_do_cong))
+        <div id="gateway-cancel-banner" role="status" class="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span>{{ $holdOrder->ly_do_cong }}</span>
+            <span class="font-bold text-white">Đơn {{ $holdOrder->ma_don }} · Tiếp tục chọn phương thức bên dưới</span>
+        </div>
+    @endif
+
+    {{-- GH06: Kiểm tra đầy đủ thông tin trước khi thanh toán --}}
+    <section id="checkout-review-card" class="rounded-[18px] bg-[#141620] border border-white/[0.06] p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex rounded-full bg-[#D92D43]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6B7D] uppercase">
+                    Kiểm tra trước khi trả
+                </span>
+                <span class="text-xs text-slate-400">Mã đơn giữ chỗ: <strong class="text-white">{{ $holdOrder->ma_don ?? 'Đang tạo' }}</strong></span>
+            </div>
+            @if (! empty($holdOrder?->han_giu_cho))
+                <span class="text-[11px] text-[#E6B85C] font-medium">
+                    Hạn giữ ghế: {{ $holdOrder->han_giu_cho->format('H:i:s · d/m/Y') }}
+                </span>
+            @endif
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">Phim &amp; Nhãn tuổi</span>
+                <p class="font-bold text-white">{{ $movie?->ten_phim }}</p>
+                <span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie?->nhan_do_tuoi ?? 'P') }}">
+                    {{ $movie?->nhan_do_tuoi }}
+                </span>
+                <span class="text-[11px] text-slate-300 ml-1">{{ $showtime->dinh_dang_chieu }}</span>
+            </div>
+
+            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">Rạp &amp; Phòng chiếu</span>
+                <p class="font-bold text-white">{{ $cinema?->ten_rap }}</p>
+                <p class="text-[11px] text-slate-300">{{ $room?->ten_phong }} · {{ $showtime->ngay_chieu->format('d/m/Y') }} · {{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</p>
+            </div>
+
+            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">Ghế &amp; Email nhận vé</span>
+                <p class="font-bold text-white">Ghế: {{ implode(', ', $summary['seats']) }}</p>
+                <p class="text-[11px] text-slate-300">Email nhận vé: <strong class="text-white">{{ $deliveryEmail ?: '—' }}</strong></p>
+            </div>
+
+            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">Chi tiết tổng tiền</span>
+                <p class="text-[11px] text-slate-300">Vé: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($summary['ticketSubtotal']) }}</strong> · Combo: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($summary['comboSubtotal']) }}</strong></p>
+                <p class="text-[11px] text-emerald-400">Giảm giá: <strong id="review-discount">{{ $summary['discount'] > 0 ? '-'.\App\Support\CgvFormat::vnd($summary['discount']) : '0 đ' }}</strong></p>
+                <p class="text-sm font-extrabold text-[#E6B85C] tabular-nums">
+                    Tổng trả: <span id="review-total-payable">{{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}</span>
+                </p>
+            </div>
+        </div>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
         <div class="space-y-4">
@@ -125,8 +192,25 @@
                     </div>
                 </div>
 
-                {{-- Waiting Banner --}}
-                <div class="border-t border-white/[0.06] pt-4 space-y-1.5">
+                {{-- Waiting Banner & Sandbox Gateway Trigger (TT01-TT03) --}}
+                <div class="border-t border-white/[0.06] pt-4 space-y-3">
+                    <div class="rounded-xl bg-[#11131B] border border-white/[0.06] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5 text-xs">
+                            <p class="font-bold text-white">Cổng thanh toán thử nghiệm (Sandbox)</p>
+                            <p class="text-[11px] text-slate-400">
+                                Phương thức: <strong id="gateway-preview-method" class="text-slate-200">{{ $activeMethod }}</strong> · Mã đơn: <strong class="text-white">{{ $holdOrder->ma_don ?? '' }}</strong> · Số tiền: <strong id="gateway-preview-amount" class="text-[#E6B85C]">{{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}</strong>
+                            </p>
+                        </div>
+                        <button
+                            type="submit"
+                            formaction="{{ route('booking.gateway', $showtime->ma_suat) }}"
+                            class="h-10 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-bold inline-flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                            Trả tiền qua cổng thử nghiệm
+                            <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
+                        </button>
+                    </div>
+
                     <p class="inline-flex items-center gap-2 text-xs font-bold text-white">
                         <x-icon name="clock" class="size-3.5 text-[#E6B85C]" />
                         Đang chờ xác nhận giao dịch payOS
@@ -151,15 +235,18 @@
             </form>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p class="text-[11px] text-slate-500">Suất {{ $showtime->ma_suat }} · Đối soát VietQR payOS</p>
-                <div class="flex items-center gap-2.5">
+                <p class="text-[11px] text-slate-500">Suất {{ $showtime->ma_suat }} · Đơn chờ {{ $holdOrder->ma_don ?? '' }}</p>
+                <div class="flex flex-wrap items-center gap-2.5">
                     <a href="{{ route('booking.seats', $showtime->ma_suat) }}" class="h-9 px-4 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs text-slate-200 inline-flex items-center">
                         <x-icon name="arrow-left" class="size-3.5 mr-1.5" />
-                        Quay lại chọn ghế
+                        Quay lại sửa ghế &amp; combo
                     </a>
-                    <button type="button" onclick="window.cgvOpenSystemModal('cancel-confirm')" class="h-9 px-4 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs text-slate-200 cursor-pointer">
-                        Hủy giữ ghế
-                    </button>
+                    <form method="POST" action="{{ route('booking.release', $showtime->ma_suat) }}">
+                        @csrf
+                        <button type="submit" class="h-9 px-4 rounded-xl bg-[#1B1D27] hover:bg-rose-500/20 text-xs text-rose-300 cursor-pointer">
+                            Hủy giữ ghế
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -274,18 +361,52 @@
         if (data?.ok) {
             document.getElementById('summary-discount').textContent = data.summary.discount > 0 ? '-' + window.cgvFormatVnd(data.summary.discount) : '0 đ';
             document.getElementById('summary-total-payable').textContent = window.cgvFormatVnd(data.summary.totalPayable);
+            const revDisc = document.getElementById('review-discount');
+            const revTot = document.getElementById('review-total-payable');
+            if (revDisc) revDisc.textContent = data.summary.discount > 0 ? '-' + window.cgvFormatVnd(data.summary.discount) : '0 đ';
+            if (revTot) revTot.textContent = window.cgvFormatVnd(data.summary.totalPayable);
+            const errEl = document.getElementById('summary-voucher-error');
+            const badge = document.getElementById('summary-voucher-badge');
+            const badgeText = document.getElementById('summary-voucher-text');
+            const removeBtn = document.getElementById('summary-remove-voucher');
+            if (removeBtn) removeBtn.classList.toggle('hidden', voucherCode.trim() === '');
+            if (badge && badgeText) {
+                if (data.summary.appliedVoucher) {
+                    badge.classList.remove('hidden');
+                    badgeText.textContent = `Đã giảm ${data.summary.appliedVoucher.hien_thi_giam} cho hội viên`;
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            if (errEl) {
+                if (data.summary.voucherError) {
+                    errEl.textContent = data.summary.voucherError;
+                    errEl.classList.remove('hidden');
+                } else {
+                    errEl.textContent = '';
+                    errEl.classList.add('hidden');
+                }
+            }
             const qrAmt = document.getElementById('qr-total-amount');
             const qrStep2 = document.getElementById('qr-step2-amount');
             if (qrAmt) qrAmt.textContent = window.cgvFormatVnd(data.summary.totalPayable);
             if (qrStep2) qrStep2.textContent = window.cgvFormatVnd(data.summary.totalPayable);
             if (data.payos) applyPayosResponse(data.payos);
             if (notify) {
-                window.cgvToast(data.summary.appliedVoucher ? `Đã áp dụng mã ${data.summary.appliedVoucher.ma_voucher}` : 'Mã ưu đãi chưa đủ điều kiện.', data.summary.appliedVoucher ? 'success' : 'warning');
+                window.cgvToast(
+                    data.summary.appliedVoucher ? (data.summary.voucherMessage || `Đã áp dụng mã ${data.summary.appliedVoucher.ma_voucher}`) : (data.summary.voucherError || 'Mã ưu đãi chưa đủ điều kiện.'),
+                    data.summary.appliedVoucher ? 'success' : 'warning'
+                );
             }
         }
     }
 
     document.getElementById('summary-apply-voucher')?.addEventListener('click', () => syncPaymentDiscount(true));
+    document.getElementById('summary-remove-voucher')?.addEventListener('click', () => {
+        const inp = document.getElementById('summary-voucher-input');
+        if (inp) inp.value = '';
+        syncPaymentDiscount(false);
+    });
     document.getElementById('summary-redeem-checkbox')?.addEventListener('change', () => syncPaymentDiscount(false));
     document.getElementById('payos-refresh-qr-btn')?.addEventListener('click', async () => {
         const res = await window.cgvPostJson(@json(route('payos.create')), {

@@ -64,6 +64,31 @@ class CgvFormat
     }
 
     /**
+     * Chuẩn hóa nguồn trailer thành iframe YouTube hoặc video HTML5 trực tiếp (PH03).
+     *
+     * @return array{type: ?string, src: ?string}
+     */
+    public static function embedTrailerUrl(?string $url): array
+    {
+        $clean = trim((string) $url);
+        if ($clean === '') {
+            return ['type' => null, 'src' => null];
+        }
+
+        if (preg_match('/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/', $clean, $m)) {
+            return [
+                'type' => 'iframe',
+                'src' => 'https://www.youtube.com/embed/'.$m[1].'?autoplay=1&rel=0',
+            ];
+        }
+
+        return [
+            'type' => 'video',
+            'src' => $clean,
+        ];
+    }
+
+    /**
      * 9 hộp thoại chuẩn tương ứng SystemModalsDialog (Chương 8 & mục 3.3.4).
      *
      * @return array<int, array<string, mixed>>
@@ -77,9 +102,9 @@ class CgvFormat
                 'badge' => '✓ HOÀN TẤT',
                 'tone' => 'success',
                 'lines' => [
-                    'Đơn DH20261130-01 đã thanh toán 309.000 đ.',
-                    'Vé VE-88412 · Ghế D4, D5 · P03 IMAX · 19:45.',
-                    'Đã cộng +30 điểm vào thẻ CGV-HV-009182.',
+                    'Giao dịch thanh toán của bạn đã được xác nhận.',
+                    'Vé điện tử QR đã sẵn sàng trong mục Vé của tôi.',
+                    'Điểm tích lũy đã được cập nhật vào thẻ hội viên.',
                 ],
                 'primaryLabel' => 'Xem vé QR',
                 'primaryUrl' => route('tickets.index'),
@@ -92,8 +117,8 @@ class CgvFormat
                 'badge' => '◷ ĐANG XỬ LÝ',
                 'tone' => 'warning',
                 'lines' => [
-                    'Hệ thống đang kiểm tra GD-20261130-9012.',
-                    'Ghế D4, D5 vẫn được tạm giữ.',
+                    'Hệ thống đang đối soát giao dịch với cổng thanh toán.',
+                    'Ghế bạn chọn vẫn đang được tạm giữ.',
                     'Nếu đã bị trừ tiền, vui lòng không thanh toán lại.',
                 ],
                 'primaryLabel' => 'Kiểm tra lại',
@@ -107,7 +132,7 @@ class CgvFormat
                 'badge' => '! ERR-PAY-03',
                 'tone' => 'error',
                 'lines' => [
-                    'Cổng thanh toán chưa xác nhận đơn DH20261130-01.',
+                    'Cổng thanh toán chưa xác nhận giao dịch.',
                     'Có thể do hết thời gian giữ ghế hoặc số dư không đủ.',
                     'Kiểm tra trạng thái trước khi thanh toán lại.',
                 ],
@@ -122,12 +147,12 @@ class CgvFormat
                 'badge' => '! CẦN XÁC NHẬN',
                 'tone' => 'warning',
                 'lines' => [
-                    'Bạn muốn hủy đơn DH20261130-01?',
-                    'Ghế D4, D5 sẽ được mở bán lại và mã QR bị hủy.',
-                    'Hoàn 309.000 đ về ví thanh toán trong 24 giờ.',
+                    'Bạn muốn hủy giao dịch giữ chỗ hiện tại?',
+                    'Các ghế đang chọn sẽ được mở bán lại.',
+                    'Để hoàn vé đã thanh toán trước giờ chiếu ≥ 2 giờ, vui lòng liên hệ quầy rạp hoặc 1900 6017.',
                 ],
-                'primaryLabel' => 'Xác nhận hủy',
-                'primaryUrl' => route('ops.refund'),
+                'primaryLabel' => 'Xác nhận quay lại',
+                'primaryUrl' => route('home'),
                 'secondaryLabel' => 'Giữ lại vé',
                 'tertiaryLabel' => null,
             ],
@@ -197,7 +222,7 @@ class CgvFormat
                 'badge' => '! KIỂM TRA EMAIL',
                 'tone' => 'error',
                 'lines' => [
-                    'Email vừa nhập: minhanh@gmail',
+                    'Địa chỉ email bạn nhập chưa hợp lệ.',
                     'Email không đúng định dạng (VD: ten@domain.com).',
                     'Nhập email hợp lệ trước khi gửi mã xác thực OTP.',
                 ],

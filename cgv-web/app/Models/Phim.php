@@ -26,15 +26,22 @@ class Phim extends Model
         'the_loai',
         'thoi_luong',
         'nhan_do_tuoi',
+        'ngon_ngu',
         'ngay_khoi_chieu',
         'dao_dien',
         'dien_vien',
         'dinh_dang_ho_tro',
         'poster',
         'hero',
+        'trailer_url',
         'trailer_duration',
         'trang_thai',
     ];
+
+    public function hasTrailer(): bool
+    {
+        return trim((string) $this->trailer_url) !== '';
+    }
 
     protected $casts = [
         'dinh_dang_ho_tro' => 'array',

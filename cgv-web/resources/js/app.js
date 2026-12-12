@@ -76,10 +76,66 @@ window.cgvPostJson = async function (url, payload) {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (typeof window.cgvCloseTrailer === 'function') {
+      window.cgvCloseTrailer();
+    }
     document.querySelectorAll('[data-cgv-modal]').forEach((m) => {
       m.classList.add('hidden');
       m.classList.remove('flex');
     });
+  }
+});
+
+window.cgvCloseTrailer = function () {
+  const modal = document.getElementById('cgv-trailer-modal');
+  const iframe = document.getElementById('cgv-trailer-iframe');
+  const video = document.getElementById('cgv-trailer-video');
+  if (iframe) {
+    iframe.src = '';
+    iframe.classList.add('hidden');
+  }
+  if (video) {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.classList.add('hidden');
+  }
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+};
+
+window.cgvOpenTrailer = function (payload) {
+  if (!payload || !payload.src) return;
+  const titleEl = document.getElementById('trailer-modal-title');
+  const subEl = document.getElementById('trailer-modal-sub');
+  const iframe = document.getElementById('cgv-trailer-iframe');
+  const video = document.getElementById('cgv-trailer-video');
+  if (!iframe || !video) return;
+
+  if (titleEl) titleEl.textContent = `${payload.title || 'Phim CGV'} — Trailer chính thức`;
+  if (subEl) {
+    const parts = [payload.genre, payload.duration ? `${payload.duration} phút` : null, payload.age ? `Nhãn ${payload.age}` : null, payload.trailerDuration].filter(Boolean);
+    subEl.textContent = parts.join(' · ');
+  }
+
+  window.cgvCloseTrailer();
+  if (payload.type === 'iframe') {
+    iframe.src = payload.src;
+    iframe.classList.remove('hidden');
+  } else {
+    video.src = payload.src;
+    video.classList.remove('hidden');
+    video.play().catch(() => {});
+  }
+  window.cgvOpenModal('cgv-trailer-modal');
+};
+
+document.addEventListener('click', (e) => {
+  const target = e.target;
+  if (target && target.closest && target.closest('[data-trailer-close]')) {
+    window.cgvCloseTrailer();
   }
 });
 

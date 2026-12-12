@@ -4,22 +4,94 @@
 
 @php
     $room = $showtime->phongChieu;
+    $cinema = $room?->rapChieu;
+    $audioLabel = $showtime->audioLabel();
     $letters = str_split(substr('ABCDEFGHIJ', 0, $room?->so_hang ?? 5));
     $cols = range(1, $room?->so_cot ?? 8);
-    // Để giữ bố cục lưới phòng đẹp trên màn hình, dùng đúng cấu trúc hàng/cột của phòng (P03 10x12 hoặc mặc định)
+    // Dùng đúng cấu trúc hàng/cột và sơ đồ ghế thực tế của từng phòng tại rạp (RP03, GH01)
     $selectedSeats = $draft['selectedSeats'] ?? [];
+    $stdPrice = (int) ($seatTierPrices['Thường'] ?? $showtime->gia_co_ban);
+    $vipPrice = (int) ($seatTierPrices['VIP'] ?? $stdPrice);
+    $sweetPrice = (int) ($seatTierPrices['Sweetbox'] ?? $vipPrice);
+    $vipSurcharge = max(0, $vipPrice - $stdPrice);
+    $sweetSurcharge = max(0, $sweetPrice - $stdPrice);
+    $cinemaSurcharge = (int) ($summary['cinemaSurcharge'] ?? 0);
 @endphp
 
 @section('content')
 <div class="space-y-6">
-    <x-booking-steps-header title="Chọn chỗ ngồi yêu thích" :initialSeconds="585" :currentStep="2" />
+    <x-booking-steps-header
+        title="Chọn chỗ ngồi yêu thích"
+        :initialSeconds="$remainingSeconds ?? 600"
+        :currentStep="2"
+        :expiresAt="$holdExpiresAtIso ?? null"
+        :hasHold="$hasActiveHold ?? false"
+        :expiredRedirectUrl="route('booking.seats', $showtime->ma_suat)"
+    />
+
+    @if (! empty($holdExpiredNotice))
+        <div id="seat-hold-expired-alert" role="alert" class="rounded-2xl bg-rose-500/12 border border-rose-500/35 px-4 py-3 text-xs text-rose-200 flex items-center gap-2.5">
+            <x-icon name="clock" class="size-4 text-rose-300 shrink-0" />
+            <span>{{ $holdExpiredNotice }}</span>
+        </div>
+    @endif
+
+    @if (session('toast_error'))
+        <div id="seat-conflict-alert" role="alert" class="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-3 text-xs text-amber-200">
+            {{ session('toast_error') }}
+        </div>
+    @endif
+
+    {{-- RP03: Nhắc lại đầy đủ tên phim, rạp, ngày, giờ và phòng trước khi chọn ghế --}}
+    <div id="seat-showtime-confirmation" class="rounded-2xl bg-[#141620] border border-white/[0.06] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex rounded-full bg-[#D92D43]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6B7D] uppercase tracking-wider">
+                    Xác nhận suất chiếu
+                </span>
+                <span class="text-xs font-semibold text-slate-300">
+                    {{ $showtime->dinh_dang_chieu }}@if ($audioLabel && ! str_contains(mb_strtolower($showtime->dinh_dang_chieu), mb_strtolower($audioLabel))) · {{ $audioLabel }} @endif
+                </span>
+            </div>
+            <h2 class="text-base sm:text-lg font-extrabold text-white truncate">{{ $showtime->phim?->ten_phim }}</h2>
+            <p class="text-xs text-slate-300">
+                <strong class="text-white">{{ $cinema?->ten_rap ?? 'CGV Cinemas' }}</strong>
+                @if ($cinema?->dia_chi)
+                    <span class="text-slate-400"> · {{ $cinema->dia_chi }}</span>
+                @endif
+            </p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+            <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
+                <span class="block text-[10px] text-slate-400">Ngày chiếu</span>
+                <span class="text-xs font-bold text-white tabular-nums">{{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
+            </div>
+            <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
+                <span class="block text-[10px] text-slate-400">Giờ chiếu</span>
+                <span class="text-xs font-bold text-white tabular-nums">{{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</span>
+            </div>
+            <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
+                <span class="block text-[10px] text-slate-400">Phòng chiếu</span>
+                <span class="text-xs font-bold text-[#E6B85C] truncate block max-w-[140px]">{{ $room?->ten_phong }}</span>
+            </div>
+        </div>
+    </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
         <div class="space-y-5">
             {{-- Seat Map Panel --}}
-            <div class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-6">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="font-bold text-white">{{ $room?->ten_phong }} · {{ $showtime->dinh_dang_chieu }}</span>
+            <div
+                id="seat-map-panel"
+                data-showtime-id="{{ $showtime->ma_suat }}"
+                data-cinema-id="{{ $cinema?->ma_rap }}"
+                data-room-id="{{ $room?->ma_phong }}"
+                data-room-rows="{{ $room?->so_hang }}"
+                data-room-cols="{{ $room?->so_cot }}"
+                class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-6"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-bold text-white">{{ $room?->ten_phong }} · Sơ đồ {{ $room?->so_hang }}×{{ $room?->so_cot }} ({{ $room?->so_ghe }} ghế)</span>
                     <span class="text-slate-400">{{ $showtime->bat_dau->format('H:i') }} · {{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
                 </div>
 
@@ -36,29 +108,55 @@
                                 @foreach ($cols as $col)
                                     @php
                                         $code = $row.$col;
-                                        $info = $seatInventory[$code] ?? ['type' => 'Thường', 'status' => 'Trống', 'roomMaintenance' => false];
-                                        $isUnavailable = $info['status'] !== 'Trống' || $info['roomMaintenance'];
-                                        $isSelected = in_array($code, $selectedSeats, true) && !$isUnavailable;
+                                        $info = $seatInventory[$code] ?? ['type' => 'Thường', 'status' => 'Trống', 'rawStatus' => 'Trống', 'roomMaintenance' => false];
+                                        $rawStatus = $info['status'] ?? 'Trống';
+                                        $isMaint = $rawStatus === 'Bảo trì' || ! empty($info['roomMaintenance']);
+                                        $isHeldOther = $rawStatus === 'Đang giữ';
+                                        $isSold = in_array($rawStatus, ['Đã bán', 'Đã sử dụng'], true);
+                                        $isUnavailable = $isMaint || $isHeldOther || $isSold;
+                                        $isSelected = in_array($code, $selectedSeats, true) && ! $isUnavailable;
                                         $seatType = $info['type'];
-                                        $baseClass = $isUnavailable
-                                            ? 'bg-[#181A24] text-slate-600 cursor-not-allowed'
-                                            : ($isSelected
-                                                ? 'bg-[#D92D43] text-white shadow-md shadow-[#D92D43]/30 cursor-pointer'
-                                                : ($seatType === 'VIP'
-                                                    ? 'bg-[#2C2419] text-[#E8C57B] hover:bg-[#3A2F20] cursor-pointer'
-                                                    : ($seatType === 'Sweetbox'
-                                                        ? 'bg-[#311B27] text-[#F1A3B8] hover:bg-[#412333] cursor-pointer'
-                                                        : 'bg-[#202330] text-slate-300 hover:bg-[#2A2E3F] cursor-pointer')));
+                                        $seatState = $isMaint
+                                            ? 'maintenance'
+                                            : ($isHeldOther
+                                                ? 'held'
+                                                : ($isSold
+                                                    ? 'sold'
+                                                    : ($isSelected ? 'selected' : 'available')));
+                                        $seatSymbol = $isMaint ? '⊘' : ($isHeldOther ? '◷' : ($isSold ? '×' : $code));
+                                        $seatAria = $isMaint
+                                            ? "Ghế {$code} đang bảo trì"
+                                            : ($isHeldOther
+                                                ? "Ghế {$code} đang được giữ tạm"
+                                                : ($isSold
+                                                    ? "Ghế {$code} đã bán"
+                                                    : "Ghế {$code} ({$seatType})"));
+                                        $baseClass = $isMaint
+                                            ? 'bg-[#1E1620] border border-amber-500/35 text-amber-300 cursor-not-allowed'
+                                            : ($isHeldOther
+                                                ? 'bg-[#2B2118] border border-amber-400/40 text-[#E6B85C] cursor-not-allowed'
+                                                : ($isSold
+                                                    ? 'bg-[#181A24] text-slate-600 cursor-not-allowed'
+                                                    : ($isSelected
+                                                        ? 'bg-[#D92D43] text-white shadow-md shadow-[#D92D43]/30 cursor-pointer'
+                                                        : ($seatType === 'VIP'
+                                                            ? 'bg-[#2C2419] text-[#E8C57B] hover:bg-[#3A2F20] cursor-pointer'
+                                                            : ($seatType === 'Sweetbox'
+                                                                ? 'bg-[#311B27] text-[#F1A3B8] hover:bg-[#412333] cursor-pointer'
+                                                                : 'bg-[#202330] text-slate-300 hover:bg-[#2A2E3F] cursor-pointer')))));
                                     @endphp
                                     <button
                                         type="button"
                                         data-seat-btn
                                         data-code="{{ $code }}"
                                         data-type="{{ $seatType }}"
+                                        data-seat-state="{{ $seatState }}"
+                                        aria-label="{{ $seatAria }}"
+                                        title="{{ $seatAria }}"
                                         {{ $isUnavailable ? 'disabled' : '' }}
                                         class="h-8 rounded-lg text-[10px] font-semibold transition-all flex items-center justify-center {{ $baseClass }}"
                                     >
-                                        {{ $isUnavailable ? '×' : $code }}
+                                        {{ $seatSymbol }}
                                     </button>
                                 @endforeach
                             </div>
@@ -66,31 +164,55 @@
                     @endforeach
                 </div>
 
-                <div class="pt-2 flex flex-wrap items-center justify-center gap-5 text-[11px] text-slate-400">
-                    <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#202330]"></span>Thường</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#2C2419]"></span>VIP</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#311B27]"></span>Sweetbox</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#D92D43]"></span>Đang chọn</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="size-3 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-500">×</span>Đã bán / Bảo trì
-                    </span>
+                <div class="pt-2 space-y-2.5 border-t border-white/[0.05]">
+                    <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-300">
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#202330] border border-white/10"></span>Trống</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#D92D43]"></span>Đang chọn</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#2B2118] border border-amber-400/40 inline-flex items-center justify-center text-[9px] text-[#E6B85C]">◷</span>Đang giữ</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-400">×</span>Đã bán</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#1E1620] border border-amber-500/35 inline-flex items-center justify-center text-[9px] text-amber-300">⊘</span>Bảo trì</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400">
+                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
+                            <span class="size-2.5 rounded bg-[#202330]"></span>
+                            Thường: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($stdPrice) }}</strong>
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
+                            <span class="size-2.5 rounded bg-[#2C2419]"></span>
+                            VIP: <strong class="text-[#E8C57B]">{{ \App\Support\CgvFormat::vnd($vipPrice) }}</strong>@if ($vipSurcharge > 0) <span class="text-slate-400">(phụ thu +{{ \App\Support\CgvFormat::vnd($vipSurcharge) }})</span> @endif
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
+                            <span class="size-2.5 rounded bg-[#311B27]"></span>
+                            Sweetbox: <strong class="text-[#F1A3B8]">{{ \App\Support\CgvFormat::vnd($sweetPrice) }}</strong>@if ($sweetSurcharge > 0) <span class="text-slate-400">(phụ thu +{{ \App\Support\CgvFormat::vnd($sweetSurcharge) }})</span> @endif
+                        </span>
+                    </div>
+                    @if ($cinemaSurcharge !== 0)
+                        <p class="text-center text-[11px] text-slate-400">
+                            Giá đã tính {{ $cinemaSurcharge > 0 ? 'phụ thu rạp' : 'ưu đãi rạp' }} {{ $cinema?->ten_rap }} ({{ $cinemaSurcharge > 0 ? '+' : '-' }}{{ \App\Support\CgvFormat::vnd(abs($cinemaSurcharge)) }}/ghế) · {{ $summary['pricingContext']['dayType'] ?? '' }} · {{ $summary['pricingContext']['timeSlot'] ?? '' }}.
+                        </p>
+                    @endif
                 </div>
             </div>
 
-            {{-- Combo Card --}}
+            {{-- Combo Card (GH04: đổi số lượng hoặc bỏ qua combo) --}}
             <div class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-4">
-                <div>
-                    <h2 class="text-lg font-bold text-white">Bắp thơm, phim hay.</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Thêm combo để nhận tại quầy trước giờ chiếu.</p>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Bắp thơm, phim hay.</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Thêm combo để nhận tại quầy hoặc bấm Bỏ qua combo nếu chỉ mua vé.</p>
+                    </div>
+                    <button type="button" id="skip-combos-btn" class="h-8 px-3 rounded-lg bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-slate-300 cursor-pointer">
+                        Bỏ qua combo
+                    </button>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:divide-x sm:divide-white/[0.06] pt-1">
-                    @foreach ($combos->take(2) as $idx => $combo)
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    @foreach ($combos->take(4) as $combo)
                         @php
                             $qty = (int) ($draft['comboQuantities'][$combo->ma_combo] ?? 0);
                             $displayTitle = $combo->ma_combo === 'CB02' ? 'CGV Couple Combo' : $combo->ten_combo;
                         @endphp
-                        <div class="flex flex-col justify-between gap-4 {{ $idx > 0 ? 'sm:pl-5' : '' }}">
+                        <div class="flex flex-col justify-between gap-3 rounded-xl bg-[#11131B] p-3.5 border border-white/[0.04]">
                             <div>
                                 <h3 class="text-sm font-bold text-white">{{ $displayTitle }}</h3>
                                 <p class="text-[11px] text-slate-400 mt-0.5">{{ $combo->mo_ta }}</p>
@@ -112,10 +234,15 @@
                 </div>
             </div>
 
-            <a href="{{ route('movie.detail', $showtime->ma_phim) }}" class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white">
-                <x-icon name="arrow-left" class="size-3.5" />
-                Đổi suất chiếu
-            </a>
+            <div class="flex flex-wrap items-center gap-4">
+                <a href="{{ $backToMovieUrl ?? route('movie.detail', $showtime->ma_phim) }}" class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white">
+                    <x-icon name="arrow-left" class="size-3.5" />
+                    Quay lại chọn suất chiếu
+                </a>
+                <a href="{{ route('customer.schedule', ['cinema' => $cinema?->ten_rap, 'date' => $showtime->ngay_chieu->format('Y-m-d')]) }}" class="inline-flex items-center gap-1.5 text-xs text-[#E6B85C] hover:underline">
+                    Xem lịch tại {{ $cinema?->ten_rap ?? 'rạp đang chọn' }} →
+                </a>
+            </div>
         </div>
 
         <x-booking-summary-sidebar
@@ -123,7 +250,7 @@
             :summary="$summary"
             :draft="$draft"
             ctaLabel="Tiếp tục thanh toán"
-            :ctaHref="route('booking.payment', $showtime->ma_suat)"
+            :ctaHref="route('booking.hold', $showtime->ma_suat)"
         />
     </div>
 </div>
@@ -133,6 +260,7 @@
 <script>
     const maxSeats = {{ (int) $maxSeats }};
     const showtimeId = @json($showtime->ma_suat);
+    const holdPostUrl = @json(route('booking.hold', $showtime->ma_suat));
     let selectedSeats = @json($selectedSeats);
     let comboQuantities = @json($draft['comboQuantities'] ?? ['CB01' => 1, 'CB02' => 0]);
 
@@ -154,12 +282,28 @@
 
         const badge = document.getElementById('summary-voucher-badge');
         const badgeText = document.getElementById('summary-voucher-text');
+        const errEl = document.getElementById('summary-voucher-error');
+        const removeBtn = document.getElementById('summary-remove-voucher');
+        const voucherVal = (document.getElementById('summary-voucher-input')?.value || '').trim();
+
+        if (removeBtn) {
+            removeBtn.classList.toggle('hidden', voucherVal === '');
+        }
         if (badge && badgeText) {
             if (summary.appliedVoucher) {
                 badge.classList.remove('hidden');
                 badgeText.textContent = `Đã giảm ${summary.appliedVoucher.hien_thi_giam} cho hội viên`;
             } else {
                 badge.classList.add('hidden');
+            }
+        }
+        if (errEl) {
+            if (summary.voucherError) {
+                errEl.textContent = summary.voucherError;
+                errEl.classList.remove('hidden');
+            } else {
+                errEl.textContent = '';
+                errEl.classList.add('hidden');
             }
         }
     }
@@ -174,13 +318,18 @@
             voucher_code: voucherCode,
             redeem_points: redeemPoints,
         });
+        if (data?.closed && data.redirectUrl) {
+            window.cgvToast(data.message || 'Suất chiếu đã ngừng nhận đặt vé.', 'error');
+            setTimeout(() => { window.location.href = data.redirectUrl; }, 900);
+            return;
+        }
         if (data?.ok) {
             updateSummaryUi(data.summary);
             if (notifyVoucher) {
                 if (data.summary.appliedVoucher) {
-                    window.cgvToast(`Đã áp dụng mã ${data.summary.appliedVoucher.ma_voucher}`, 'success');
+                    window.cgvToast(data.summary.voucherMessage || `Đã áp dụng mã ${data.summary.appliedVoucher.ma_voucher}`, 'success');
                 } else {
-                    window.cgvToast('Mã ưu đãi không hợp lệ hoặc đơn vé chưa đủ điều kiện.', 'warning');
+                    window.cgvToast(data.summary.voucherError || 'Mã ưu đãi không hợp lệ hoặc đơn vé chưa đủ điều kiện.', 'warning');
                 }
             }
         }
@@ -191,12 +340,16 @@
         btn.classList.remove('bg-[#D92D43]','text-white','shadow-md','shadow-[#D92D43]/30','bg-[#2C2419]','text-[#E8C57B]','hover:bg-[#3A2F20]','bg-[#311B27]','text-[#F1A3B8]','hover:bg-[#412333]','bg-[#202330]','text-slate-300','hover:bg-[#2A2E3F]');
         if (isSelected) {
             btn.classList.add('bg-[#D92D43]', 'text-white', 'shadow-md', 'shadow-[#D92D43]/30');
-        } else if (type === 'VIP') {
-            btn.classList.add('bg-[#2C2419]', 'text-[#E8C57B]', 'hover:bg-[#3A2F20]');
-        } else if (type === 'Sweetbox') {
-            btn.classList.add('bg-[#311B27]', 'text-[#F1A3B8]', 'hover:bg-[#412333]');
+            btn.dataset.seatState = 'selected';
         } else {
-            btn.classList.add('bg-[#202330]', 'text-slate-300', 'hover:bg-[#2A2E3F]');
+            btn.dataset.seatState = 'available';
+            if (type === 'VIP') {
+                btn.classList.add('bg-[#2C2419]', 'text-[#E8C57B]', 'hover:bg-[#3A2F20]');
+            } else if (type === 'Sweetbox') {
+                btn.classList.add('bg-[#311B27]', 'text-[#F1A3B8]', 'hover:bg-[#412333]');
+            } else {
+                btn.classList.add('bg-[#202330]', 'text-slate-300', 'hover:bg-[#2A2E3F]');
+            }
         }
     }
 
@@ -232,14 +385,64 @@
         });
     });
 
+    document.getElementById('skip-combos-btn')?.addEventListener('click', () => {
+        Object.keys(comboQuantities).forEach((id) => {
+            comboQuantities[id] = 0;
+            const el = document.getElementById(`combo-qty-${id}`);
+            if (el) el.textContent = '0';
+        });
+        document.querySelectorAll('[id^="combo-qty-"]').forEach((el) => {
+            el.textContent = '0';
+        });
+        syncDraft();
+        window.cgvToast('Đã bỏ qua combo bắp nước.', 'info');
+    });
+
     document.getElementById('summary-apply-voucher')?.addEventListener('click', () => syncDraft(true));
+    document.getElementById('summary-remove-voucher')?.addEventListener('click', () => {
+        const inp = document.getElementById('summary-voucher-input');
+        if (inp) inp.value = '';
+        syncDraft();
+        window.cgvToast('Đã gỡ mã ưu đãi.', 'info');
+    });
     document.getElementById('summary-redeem-checkbox')?.addEventListener('change', () => syncDraft());
-    document.getElementById('summary-cta-btn')?.addEventListener('click', (e) => {
+
+    document.getElementById('summary-cta-btn')?.addEventListener('click', async () => {
         if (selectedSeats.length === 0) {
             window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi thanh toán.', 'error');
             return;
         }
-        window.location.href = e.currentTarget.dataset.href;
+        const voucherCode = document.getElementById('summary-voucher-input')?.value || '';
+        const redeemPoints = document.getElementById('summary-redeem-checkbox')?.checked || false;
+        const data = await window.cgvPostJson(holdPostUrl, {
+            seats: selectedSeats,
+            combo_quantities: comboQuantities,
+            voucher_code: voucherCode,
+            redeem_points: redeemPoints,
+        });
+
+        if (data?.ok && data.redirectUrl) {
+            window.location.href = data.redirectUrl;
+            return;
+        }
+
+        if (data?.conflict && Array.isArray(data.conflictSeats)) {
+            data.conflictSeats.forEach((code) => {
+                const seatBtn = document.querySelector(`[data-seat-btn][data-code="${code}"]`);
+                if (seatBtn) {
+                    seatBtn.disabled = true;
+                    seatBtn.textContent = '◷';
+                    seatBtn.dataset.seatState = 'held';
+                    seatBtn.className = 'h-8 rounded-lg text-[10px] font-semibold transition-all flex items-center justify-center bg-[#2B2118] border border-amber-400/40 text-[#E6B85C] cursor-not-allowed';
+                }
+            });
+            selectedSeats = Array.isArray(data.remainingSeats) ? data.remainingSeats : [];
+            syncDraft();
+            window.cgvToast(data.message || 'Ghế bạn chọn vừa có người giữ.', 'error');
+            return;
+        }
+
+        window.cgvToast(data?.message || 'Không thể giữ ghế lúc này. Vui lòng thử lại.', 'error');
     });
 </script>
 @endpush

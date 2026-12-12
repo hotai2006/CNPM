@@ -6,12 +6,17 @@
 <div class="dark min-h-screen bg-[#0E0F16] text-slate-100 flex flex-col">
     <header class="h-16 bg-[#101117]">
         <div class="mx-auto max-w-[1200px] h-full px-4 sm:px-6 flex items-center justify-between">
-            <a href="{{ route('home') }}"><x-brand-logo subtitle="CINEMAS" /></a>
+            <a href="{{ session('auth_type') ? route('home') : route('auth.login') }}"><x-brand-logo subtitle="CINEMAS" /></a>
             <div class="flex items-center gap-5 text-xs text-slate-400">
-                <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 hover:text-white transition-colors">
-                    <x-icon name="arrow-left" class="size-3.5" />
-                    Về trang chủ
-                </a>
+                @if (session('auth_type'))
+                    <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 hover:text-white transition-colors">
+                        <x-icon name="arrow-left" class="size-3.5" />
+                        Về trang chủ
+                    </a>
+                @else
+                    <a href="{{ route('auth.login') }}" class="hover:text-white transition-colors {{ request()->routeIs('auth.login') ? 'text-white font-semibold' : '' }}">Đăng nhập</a>
+                    <a href="{{ route('auth.register') }}" class="hover:text-white transition-colors {{ request()->routeIs('auth.register', 'auth.verify') ? 'text-white font-semibold' : '' }}">Đăng ký</a>
+                @endif
             </div>
         </div>
     </header>

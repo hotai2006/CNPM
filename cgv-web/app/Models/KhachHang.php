@@ -26,12 +26,18 @@ class KhachHang extends Model
         'email',
         'ngay_sinh',
         'mat_khau_bam',
+        'trang_thai',
+        'email_verified_at',
+        'pending_email',
+        'pending_email_requested_at',
     ];
 
     protected $hidden = ['mat_khau_bam'];
 
     protected $casts = [
         'ngay_sinh' => 'date',
+        'email_verified_at' => 'datetime',
+        'pending_email_requested_at' => 'datetime',
     ];
 
     public function theHoiVien(): HasOne

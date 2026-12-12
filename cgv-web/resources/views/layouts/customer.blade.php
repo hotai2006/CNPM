@@ -4,28 +4,28 @@
 
 @php
     $navActive = $navActive ?? 'explore';
-    $memberName = $currentMember?->ho_ten ?? 'Nguyễn Minh Anh';
+    $memberName = $currentMember?->ho_ten ?? 'Hội viên CGV';
     $memberShort = collect(explode(' ', $memberName))->slice(-2)->implode(' ');
     $memberCard = $currentMember?->theHoiVien;
-    $memberTier = $memberCard?->hang_the ?? 'VIP';
+    $memberTier = $memberCard?->hang_the ?? 'Member';
     $memberBadge = strtoupper($memberTier === 'VIP' ? 'VIP / GOLD' : $memberTier);
-    $memberPoints = number_format((int) ($memberCard?->diem_tich_luy ?? 1450), 0, ',', '.');
+    $memberPoints = number_format((int) ($memberCard?->diem_tich_luy ?? 0), 0, ',', '.');
 @endphp
 
 @section('shell')
-<div class="dark min-h-screen bg-[#0E0F16] text-slate-100 flex flex-col">
-    <header class="sticky top-0 z-30 bg-[#101117]/95 backdrop-blur-md">
-        <div class="mx-auto max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-8">
+<div class="dark min-h-screen overflow-x-clip bg-[#0E0F16] text-slate-100 flex flex-col">
+    <header class="sticky top-0 z-30 bg-[#101117]/95 backdrop-blur-md border-b border-white/[0.05]">
+        <div class="mx-auto max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-8 min-w-0">
                 <a href="{{ route('home') }}"><x-brand-logo subtitle="CINEMAS" /></a>
-                <nav class="relative hidden md:flex items-center gap-6 h-16">
+                <nav aria-label="Điều hướng chính" class="relative hidden md:flex items-center gap-6 h-16">
                     <a href="{{ route('home') }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'explore' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
                         Khám phá
                         @if ($navActive === 'explore')
                             <span class="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#D92D43]"></span>
                         @endif
                     </a>
-                    <a href="{{ route('movie.detail', ['id' => 'PH01', 'schedule' => 1]) }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'schedule' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
+                    <a href="{{ route('customer.schedule') }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'schedule' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
                         Lịch chiếu
                         @if ($navActive === 'schedule')
                             <span class="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#D92D43]"></span>
@@ -46,7 +46,7 @@
                 </nav>
             </div>
 
-            <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2 sm:gap-6 shrink-0">
                 <button type="button" onclick="window.cgvOpenModal('cgv-city-modal')" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-1.5 text-[13px] font-normal text-[#ADB2C2] hover:text-white transition-colors cursor-pointer">
                     <x-icon name="map-pin" class="size-3.5 text-slate-400" />
                     <span>{{ $selectedCity }}</span>
@@ -54,9 +54,9 @@
                 </button>
 
                 <div class="relative">
-                    <button type="button" onclick="document.getElementById('cgv-account-dropdown').classList.toggle('hidden')" class="inline-flex items-center gap-5 rounded-full bg-[#1B1D27] hover:bg-[#232634] h-11 px-5 text-sm transition-colors cursor-pointer">
-                        <span class="font-medium text-[#F8F9FC] text-[14px]">{{ $memberShort }}</span>
-                        <span class="text-[11px] font-bold tracking-[0.06em] text-[#E8C989] uppercase">{{ $memberTier }}</span>
+                    <button type="button" onclick="document.getElementById('cgv-account-dropdown').classList.toggle('hidden')" class="inline-flex items-center gap-2 sm:gap-5 rounded-full bg-[#1B1D27] hover:bg-[#232634] h-10 sm:h-11 px-3 sm:px-5 text-xs sm:text-sm transition-colors cursor-pointer">
+                        <span class="font-medium text-[#F8F9FC] max-w-[96px] sm:max-w-none truncate">{{ $memberShort }}</span>
+                        <span class="text-[10px] sm:text-[11px] font-bold tracking-[0.06em] text-[#E8C989] uppercase">{{ $memberTier }}</span>
                         <span class="text-[10px] leading-none text-[#ADB2C2]">▾</span>
                     </button>
 
@@ -65,19 +65,32 @@
                             <x-icon name="user" class="size-3.5 text-slate-400" />
                             Hồ sơ hội viên
                         </button>
-                        <a href="{{ route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
-                            <span>Vận hành rạp</span>
-                            <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                        <a href="{{ route('tickets.index') }}" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
+                            <x-icon name="ticket" class="size-3.5 text-slate-400" />
+                            Vé của tôi
                         </a>
                         <div class="my-1 h-px bg-white/10"></div>
-                        <a href="{{ route('auth.login') }}" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-[#FF6B7D] hover:bg-white/8 transition-colors">
-                            <x-icon name="log-out" class="size-3.5" />
-                            Đăng xuất
-                        </a>
+                        <form method="POST" action="{{ route('auth.logout') }}">
+                            @csrf
+                            <button type="submit" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-[#FF6B7D] hover:bg-white/8 transition-colors cursor-pointer">
+                                <x-icon name="log-out" class="size-3.5" />
+                                Đăng xuất
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>
         </div>
+
+        {{-- Thanh điều hướng nhanh trên điện thoại 390px (PH01, PH06) --}}
+        <nav aria-label="Điều hướng di động" class="md:hidden border-t border-white/[0.06] bg-[#101117]">
+            <div class="mx-auto max-w-[1200px] px-3 py-2 grid grid-cols-4 gap-1 text-center text-[11px]">
+                <a href="{{ route('home') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'explore' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Khám phá</a>
+                <a href="{{ route('customer.schedule') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'schedule' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Lịch chiếu</a>
+                <a href="{{ route('tickets.index') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'tickets' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Vé của tôi</a>
+                <a href="{{ route('promotions.index') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'promotions' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Ưu đãi</a>
+            </div>
+        </nav>
     </header>
 
     @yield('top_banner')
@@ -135,8 +148,12 @@
                 <input name="ho_ten" value="{{ $memberName }}" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-sm outline-none" />
             </div>
             <div class="space-y-1.5">
-                <label class="text-xs font-medium text-slate-300 block">Email</label>
-                <input name="email" value="{{ $currentMember?->email ?? 'minhanh@gmail.com' }}" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-sm outline-none" />
+                <label class="text-xs font-medium text-slate-300 block">Số điện thoại</label>
+                <input name="so_dien_thoai" value="{{ $currentMember?->so_dien_thoai ?? '' }}" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-sm outline-none" />
+            </div>
+            <div class="space-y-1.5">
+                <label class="text-xs font-medium text-slate-300 block">Email (thay đổi cần xác thực OTP địa chỉ mới)</label>
+                <input name="email" value="{{ $currentMember?->email ?? '' }}" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-sm outline-none" />
             </div>
             <div class="flex gap-2.5 pt-2">
                 <button type="submit" class="flex-1 h-10 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
@@ -147,6 +164,29 @@
                 </a>
             </div>
         </form>
+
+        @if (! empty($currentMember?->pending_email))
+            <div class="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+                <p class="text-xs font-semibold text-amber-300">
+                    Đang chờ xác thực email mới: {{ $currentMember->pending_email }}
+                </p>
+                <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex gap-2">
+                    @csrf
+                    <input name="otp" placeholder="Nhập OTP 6 số..." maxlength="6" class="flex-1 h-9 px-3 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
+                    <button type="submit" class="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Xác nhận</button>
+                </form>
+                <div class="flex items-center justify-between text-[11px]">
+                    <form method="POST" action="{{ route('tickets.profile.resend_email_otp') }}">
+                        @csrf
+                        <button type="submit" class="text-slate-300 hover:text-white underline cursor-pointer">Gửi lại OTP</button>
+                    </form>
+                    <form method="POST" action="{{ route('tickets.profile.cancel_email') }}">
+                        @csrf
+                        <button type="submit" class="text-rose-400 hover:text-rose-300 cursor-pointer">Hủy đổi email</button>
+                    </form>
+                </div>
+            </div>
+        @endif
     </div>
 </div>
 @endsection

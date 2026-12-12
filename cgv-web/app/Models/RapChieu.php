@@ -18,7 +18,7 @@ class RapChieu extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['ma_rap', 'ten_rap', 'thanh_pho', 'dia_chi', 'so_dien_thoai'];
+    protected $fillable = ['ma_rap', 'ten_rap', 'thanh_pho', 'dia_chi', 'so_dien_thoai', 'phu_thu_rap'];
 
     public function phongChieus(): HasMany
     {

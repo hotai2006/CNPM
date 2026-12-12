@@ -5,138 +5,312 @@ namespace App\Http\Controllers;
 use App\Services\AuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 /**
- * Tầng giao tiếp / điều phối (PL / Controller): Xác thực & chuyển ngữ cảnh rạp/vai trò.
+ * Tầng giao tiếp / điều phối (PL / Controller): Xác thực đăng nhập, đăng ký email + OTP, quên mật khẩu và ngữ cảnh rạp.
  */
 class AuthController extends Controller
 {
     public function __construct(private AuthService $authService) {}
 
-    public function showLogin(): View
+    public function showLogin(): View|RedirectResponse
     {
+        if (session('auth_type') === 'customer' && session('auth_customer_id')) {
+            return redirect()->route('home');
+        }
+        if (session('auth_type') === 'staff' && session('auth_staff_id')) {
+            $perms = session('auth_permissions', []);
+
+            return redirect()->route(in_array('QUAN_LY_RAP', $perms, true) ? 'admin.movies' : 'ops.overview');
+        }
+
         return view('auth.login');
     }
 
     public function login(Request $request): RedirectResponse
     {
-        $identifier = (string) $request->input('identifier', '');
-        $password = (string) $request->input('password', '');
+        $validator = Validator::make($request->all(), [
+            'identifier' => ['required', 'string', 'max:120'],
+            'password' => ['required', 'string'],
+        ], [
+            'identifier.required' => 'Vui lòng nhập email hoặc mã đăng nhập.',
+            'password.required' => 'Vui lòng nhập mật khẩu.',
+        ]);
 
-        if (trim($identifier) === '' || trim($password) === '') {
-            return back()->with('toast_error', 'Vui lòng nhập đầy đủ tài khoản và mật khẩu.')->withInput();
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput($request->only('identifier', 'remember'));
         }
 
-        $res = $this->authService->login($identifier, $password);
-        if (! $res['ok']) {
-            return back()->with('toast_error', $res['message'])->withInput();
+        $res = $this->authService->login(
+            (string) $request->input('identifier'),
+            (string) $request->input('password')
+        );
+
+        if (! ($res['ok'] ?? false)) {
+            $resp = back()
+                ->withErrors(['identifier' => $res['message']])
+                ->withInput($request->only('identifier', 'remember'));
+
+            if (! empty($res['unverified']) && ! empty($res['email'])) {
+                $resp->with('unverified_email', $res['email'])
+                    ->with('toast_warning', $res['message']);
+            } else {
+                $resp->with('toast_error', $res['message']);
+            }
+
+            return $resp;
         }
 
-        return redirect($res['redirect'])->with('toast_success', $res['message']);
+        $fallbackRedirect = (string) $res['redirect'];
+        $intended = (string) session()->pull('url.intended', '');
+        if ($intended !== '' && $this->isIntendedUrlAllowedForRole($intended, (string) $res['role'], session('auth_permissions', []))) {
+            return redirect($intended)->with('toast_success', $res['message']);
+        }
+
+        return redirect($fallbackRedirect)->with('toast_success', $res['message']);
+    }
+
+    public function logout(): RedirectResponse
+    {
+        $this->authService->logout();
+
+        return redirect()->route('auth.login')->with('toast_success', 'Bạn đã đăng xuất an toàn.');
     }
 
     public function showRegister(): View
     {
-        return view('auth.register', [
-            'step' => session('register_step', 'info'),
-            'draft' => session('register_draft', [
-                'ho_ten' => 'Nguyễn Minh Anh',
-                'so_dien_thoai' => '0909123456',
-                'ngay_sinh' => '15/08/2004',
-                'email' => 'minhanh@gmail.com',
-            ]),
-        ]);
+        return view('auth.register');
     }
 
     public function register(Request $request): RedirectResponse
     {
-        $action = (string) $request->input('action', 'send_otp');
+        $validator = Validator::make($request->all(), [
+            'ho_ten' => ['required', 'string', 'min:2', 'max:100'],
+            'email' => ['required', 'string', 'email:rfc', 'max:100'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'so_dien_thoai' => ['nullable', 'string', 'max:15'],
+            'ngay_sinh' => ['nullable', 'string', 'max:20'],
+            'agreed' => ['accepted'],
+        ], [
+            'ho_ten.required' => 'Vui lòng nhập họ và tên.',
+            'ho_ten.min' => 'Họ và tên cần ít nhất 2 ký tự.',
+            'email.required' => 'Vui lòng nhập địa chỉ email.',
+            'email.email' => 'Email không đúng định dạng (VD: ten@domain.com).',
+            'password.required' => 'Vui lòng nhập mật khẩu.',
+            'password.min' => 'Mật khẩu cần ít nhất 8 ký tự.',
+            'password.confirmed' => 'Mật khẩu xác nhận chưa khớp.',
+            'agreed.accepted' => 'Bạn cần đồng ý Điều khoản & Chính sách Hội viên CGV.',
+        ]);
 
-        if ($action === 'back') {
-            session()->forget('register_step');
-
-            return redirect()->route('auth.register');
+        if ($validator->fails()) {
+            return back()
+                ->withErrors($validator)
+                ->withInput($request->except('password', 'password_confirmation'));
         }
 
-        if ($action === 'send_otp') {
-            $name = trim((string) $request->input('ho_ten', ''));
-            $phone = trim((string) $request->input('so_dien_thoai', ''));
-            $email = trim((string) $request->input('email', ''));
-            $dob = trim((string) $request->input('ngay_sinh', '15/08/2004'));
-            $password = (string) $request->input('password', 'cgv2026demo');
-            $agreed = $request->boolean('agreed');
+        $res = $this->authService->registerWithEmail($request->only([
+            'ho_ten',
+            'email',
+            'password',
+            'so_dien_thoai',
+            'ngay_sinh',
+        ]));
 
-            $draft = compact('name', 'phone', 'email', 'dob');
-            session(['register_draft' => [
-                'ho_ten' => $name,
-                'so_dien_thoai' => $phone,
-                'ngay_sinh' => $dob,
-                'email' => $email,
-                'password' => $password,
-            ]]);
+        if (! ($res['ok'] ?? false)) {
+            $status = $res['status'] ?? '';
+            $back = back()->withInput($request->except('password', 'password_confirmation'));
 
-            if ($name === '') {
-                return back()->with('toast_error', 'Vui lòng nhập họ và tên.');
+            if ($status === 'duplicate_active') {
+                return $back->withErrors(['email' => $res['message']])
+                    ->with('duplicate_active_email', $res['email'])
+                    ->with('toast_warning', $res['message']);
             }
-            if ($phone === '') {
-                return back()->with('toast_error', 'Vui lòng kiểm tra lại số điện thoại.');
+            if ($status === 'duplicate_pending') {
+                session(['register_pending_email' => $res['email']]);
+
+                return $back->withErrors(['email' => $res['message']])
+                    ->with('duplicate_pending_email', $res['email'])
+                    ->with('toast_warning', $res['message']);
             }
-            if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                return back()->with('active_modal', 'email-invalid');
-            }
-            if (! $agreed) {
-                return back()->with('toast_error', 'Bạn cần đồng ý Điều khoản & Chính sách Hội viên CGV.');
+            if ($status === 'phone_taken') {
+                return $back->withErrors(['so_dien_thoai' => $res['message']])
+                    ->with('toast_error', $res['message']);
             }
 
-            session(['register_step' => 'otp']);
+            return $back->with('toast_error', $res['message']);
+        }
 
-            return redirect()->route('auth.register')->with('toast_success', "Đã gửi mã OTP 6 chữ số đến {$phone}");
+        return redirect()->route('auth.verify')->with('toast_success', $res['message']);
+    }
+
+    public function showVerifyOtp(Request $request): View|RedirectResponse
+    {
+        $email = (string) ($request->query('email') ?: session('register_pending_email', ''));
+        $email = $this->authService->normalizeEmail($email);
+
+        if ($email === '') {
+            return redirect()->route('auth.register')->with('toast_info', 'Vui lòng nhập thông tin đăng ký để nhận mã OTP.');
+        }
+
+        session(['register_pending_email' => $email]);
+        $status = $this->authService->otpStatusForEmail($email);
+
+        return view('auth.verify-otp', [
+            'status' => $status,
+            'editEmailMode' => $request->boolean('edit_email'),
+        ]);
+    }
+
+    public function verifyOtp(Request $request): RedirectResponse
+    {
+        $email = (string) session('register_pending_email', '');
+        if ($email === '') {
+            return redirect()->route('auth.register')->with('toast_error', 'Phiên xác thực đã hết. Vui lòng đăng ký lại.');
         }
 
         $otp = preg_replace('/\D/', '', (string) $request->input('otp', ''));
-        if (strlen($otp) !== 6) {
-            return back()->with('toast_error', 'Vui lòng nhập đủ 6 chữ số OTP.');
+        $res = $this->authService->verifyOtp($email, $otp);
+
+        if (! ($res['ok'] ?? false)) {
+            return back()
+                ->withErrors(['otp' => $res['message']])
+                ->with('otp_error_code', $res['code'] ?? '')
+                ->with('toast_error', $res['message']);
         }
 
-        $draft = session('register_draft', [
-            'ho_ten' => 'Nguyễn Minh Anh',
-            'so_dien_thoai' => '0909123456',
-            'ngay_sinh' => '15/08/2004',
-            'email' => 'minhanh@gmail.com',
-            'password' => 'cgv2026demo',
+        return redirect()->route('auth.login')->with('toast_success', $res['message']);
+    }
+
+    public function resendOtp(Request $request): RedirectResponse
+    {
+        $email = $request->filled('email')
+            ? (string) $request->input('email')
+            : (string) session('register_pending_email', '');
+
+        if (trim($email) === '') {
+            return redirect()->route('auth.register')->with('toast_error', 'Vui lòng nhập email đăng ký trước.');
+        }
+
+        $res = $this->authService->issueAndSendOtp($email, null, true);
+
+        return redirect()->route('auth.verify')
+            ->with(($res['ok'] ?? false) ? 'toast_success' : 'toast_warning', $res['message']);
+    }
+
+    public function changePendingEmail(Request $request): RedirectResponse
+    {
+        $currentEmail = (string) session('register_pending_email', '');
+        if ($currentEmail === '') {
+            return redirect()->route('auth.register')->with('toast_error', 'Phiên xác thực không tồn tại.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'new_email' => ['required', 'string', 'email:rfc', 'max:100'],
+        ], [
+            'new_email.required' => 'Vui lòng nhập địa chỉ email mới.',
+            'new_email.email' => 'Email mới chưa đúng định dạng.',
         ]);
 
-        $this->authService->registerMember($draft);
-        session()->forget(['register_step', 'register_draft']);
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
 
-        return redirect()->route('home')->with('toast_success', 'Kích hoạt tài khoản hội viên CGV thành công!');
+        $res = $this->authService->changePendingEmail($currentEmail, (string) $request->input('new_email'));
+        if (! ($res['ok'] ?? false)) {
+            return back()
+                ->withErrors(['new_email' => $res['message']])
+                ->with('duplicate_active_email', ! empty($res['duplicate_active']) ? $request->input('new_email') : null)
+                ->withInput()
+                ->with('toast_error', $res['message']);
+        }
+
+        return redirect()->route('auth.verify')->with('toast_success', $res['message']);
     }
 
     public function showForgotPassword(): View
     {
-        return view('auth.forgot-password');
+        $sentEmail = (string) session('reset_sent_email', '');
+
+        return view('auth.forgot-password', [
+            'sentEmail' => $sentEmail,
+            'maskedSentEmail' => $sentEmail !== '' ? $this->authService->maskEmail($sentEmail) : null,
+        ]);
     }
 
-    public function resetPassword(Request $request): RedirectResponse
+    public function sendResetLink(Request $request): RedirectResponse
     {
-        $action = (string) $request->input('action', 'submit');
-        $account = (string) $request->input('account', 'minhanh@gmail.com');
+        $isResend = $request->boolean('resend');
+        $email = $isResend && session('reset_sent_email')
+            ? (string) session('reset_sent_email')
+            : (string) $request->input('email', '');
 
-        if ($action === 'send_otp') {
-            return back()->with('toast_success', "Đã gửi mã OTP khôi phục đến {$account}")->withInput();
+        $validator = Validator::make(['email' => $email], [
+            'email' => ['required', 'string', 'email:rfc', 'max:100'],
+        ], [
+            'email.required' => 'Vui lòng nhập email đã đăng ký.',
+            'email.email' => 'Email chưa đúng định dạng.',
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
         }
 
-        $newPw = (string) $request->input('new_password', '');
-        $confirm = (string) $request->input('confirm_password', '');
-        if (strlen($newPw) < 8) {
-            return back()->with('toast_error', 'Mật khẩu mới cần ít nhất 8 ký tự, gồm chữ và số.')->withInput();
-        }
-        if ($newPw !== $confirm) {
-            return back()->with('toast_error', 'Mật khẩu nhập lại chưa khớp.')->withInput();
+        $res = $this->authService->sendPasswordResetLink($email, $isResend);
+        if (! ($res['ok'] ?? false)) {
+            $resp = back()->withErrors(['email' => $res['message']])->withInput();
+            if (($res['code'] ?? '') === 'unverified' && ! empty($res['email'])) {
+                session(['register_pending_email' => $res['email']]);
+                $resp->with('unverified_email', $res['email']);
+            }
+
+            return $resp->with('toast_warning', $res['message']);
         }
 
-        return redirect()->route('auth.login')->with('toast_success', 'Đã cập nhật mật khẩu mới thành công!');
+        return redirect()->route('auth.forgot')->with('toast_success', $res['message']);
+    }
+
+    public function showResetPasswordForm(Request $request, string $token): View
+    {
+        $email = (string) $request->query('email', '');
+        $check = $this->authService->validateResetToken($email, $token);
+
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $this->authService->normalizeEmail($email),
+            'tokenValid' => $check['valid'],
+            'tokenError' => $check['message'],
+        ]);
+    }
+
+    public function submitResetPassword(Request $request): RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email:rfc'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'password.required' => 'Vui lòng nhập mật khẩu mới.',
+            'password.min' => 'Mật khẩu mới cần ít nhất 8 ký tự.',
+            'password.confirmed' => 'Mật khẩu nhập lại chưa khớp.',
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput($request->only('email', 'token'));
+        }
+
+        $res = $this->authService->completePasswordReset(
+            (string) $request->input('email'),
+            (string) $request->input('token'),
+            (string) $request->input('password')
+        );
+
+        if (! ($res['ok'] ?? false)) {
+            return back()->with('toast_error', $res['message']);
+        }
+
+        return redirect()->route('auth.login')->with('toast_success', $res['message']);
     }
 
     public function switchContext(Request $request): RedirectResponse
@@ -147,13 +321,34 @@ class AuthController extends Controller
         if ($request->filled('city')) {
             session(['selected_city' => $request->input('city')]);
         }
-        if ($request->filled('role')) {
-            session(['auth_role' => $request->input('role')]);
-        }
         if ($request->filled('redirect')) {
-            return redirect((string) $request->input('redirect'));
+            $target = (string) $request->input('redirect');
+            if (str_starts_with($target, '/')) {
+                return redirect($target);
+            }
         }
 
         return back();
+    }
+
+    /**
+     * @param  string[]  $perms
+     */
+    private function isIntendedUrlAllowedForRole(string $url, string $role, array $perms): bool
+    {
+        $path = parse_url($url, PHP_URL_PATH) ?: '/';
+
+        if ($role === 'customer') {
+            return ! str_starts_with($path, '/ops') && ! str_starts_with($path, '/admin');
+        }
+        if (str_starts_with($path, '/admin')) {
+            if (in_array('QUAN_LY_RAP', $perms, true)) {
+                return true;
+            }
+
+            return str_starts_with($path, '/admin/reports') && in_array('LICH_CHIEU_DOI_SOAT', $perms, true);
+        }
+
+        return str_starts_with($path, '/ops');
     }
 }

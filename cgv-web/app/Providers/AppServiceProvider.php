@@ -22,15 +22,18 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $customerId = session('auth_customer_id', 'KH01');
-            $currentMember = KhachHang::with('theHoiVien')->find($customerId)
-                ?? KhachHang::with('theHoiVien')->first();
+            $currentMember = null;
+            if (session('auth_type') === 'customer' && session('auth_customer_id')) {
+                $currentMember = KhachHang::with('theHoiVien')->find(session('auth_customer_id'));
+            }
 
+            $perms = session('auth_permissions', []);
             $view->with([
                 'currentMember' => $currentMember,
                 'selectedCinema' => session('selected_cinema', 'CGV Hùng Vương Plaza'),
                 'selectedCity' => session('selected_city', 'TP. Hồ Chí Minh'),
-                'portalRole' => session('auth_role', 'customer'),
+                'portalRole' => session('auth_role'),
+                'authPermissions' => is_array($perms) ? $perms : [],
                 'cinemasList' => RapChieu::orderBy('ma_rap')->get(),
             ]);
         });

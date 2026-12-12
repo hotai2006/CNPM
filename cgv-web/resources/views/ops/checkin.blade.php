@@ -25,9 +25,17 @@
             @csrf
             <input type="hidden" name="action" value="inspect" />
             <div class="relative flex-1">
-                <input name="scan_code" value="{{ $lastResult['code'] }}" placeholder="Quét hoặc nhập mã QR vé... (thử VE-88412 hoặc VE-88410)" class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
+                <input name="scan_code" value="{{ $lastResult['code'] ?? '' }}" placeholder="Quét hoặc nhập mã QR từng ghế... (VD: VE-88412, VE-88412-D5)" class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
                 <x-icon name="search" class="size-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
             </div>
+            <select name="showtime_id" aria-label="Suất kiểm soát" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer sm:w-64">
+                <option value="ALL" {{ ($expectedShowtimeId ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Suất kiểm soát: Tất cả suất</option>
+                @foreach ($showtimesList ?? [] as $scOpt)
+                    <option value="{{ $scOpt->ma_suat }}" {{ ($expectedShowtimeId ?? 'ALL') === $scOpt->ma_suat ? 'selected' : '' }}>
+                        {{ $scOpt->ma_suat }} · {{ $scOpt->phim?->ten_phim }} ({{ $scOpt->bat_dau->format('H:i d/m') }})
+                    </option>
+                @endforeach
+            </select>
             <button type="submit" class="h-10 px-6 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
                 Quét mã QR
             </button>
@@ -89,6 +97,7 @@
                 <form method="POST" action="{{ route('ops.checkin.post') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                     @csrf
                     <input type="hidden" name="scan_code" value="{{ $lastResult['code'] }}" />
+                    <input type="hidden" name="showtime_id" value="{{ $expectedShowtimeId ?? 'ALL' }}" />
                     <button type="submit" name="action" value="admit" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
                         Ghi nhận vào phòng
                     </button>

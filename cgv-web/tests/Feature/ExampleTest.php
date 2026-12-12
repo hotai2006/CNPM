@@ -10,12 +10,18 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_unauthenticated_root_redirects_to_login_and_authenticated_home_returns_200(): void
     {
         $this->seed(CgvDatabaseSeeder::class);
 
-        $response = $this->get('/');
+        $guestResp = $this->get('/');
+        $guestResp->assertRedirect(route('auth.login'));
 
-        $response->assertStatus(200);
+        $this->post('/auth/login', [
+            'identifier' => 'minhanh@gmail.com',
+            'password' => 'cgv2026demo',
+        ])->assertRedirect(route('home'));
+
+        $this->get('/')->assertStatus(200);
     }
 }

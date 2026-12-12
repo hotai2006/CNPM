@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Models\BangGia;
 use App\Models\BienBanBanGiaoCa;
 use App\Models\Combo;
+use App\Models\SuatChieu;
 use App\Models\ThamSo;
 use App\Models\Voucher;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,30 +20,129 @@ class BangGiaKhuyenMaiRepository
         return BangGia::orderBy('ma_bang_gia')->get();
     }
 
-    public function resolveSeatPrice(string $seatType, string $format, string $dayType = 'Cuối tuần', string $timeSlot = 'Sau 17:00', int $fallback = 135000): int
+    public function filterPricingRules(?string $dayType = null, ?string $format = null, ?string $seatType = null): Collection
     {
+        return BangGia::orderBy('ma_bang_gia')
+            ->get()
+            ->filter(function (BangGia $bg) use ($dayType, $format, $seatType) {
+                if ($dayType && $dayType !== 'ALL' && $bg->loai_ngay !== $dayType) {
+                    return false;
+                }
+                if ($format && $format !== 'ALL' && $bg->dinh_dang !== $format) {
+                    return false;
+                }
+                if ($seatType && $seatType !== 'ALL' && $bg->loai_ghe !== $seatType) {
+                    return false;
+                }
+
+                return true;
+            })
+            ->values();
+    }
+
+    public function resolveSeatPrice(
+        string $seatType,
+        string $format,
+        string $dayType = 'Cuối tuần',
+        string $timeSlot = 'Sau 17:00',
+        int $fallback = 135000,
+        ?Collection $cachedRules = null,
+        ?string $showDateYmd = null
+    ): int {
         $shortFmt = str_contains($format, 'IMAX') ? 'IMAX' : (str_contains($format, '4DX') ? '4DX' : (str_contains($format, '3D') ? '3D' : '2D'));
+        $targetDate = $showDateYmd ?: \Carbon\Carbon::today('Asia/Ho_Chi_Minh')->format('Y-m-d');
 
-        $exact = BangGia::where('loai_ghe', $seatType)
-            ->where('dinh_dang', $shortFmt)
-            ->where('loai_ngay', $dayType)
-            ->where('khung_gio', $timeSlot)
-            ->first();
+        $candidates = $cachedRules !== null
+            ? $cachedRules->filter(fn (BangGia $bg) => $bg->loai_ghe === $seatType && $bg->dinh_dang === $shortFmt)
+            : BangGia::where('loai_ghe', $seatType)->where('dinh_dang', $shortFmt)->get();
 
-        if ($exact) {
-            return (int) $exact->gia_co_ban;
+        $active = $candidates->filter(function (BangGia $bg) use ($targetDate): bool {
+            if (($bg->trang_thai ?? 'Đang áp dụng') !== 'Đang áp dụng') {
+                return false;
+            }
+            if ($bg->hieu_luc_tu && $targetDate < $bg->hieu_luc_tu->format('Y-m-d')) {
+                return false;
+            }
+            if ($bg->hieu_luc_den && $targetDate > $bg->hieu_luc_den->format('Y-m-d')) {
+                return false;
+            }
+
+            return true;
+        });
+
+        // Ưu tiên quy tắc có phạm vi ngày cụ thể trước, sau đó theo khớp loai_ngay + khung_gio (VH02)
+        $ordered = $active->sortByDesc(function (BangGia $bg): int {
+            $hasDateBound = ($bg->hieu_luc_tu || $bg->hieu_luc_den) ? 10 : 0;
+
+            return $hasDateBound + ($bg->updated_at?->timestamp ?? 0);
+        });
+
+        $rule = $ordered->first(fn (BangGia $bg) => $bg->loai_ngay === $dayType && $bg->khung_gio === $timeSlot)
+            ?? $ordered->first(fn (BangGia $bg) => $bg->loai_ngay === $dayType && $bg->khung_gio === 'Cả ngày')
+            ?? $ordered->first(fn (BangGia $bg) => $bg->khung_gio === $timeSlot)
+            ?? $ordered->first();
+
+        return $rule ? (int) $rule->gia_co_ban : $fallback;
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    public function resolveScheduleRuleParams(SuatChieu $st): array
+    {
+        $startVn = $st->bat_dau->copy()->timezone('Asia/Ho_Chi_Minh');
+        $dayType = $startVn->isWeekend() ? 'Cuối tuần' : 'Ngày thường';
+        $timeSlot = $startVn->hour < 17 ? 'Trước 17:00' : 'Sau 17:00';
+
+        return [$dayType, $timeSlot];
+    }
+
+    public function resolveSeatPriceForShowtime(string $seatType, SuatChieu $st, ?Collection $cachedRules = null): int
+    {
+        [$dayType, $timeSlot] = $this->resolveScheduleRuleParams($st);
+
+        $base = $this->resolveSeatPrice(
+            $seatType,
+            (string) $st->dinh_dang_chieu,
+            $dayType,
+            $timeSlot,
+            (int) $st->gia_co_ban,
+            $cachedRules,
+            $st->ngay_chieu?->format('Y-m-d')
+        );
+
+        $cinemaSurcharge = (int) ($st->phongChieu?->rapChieu?->phu_thu_rap ?? 0);
+
+        return max(0, $base + $cinemaSurcharge);
+    }
+
+    /**
+     * Tính mức giá vé thấp nhất đang áp dụng cho suất chiếu dựa trên loại ghế còn trống / phòng (RP02).
+     *
+     * @param  string[]  $availableSeatTypes
+     */
+    public function resolveLowestApplicablePrice(SuatChieu $st, array $availableSeatTypes = [], ?Collection $cachedRules = null): int
+    {
+        $types = count($availableSeatTypes) > 0
+            ? array_values(array_unique($availableSeatTypes))
+            : ['Thường', 'VIP', 'Sweetbox'];
+
+        $prices = [];
+        foreach ($types as $seatType) {
+            $prices[] = $this->resolveSeatPriceForShowtime($seatType, $st, $cachedRules);
         }
 
-        $bySeatAndFmt = BangGia::where('loai_ghe', $seatType)
-            ->where('dinh_dang', $shortFmt)
-            ->first();
-
-        return $bySeatAndFmt ? (int) $bySeatAndFmt->gia_co_ban : $fallback;
+        return count($prices) > 0 ? min($prices) : (int) $st->gia_co_ban;
     }
 
     public function upsertPricingRule(array $data): BangGia
     {
         return BangGia::updateOrCreate(['ma_bang_gia' => $data['ma_bang_gia']], $data);
+    }
+
+    public function deletePricingRule(string $maBangGia): bool
+    {
+        return (bool) BangGia::where('ma_bang_gia', $maBangGia)->delete();
     }
 
     public function allCombos(?string $search = null): Collection
@@ -60,11 +160,14 @@ class BangGiaKhuyenMaiRepository
         return Combo::updateOrCreate(['ma_combo' => $data['ma_combo']], $data);
     }
 
-    public function filterVouchers(?string $search = null, ?string $tier = null, ?string $type = null): Collection
+    public function filterVouchers(?string $search = null, ?string $tier = null, ?string $type = null, bool $onlyActive = false): Collection
     {
         return Voucher::orderBy('ma_voucher')
             ->get()
-            ->filter(function (Voucher $v) use ($search, $tier, $type) {
+            ->filter(function (Voucher $v) use ($search, $tier, $type, $onlyActive) {
+                if ($onlyActive && $v->trang_thai !== 'Còn hiệu lực') {
+                    return false;
+                }
                 $okQ = true;
                 if ($search) {
                     $needle = mb_strtolower(trim($search));

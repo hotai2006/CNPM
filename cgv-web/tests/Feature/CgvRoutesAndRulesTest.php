@@ -19,16 +19,22 @@ class CgvRoutesAndRulesTest extends TestCase
 
     public function test_all_21_screens_render_successfully(): void
     {
-        $routes = [
-            '/auth/login',
-            '/auth/register',
-            '/auth/forgot-password',
-            '/',
-            '/movie/PH01',
-            '/booking/SC-101/seats',
-            '/booking/SC-101/payment',
-            '/tickets',
-            '/promotions',
+        // Các trang xác thực mở cho khách chưa đăng nhập
+        foreach (['/auth/login', '/auth/register', '/auth/forgot-password'] as $url) {
+            $this->get($url)->assertStatus(200);
+        }
+
+        // Khu vực khách hàng yêu cầu đăng nhập khách hàng
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+        foreach (['/', '/schedule', '/movie/PH01', '/booking/SC-101/seats', '/booking/SC-101/payment', '/tickets', '/promotions'] as $url) {
+            $this->get($url)->assertStatus(200);
+        }
+
+        // Khu vực vận hành & quản trị theo quyền nhân viên / quản lý
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+        foreach ([
             '/ops',
             '/ops/pos',
             '/ops/concessions',
@@ -41,19 +47,19 @@ class CgvRoutesAndRulesTest extends TestCase
             '/admin/people',
             '/admin/reports',
             '/admin/notifications',
-        ];
-
-        foreach ($routes as $url) {
-            $resp = $this->get($url);
-            $resp->assertStatus(200);
+        ] as $url) {
+            $this->get($url)->assertStatus(200);
         }
     }
 
     public function test_booking_and_refund_update_seat_inventory_atomically(): void
     {
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
         $post = $this->post('/booking/SC-101/complete', [
             'seats' => 'A1,A2',
-            'payment_method' => 'MoMo / ZaloPay',
+            'payment_method' => 'VietQR / Ngân hàng (payOS)',
             'voucher_code' => '',
         ]);
         $post->assertRedirect();
@@ -67,12 +73,15 @@ class CgvRoutesAndRulesTest extends TestCase
         // Thử đặt lại đúng ghế A1 phải bị từ chối
         $dup = $this->post('/booking/SC-101/complete', [
             'seats' => 'A1',
-            'payment_method' => 'MoMo / ZaloPay',
+            'payment_method' => 'VietQR / Ngân hàng (payOS)',
         ]);
         $dup->assertRedirect();
         $dup->assertSessionHas('toast_error');
 
-        // Hoàn vé mẫu VE-88412 phải trả D4, D5 về Trống (RB3)
+        // Đăng nhập nhân viên POS để thực hiện hoàn vé mẫu VE-88412 (RB3)
+        $this->post('/auth/login', ['identifier' => 'NV01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('ops.overview'));
+
         $refund = $this->post('/ops/refund', [
             'ticket_code' => 'VE-88412',
             'reason' => 'Khách đổi lịch / sai suất',
@@ -94,12 +103,16 @@ class CgvRoutesAndRulesTest extends TestCase
 
     public function test_schedule_conflict_rb1_rejects_overlap_and_csv_export_works(): void
     {
-        // SC-101 chiếu 19:45 - 21:57 tại P03, dọn phòng 15p -> 22:00 xung đột, 22:20 hợp lệ
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        // SC-101 chiếu 19:45 - 21:57 ngày mai tại P03, dọn phòng 15p -> 22:00 xung đột, 22:20 hợp lệ
+        $tomorrowDmy = now('Asia/Ho_Chi_Minh')->addDay()->format('d/m/Y');
         $conflict = $this->post('/admin/movies', [
             'action' => 'publish_schedule',
             'sched_movie' => 'PH01',
             'sched_room' => 'P03',
-            'sched_date' => '30/11/2026',
+            'sched_date' => $tomorrowDmy,
             'sched_time' => '22:00',
         ]);
         $conflict->assertSessionHas('active_modal', 'schedule-conflict');
@@ -108,7 +121,7 @@ class CgvRoutesAndRulesTest extends TestCase
             'action' => 'publish_schedule',
             'sched_movie' => 'PH01',
             'sched_room' => 'P03',
-            'sched_date' => '30/11/2026',
+            'sched_date' => $tomorrowDmy,
             'sched_time' => '22:20',
         ]);
         $valid->assertSessionHas('toast_success');
@@ -120,11 +133,9 @@ class CgvRoutesAndRulesTest extends TestCase
 
     public function test_auth_pos_concessions_checkin_and_admin_actions_persist_to_db(): void
     {
-        // Login Staff & Manager
+        // Login Staff NV01 để bán vé POS & F&B
         $this->post('/auth/login', ['identifier' => 'NV01', 'password' => 'cgv2026demo'])
             ->assertRedirect(route('ops.overview'));
-        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
-            ->assertRedirect(route('admin.movies'));
 
         // POS bán vé tại quầy
         $this->post('/ops/pos', [
@@ -143,14 +154,18 @@ class CgvRoutesAndRulesTest extends TestCase
             'payment_method' => 'Tiền mặt tại quầy F&B',
         ])->assertSessionHas('toast_success');
 
-        // Soát vé QR từ chối nhãn tuổi VE-88410 và cho vào phòng VE-88412
+        // Soát vé QR (NV02 có quyền SOAT_VE)
+        $this->post('/auth/login', ['identifier' => 'NV02', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('ops.overview'));
         $this->post('/ops/checkin', ['action' => 'inspect', 'scan_code' => 'VE-88410'])
             ->assertSessionHas('active_modal', 'age-denied');
         $this->post('/ops/checkin', ['action' => 'admit', 'scan_code' => 'VE-88412'])
             ->assertSessionHas('toast_success');
         $this->assertDatabaseHas('ve', ['ma_suat' => 'SC-101', 'ma_ghe' => 'P03-D4', 'trang_thai' => 'Đã sử dụng']);
 
-        // Cập nhật ghế bảo trì ở Admin Rooms + phê duyệt đối soát ca ở Reports
+        // Đăng nhập Quản lý QL01 để sửa phòng & duyệt đối soát
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
         $this->post('/admin/rooms', ['action' => 'paint_seat', 'ma_phong' => 'P03', 'seat_code' => 'A5', 'brush' => 'maintenance'])
             ->assertRedirect();
         $this->assertDatabaseHas('ghe', ['ma_ghe' => 'P03-A5', 'trang_thai' => 'Bảo trì']);
@@ -212,9 +227,11 @@ class CgvRoutesAndRulesTest extends TestCase
             ], 200),
         ]);
 
-        // Mở trang thanh toán với ghế trống A1, A2
+        // Đăng nhập khách hàng trước khi mở trang thanh toán
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
         $this->withSession([
-            'auth_customer_id' => 'KH01',
             'booking_draft' => [
                 'showtimeId' => 'SC-101',
                 'selectedSeats' => ['A1', 'A2'],
@@ -251,7 +268,7 @@ class CgvRoutesAndRulesTest extends TestCase
             'trang_thai' => 'Đã bán',
         ]);
 
-        // Gọi lại lần 2 phải idempotent (trả đúng orderId cũ, không lỗi trùng ghế)
+        // Gọi lại lần 2 phải idempotent
         $this->getJson('/payos/status/987654321')
             ->assertStatus(200)
             ->assertJson([
@@ -287,6 +304,9 @@ class CgvRoutesAndRulesTest extends TestCase
                 ],
             ], 200),
         ]);
+
+        $this->post('/auth/login', ['identifier' => 'NV01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('ops.overview'));
 
         // Tạo QR payOS cho quầy F&B
         $this->postJson('/payos/create', [

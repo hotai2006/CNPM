@@ -7,153 +7,137 @@
 @endsection
 
 @section('hero_subtitle')
-    Tích điểm sau mỗi lần xem.<br />Nhận ưu đãi cho những khoảnh khắc đáng nhớ.
+    Đăng ký nhanh bằng email để nhận mã OTP kích hoạt,<br />đặt vé và tích điểm CGV Membership.
 @endsection
 
 @section('content')
-@if (($step ?? 'info') === 'info')
-<form method="POST" action="{{ route('auth.register.post') }}" class="space-y-3.5">
-    @csrf
-    <input type="hidden" name="action" value="send_otp" />
-    <div>
-        <span class="inline-flex rounded-full bg-[#1F2230] px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-slate-300 uppercase">
-            BƯỚC 01 / 02 · THAM GIA CGV MEMBERSHIP
-        </span>
-        <h2 class="mt-2.5 text-[26px] font-bold tracking-tight text-white">Tạo tài khoản mới</h2>
-        <p class="text-xs text-slate-400">Thông tin của bạn được bảo mật.</p>
-    </div>
-
-    <div class="space-y-1.5">
-        <label class="text-xs font-medium text-slate-300 block">Họ và tên <span class="text-[#D92D43]">*</span></label>
-        <input name="ho_ten" value="{{ $draft['ho_ten'] ?? 'Nguyễn Minh Anh' }}" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
-    </div>
-
-    <div class="grid grid-cols-2 gap-3">
-        <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-300 block">Số điện thoại <span class="text-[#D92D43]">*</span></label>
-            <input name="so_dien_thoai" value="{{ $draft['so_dien_thoai'] ?? '0909123456' }}" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
+<div class="space-y-4">
+    <form method="POST" action="{{ route('auth.register.post') }}" class="space-y-3.5" novalidate>
+        @csrf
+        <div>
+            <span class="inline-flex rounded-full bg-[#1F2230] px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-slate-300 uppercase">
+                BƯỚC 01 / 02 · ĐĂNG KÝ BẰNG EMAIL
+            </span>
+            <h2 class="mt-2.5 text-[26px] font-bold tracking-tight text-white">Tạo tài khoản mới</h2>
+            <p class="text-xs text-slate-400">Không bắt buộc số điện thoại khi đăng ký.</p>
         </div>
-        <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-300 block">Ngày sinh <span class="text-[#D92D43]">*</span></label>
-            <input name="ngay_sinh" value="{{ $draft['ngay_sinh'] ?? '15/08/2004' }}" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
+
+        <div class="space-y-1">
+            <label for="reg-name-input" class="text-xs font-medium text-slate-300 block">Họ và tên <span class="text-[#D92D43]">*</span></label>
+            <input id="reg-name-input" name="ho_ten" type="text" value="{{ old('ho_ten', '') }}" placeholder="Nguyễn Văn A" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+            @error('ho_ten')
+                <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
+            @enderror
         </div>
-    </div>
 
-    <div class="space-y-1.5">
-        <label class="text-xs font-medium text-slate-300 block">Email <span class="text-[#D92D43]">*</span></label>
-        <input id="reg-email-input" name="email" value="{{ $draft['email'] ?? 'minhanh@gmail.com' }}" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
-        <p id="reg-email-hint" class="text-[11px] text-slate-500">Email dùng để nhận vé điện tử và thông báo.</p>
-        <p id="reg-email-error" class="hidden text-[11px] text-[#E6495E]">⚠ Email không đúng định dạng (VD: ten@domain.com)</p>
-    </div>
+        <div class="space-y-1">
+            <label for="reg-email-input" class="text-xs font-medium text-slate-300 block">Email <span class="text-[#D92D43]">*</span></label>
+            <input id="reg-email-input" name="email" type="email" value="{{ old('email', '') }}" placeholder="ten@email.com" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+            @error('email')
+                <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
+            @else
+                <p id="reg-email-hint" class="text-[11px] text-slate-500">Hệ thống sẽ gửi mã OTP 6 chữ số đến email này.</p>
+            @enderror
+            <p id="reg-email-live-error" class="hidden text-[11px] text-[#E6495E]">Email không đúng định dạng (VD: ten@domain.com).</p>
+        </div>
 
-    <div class="space-y-1.5">
-        <label class="text-xs font-medium text-slate-300 block">Mật khẩu <span class="text-[#D92D43]">*</span></label>
-        <input type="password" name="password" value="cgv2026demo" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
-    </div>
+        @if (session('duplicate_active_email'))
+            <div class="rounded-xl bg-[#1B1D27] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-slate-300">Email đã đăng ký trước đó:</span>
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('auth.login') }}" class="font-semibold text-[#E6495E] hover:underline">Đăng nhập</a>
+                    <span class="text-slate-600">·</span>
+                    <a href="{{ route('auth.forgot') }}" class="font-semibold text-slate-200 hover:underline">Quên mật khẩu</a>
+                </div>
+            </div>
+        @endif
 
-    <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
-        <input type="checkbox" name="agreed" value="1" checked class="size-4 rounded accent-[#D92D43] cursor-pointer" />
-        Đồng ý Điều khoản &amp; Chính sách Hội viên CGV
-    </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+                <label for="reg-password-input" class="text-xs font-medium text-slate-300 block">Mật khẩu <span class="text-[#D92D43]">*</span></label>
+                <input id="reg-password-input" type="password" name="password" value="" placeholder="Ít nhất 8 ký tự" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                @error('password')
+                    <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
+                @enderror
+            </div>
 
-    <button type="submit" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-sm inline-flex items-center justify-center cursor-pointer">
-        Gửi mã xác thực OTP
-        <x-icon name="arrow-right" class="size-4 ml-1.5" />
-    </button>
+            <div class="space-y-1">
+                <label for="reg-password-confirm-input" class="text-xs font-medium text-slate-300 block">Xác nhận mật khẩu <span class="text-[#D92D43]">*</span></label>
+                <input id="reg-password-confirm-input" type="password" name="password_confirmation" value="" placeholder="Nhập lại mật khẩu" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                <p id="reg-confirm-live-error" class="hidden text-[11px] text-[#E6495E]">Mật khẩu xác nhận chưa khớp.</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+                <label for="reg-phone-input" class="text-xs font-medium text-slate-400 block">Số điện thoại (tùy chọn)</label>
+                <input id="reg-phone-input" name="so_dien_thoai" type="text" value="{{ old('so_dien_thoai', '') }}" placeholder="Có thể bỏ trống" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none" />
+                @error('so_dien_thoai')
+                    <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
+                @enderror
+            </div>
+            <div class="space-y-1">
+                <label for="reg-dob-input" class="text-xs font-medium text-slate-400 block">Ngày sinh (tùy chọn)</label>
+                <input id="reg-dob-input" name="ngay_sinh" type="text" value="{{ old('ngay_sinh', '') }}" placeholder="DD/MM/YYYY" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none" />
+            </div>
+        </div>
+
+        <div class="space-y-1 pt-0.5">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" name="agreed" value="1" {{ old('agreed') ? 'checked' : '' }} class="size-4 rounded accent-[#D92D43] cursor-pointer" />
+                Đồng ý Điều khoản &amp; Chính sách Hội viên CGV
+            </label>
+            @error('agreed')
+                <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <button type="submit" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-sm inline-flex items-center justify-center cursor-pointer">
+            Đăng ký &amp; Gửi mã OTP
+            <x-icon name="arrow-right" class="size-4 ml-1.5" />
+        </button>
+    </form>
+
+    @if (session('duplicate_pending_email'))
+        <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-amber-200">Tài khoản đang chờ xác thực email.</span>
+            <form method="POST" action="{{ route('auth.verify.resend') }}">
+                @csrf
+                <input type="hidden" name="email" value="{{ session('duplicate_pending_email') }}" />
+                <button type="submit" class="font-semibold text-white bg-[#D92D43] hover:bg-[#be2438] px-3 py-1.5 rounded-lg cursor-pointer">
+                    Yêu cầu gửi lại mã
+                </button>
+            </form>
+        </div>
+    @endif
 
     <p class="text-center text-xs text-slate-400">
         Đã có tài khoản?
         <a href="{{ route('auth.login') }}" class="text-[#E6495E] hover:underline font-semibold">Đăng nhập ngay</a>
     </p>
-</form>
-@else
-<div class="space-y-5">
-    <form method="POST" action="{{ route('auth.register.post') }}">
-        @csrf
-        <input type="hidden" name="action" value="back" />
-        <button type="submit" class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors cursor-pointer">
-            <x-icon name="arrow-left" class="size-3.5" />
-            Quay lại chỉnh sửa thông tin
-        </button>
-    </form>
-
-    <form method="POST" action="{{ route('auth.register.post') }}" id="otp-verify-form" class="space-y-5">
-        @csrf
-        <input type="hidden" name="action" value="verify" />
-        <input type="hidden" name="otp" id="otp-hidden-value" value="482910" />
-        <div>
-            <span class="inline-flex rounded-full bg-[#1F2230] px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-slate-300 uppercase">
-                BƯỚC 02 / 02 · XÁC THỰC SỐ ĐIỆN THOẠI
-            </span>
-            <h2 class="mt-3 text-[26px] font-bold tracking-tight text-white">Xác thực số điện thoại</h2>
-            <p class="mt-1 text-xs text-slate-400 leading-relaxed">
-                Nhập mã OTP gồm 6 chữ số đã được gửi đến <span class="text-white font-medium">{{ $draft['so_dien_thoai'] ?? '0909123456' }}</span>.
-            </p>
-        </div>
-
-        <div class="grid grid-cols-6 gap-2.5">
-            @foreach (str_split('482910') as $idx => $digit)
-                <input type="text" maxlength="1" value="{{ $digit }}" data-otp-slot="{{ $idx }}" class="h-12 text-center rounded-xl bg-[#1B1D27] text-white font-bold text-base outline-none focus:ring-2 focus:ring-[#D92D43]" />
-            @endforeach
-        </div>
-
-        <button type="submit" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-sm inline-flex items-center justify-center cursor-pointer">
-            Kích hoạt hội viên
-            <x-icon name="arrow-right" class="size-4 ml-1.5" />
-        </button>
-
-        <p class="text-center text-xs text-slate-400">
-            <span id="otp-timer-wrap">Gửi lại mã sau 00:<span id="otp-countdown">45</span></span>
-            <button type="button" id="otp-resend-btn" onclick="window.cgvToast('Đã gửi lại mã OTP 6 chữ số.', 'success')" class="hidden text-[#E6495E] hover:underline font-semibold cursor-pointer">
-                Gửi lại mã OTP ngay
-            </button>
-        </p>
-
-        <p class="pt-1 text-center text-xs text-slate-400">
-            Đã có tài khoản?
-            <a href="{{ route('auth.login') }}" class="text-[#E6495E] hover:underline font-semibold">Đăng nhập ngay</a>
-        </p>
-    </form>
 </div>
-@endif
 @endsection
 
 @push('scripts')
 <script>
-    document.getElementById('reg-email-input')?.addEventListener('input', (e) => {
-        const val = e.target.value.trim();
+    const emailInput = document.getElementById('reg-email-input');
+    const pwInput = document.getElementById('reg-password-input');
+    const confirmInput = document.getElementById('reg-password-confirm-input');
+
+    emailInput?.addEventListener('input', () => {
+        const val = emailInput.value.trim();
         const invalid = val.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
-        document.getElementById('reg-email-error')?.classList.toggle('hidden', !invalid);
+        document.getElementById('reg-email-live-error')?.classList.toggle('hidden', !invalid);
         document.getElementById('reg-email-hint')?.classList.toggle('hidden', invalid);
     });
 
-    const otpSlots = Array.from(document.querySelectorAll('[data-otp-slot]'));
-    if (otpSlots.length) {
-        const syncOtp = () => {
-            document.getElementById('otp-hidden-value').value = otpSlots.map(s => s.value).join('');
-        };
-        otpSlots.forEach((slot, idx) => {
-            slot.addEventListener('input', () => {
-                slot.value = slot.value.replace(/\D/g, '').slice(0, 1);
-                syncOtp();
-                if (slot.value && otpSlots[idx + 1]) otpSlots[idx + 1].focus();
-            });
-            slot.addEventListener('keydown', (e) => {
-                if (e.key === 'Backspace' && !slot.value && otpSlots[idx - 1]) otpSlots[idx - 1].focus();
-            });
-        });
-
-        let c = 45;
-        const cdEl = document.getElementById('otp-countdown');
-        const timer = setInterval(() => {
-            c = Math.max(0, c - 1);
-            if (cdEl) cdEl.textContent = String(c).padStart(2, '0');
-            if (c === 0) {
-                clearInterval(timer);
-                document.getElementById('otp-timer-wrap')?.classList.add('hidden');
-                document.getElementById('otp-resend-btn')?.classList.remove('hidden');
-            }
-        }, 1000);
+    function checkPasswordMatch() {
+        const p1 = pwInput?.value || '';
+        const p2 = confirmInput?.value || '';
+        const mismatch = p2.length > 0 && p1 !== p2;
+        document.getElementById('reg-confirm-live-error')?.classList.toggle('hidden', !mismatch);
     }
+    pwInput?.addEventListener('input', checkPasswordMatch);
+    confirmInput?.addEventListener('input', checkPasswordMatch);
 </script>
 @endpush
