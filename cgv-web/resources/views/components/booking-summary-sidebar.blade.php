@@ -1,0 +1,104 @@
+@props(['showtime', 'summary', 'draft', 'ctaLabel' => 'Tiếp tục thanh toán', 'ctaIcon' => 'arrow-right', 'footerNote' => null, 'ctaFormId' => null, 'ctaHref' => null])
+
+@php
+    $movie = $showtime->phim;
+    $cinema = $showtime->phongChieu?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza';
+    $fmt = $showtime->dinh_dang_chieu === 'IMAX' ? 'IMAX 2D' : $showtime->dinh_dang_chieu;
+@endphp
+
+<div class="space-y-2.5">
+    <aside class="rounded-[18px] bg-[#141620] p-5 space-y-4">
+        <div class="flex items-start gap-3.5 pb-4">
+            <img src="{{ $movie->poster }}" alt="{{ $movie->ten_phim }}" class="w-16 h-22 rounded-xl object-cover shrink-0" />
+            <div class="space-y-1.5 min-w-0">
+                <h3 class="text-base font-bold text-white leading-tight">{{ $movie->ten_phim }}</h3>
+                <p class="text-[11px] text-slate-400">{{ $movie->nhan_do_tuoi }} · {{ $movie->thoi_luong }} phút</p>
+                <span class="inline-flex rounded-full bg-[#1B1D27] px-2.5 py-0.5 text-[10px] font-bold text-white">{{ $fmt }}</span>
+            </div>
+        </div>
+
+        <div class="space-y-1 pb-3">
+            <p class="text-xs font-bold text-white">{{ $cinema }}</p>
+            <p class="text-xs text-slate-400">
+                {{ $showtime->phongChieu?->ten_phong }} · {{ $showtime->bat_dau->format('H:i') }} · {{ $showtime->ngay_chieu->format('d/m/Y') }}
+            </p>
+        </div>
+
+        <div class="space-y-2 pb-3 text-xs">
+            <div class="flex items-center justify-between">
+                <span id="summary-seat-tier" class="text-slate-400">{{ $summary['seatTierLabel'] }}</span>
+                <span id="summary-seats-list" class="font-bold text-white">
+                    {{ count($summary['seats']) ? implode(', ', $summary['seats']) : 'Chưa chọn ghế' }}
+                </span>
+            </div>
+            <div id="summary-combo-lines" class="space-y-1.5">
+                @foreach ($summary['comboLines'] as $line)
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">{{ $line['ten_combo'] }}</span>
+                        <span class="font-semibold text-white">{{ $line['so_luong'] }} phần</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="space-y-2 pb-3">
+            <p class="text-xs font-medium text-slate-400">Mã ưu đãi</p>
+            <div class="flex gap-2">
+                <input id="summary-voucher-input" type="text" value="{{ $draft['voucherCode'] ?? '' }}" placeholder="Nhập mã ưu đãi..." class="flex-1 h-9 px-3 bg-[#1B1D27] text-white rounded-lg text-xs font-semibold uppercase outline-none" />
+                <button type="button" id="summary-apply-voucher" class="h-9 px-3.5 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-white text-xs font-semibold cursor-pointer">
+                    Áp dụng
+                </button>
+            </div>
+            <p id="summary-voucher-badge" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400 {{ $summary['appliedVoucher'] ? '' : 'hidden' }}">
+                <x-icon name="check" class="size-3.5" />
+                <span id="summary-voucher-text">
+                    @if ($summary['appliedVoucher'])
+                        Đã giảm {{ $summary['appliedVoucher']->hien_thi_giam }} cho hội viên
+                    @endif
+                </span>
+            </p>
+            <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer pt-0.5">
+                <input id="summary-redeem-checkbox" type="checkbox" {{ !empty($draft['redeemPoints']) ? 'checked' : '' }} class="size-4 rounded accent-[#D92D43] cursor-pointer" />
+                Đổi 500 điểm để giảm thêm 50.000 đ
+            </label>
+        </div>
+
+        <div class="space-y-2 text-xs pb-3">
+            <div class="flex justify-between text-slate-300">
+                <span id="summary-ticket-label">{{ count($summary['seats']) }} vé</span>
+                <span id="summary-ticket-subtotal" class="font-semibold text-white">{{ \App\Support\CgvFormat::vnd($summary['ticketSubtotal']) }}</span>
+            </div>
+            <div class="flex justify-between text-slate-300">
+                <span>Combo bắp nước</span>
+                <span id="summary-combo-subtotal" class="font-semibold text-white">{{ \App\Support\CgvFormat::vnd($summary['comboSubtotal']) }}</span>
+            </div>
+            <div class="flex justify-between text-emerald-400">
+                <span>Ưu đãi</span>
+                <span id="summary-discount" class="font-semibold">
+                    {{ $summary['discount'] > 0 ? '-'.\App\Support\CgvFormat::vnd($summary['discount']) : '0 đ' }}
+                </span>
+            </div>
+        </div>
+
+        <div class="space-y-3">
+            <p class="text-xs font-medium text-slate-400">Tổng thanh toán</p>
+            <p id="summary-total-payable" class="text-3xl font-extrabold tracking-tight text-white tabular-nums">
+                {{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}
+            </p>
+            @if ($ctaFormId)
+                <button type="submit" form="{{ $ctaFormId }}" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">
+                    <span>{{ $ctaLabel }}</span>
+                    <x-icon :name="$ctaIcon" class="size-3.5 ml-1.5" />
+                </button>
+            @elseif ($ctaHref)
+                <button type="button" id="summary-cta-btn" data-href="{{ $ctaHref }}" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">
+                    <span>{{ $ctaLabel }}</span>
+                    <x-icon :name="$ctaIcon" class="size-3.5 ml-1.5" />
+                </button>
+            @endif
+        </div>
+    </aside>
+    @if ($footerNote)
+        <p class="text-[11px] text-slate-500 text-center">{{ $footerNote }}</p>
+    @endif
+</div>

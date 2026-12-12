@@ -1,0 +1,203 @@
+@extends('layouts.workspace', ['mode' => 'admin'])
+
+@section('title', 'Phòng chiếu & sơ đồ ghế — CGV Management')
+
+@php
+    $letters = str_split(substr('ABCDEFGHIJ', 0, $room?->so_hang ?? 10));
+    $cols = range(1, $room?->so_cot ?? 12);
+@endphp
+
+@section('content')
+<div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Không gian chuẩn. Trải nghiệm tốt.</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Quản lý phòng chiếu và gán loại ghế trực quan.</p>
+        </div>
+        <form method="POST" action="{{ route('admin.rooms.post') }}">
+            @csrf
+            <input type="hidden" name="action" value="add_room" />
+            <button type="submit" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
+                + Thêm phòng
+            </button>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-[0.75fr_1.65fr] gap-4">
+        <form method="GET" action="{{ route('admin.rooms') }}" class="relative">
+            <input name="q" value="{{ $roomSearch }}" placeholder="Tìm mã / tên phòng..." class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
+            <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"><x-icon name="search" class="size-3.5" /></button>
+        </form>
+        <select class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <option>Rạp: CGV Hùng Vương Plaza</option>
+            <option>Rạp: CGV Crescent Mall</option>
+        </select>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[0.75fr_1.65fr] gap-5 items-start">
+        <div class="space-y-4">
+            <div class="rounded-2xl bg-white p-4 space-y-2 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                <h2 class="text-sm font-bold text-[#141620] px-1">Phòng chiếu</h2>
+                <div class="divide-y divide-black/[0.04]">
+                    @foreach ($rooms as $r)
+                        @php $active = $room && $r->ma_phong === $room->ma_phong; @endphp
+                        <a href="{{ route('admin.rooms', ['room' => $r->ma_phong, 'q' => $roomSearch]) }}" class="block w-full text-left rounded-lg px-2.5 py-2.5 transition-colors {{ $active ? 'bg-[#FFF1F3]' : 'hover:bg-[#F7F8FC]' }}">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-[#141620]">{{ $r->ma_phong }}</span>
+                                <span class="text-slate-500">{{ $r->dinh_dang_phong }} · {{ $r->so_ghe }} ghế</span>
+                            </div>
+                            <p class="text-[11px] font-medium mt-1 {{ $active ? 'text-[#D92D43]' : (str_contains($r->trang_thai, 'Bảo trì') ? 'text-amber-600' : 'text-[#1F7A47]') }}">
+                                {{ $active ? 'Đang chọn' : $r->trang_thai }}
+                            </p>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+
+            @if ($room)
+            <form method="POST" action="{{ route('admin.rooms.post') }}" class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                @csrf
+                <input type="hidden" name="action" value="save_room" />
+                <h2 class="text-sm font-bold text-[#141620]">Chi tiết phòng {{ $room->ma_phong }}</h2>
+
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Mã phòng</label>
+                    <input name="ma_phong" value="{{ $room->ma_phong }}" readonly class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Tên phòng</label>
+                    <input name="ten_phong" value="{{ $room->ten_phong }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Định dạng</label>
+                    <select name="dinh_dang_phong" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        @foreach (['2D', '3D', 'IMAX', '4DX'] as $f)
+                            <option value="{{ $f }}" {{ $room->dinh_dang_phong === $f ? 'selected' : '' }}>{{ $f }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Trạng thái</label>
+                    <select name="trang_thai" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        @foreach (['Hoạt động', 'Bảo trì ghế E3', 'Tạm đóng'] as $s)
+                            <option value="{{ $s }}" {{ $room->trang_thai === $s ? 'selected' : '' }}>{{ $s }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <p class="text-[11px] text-slate-400">{{ $room->so_ghe }} ghế / {{ $room->so_hang }} hàng × {{ $room->so_cot }} cột</p>
+
+                <div class="grid grid-cols-[1.5fr_0.75fr] gap-2.5 pt-1">
+                    <button type="submit" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu phòng</button>
+                    <button type="button" onclick="window.cgvOpenSystemModal('delete-room')" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
+                </div>
+            </form>
+            @endif
+        </div>
+
+        @if ($room)
+        <div class="rounded-2xl bg-white p-5 space-y-5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-base font-bold text-[#141620]">Sơ đồ ghế · {{ $room->ten_phong }}</h2>
+                <span class="text-xs text-slate-400">{{ $room->so_hang }} hàng × {{ $room->so_cot }} cột</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                @foreach ([
+                    ['id' => 'regular', 'label' => 'Thường', 'chip' => 'bg-[#F3F5F9] text-[#141620]', 'dot' => 'bg-white'],
+                    ['id' => 'vip', 'label' => 'VIP', 'chip' => 'bg-[#FFF4E4] text-[#9A5D10]', 'dot' => 'bg-[#F7DCAA]'],
+                    ['id' => 'sweetbox', 'label' => 'Sweetbox', 'chip' => 'bg-[#FFF1F3] text-[#C6283B]', 'dot' => 'bg-[#FAD1D8]'],
+                    ['id' => 'maintenance', 'label' => '× Bảo trì', 'chip' => 'bg-[#F2F4F8] text-slate-600', 'dot' => 'bg-slate-200'],
+                ] as $b)
+                    <button type="button" data-brush-btn="{{ $b['id'] }}" class="h-8 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer {{ $b['chip'] }} {{ $brush === $b['id'] ? 'ring-2 ring-[#D92D43]/40' : 'opacity-80 hover:opacity-100' }}">
+                        <span class="size-2.5 rounded-sm {{ $b['dot'] }}"></span>
+                        {{ $b['label'] }}
+                    </button>
+                @endforeach
+                <button type="button" onclick="window.cgvToast('Chọn trực tiếp từng ghế trên lưới bên dưới để gán loại ghế.', 'info')" class="ml-auto h-8 px-4 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                    Áp dụng hàng / ô
+                </button>
+            </div>
+
+            <div class="h-[3px] w-full rounded-full bg-slate-200"></div>
+
+            <form method="POST" action="{{ route('admin.rooms.post') }}" id="paint-seat-form" class="space-y-1.5 overflow-x-auto pb-1">
+                @csrf
+                <input type="hidden" name="action" value="paint_seat" />
+                <input type="hidden" name="ma_phong" value="{{ $room->ma_phong }}" />
+                <input type="hidden" name="brush" id="active-brush-input" value="{{ $brush }}" />
+                <input type="hidden" name="seat_code" id="paint-seat-code-input" value="" />
+
+                @foreach ($letters as $row)
+                    <div class="flex items-center gap-1.5 min-w-[540px]">
+                        <span class="w-5 text-[11px] font-bold text-slate-400 text-center">{{ $row }}</span>
+                        <div class="grid gap-1.5 flex-1" style="grid-template-columns: repeat({{ count($cols) }}, minmax(0, 1fr));">
+                            @foreach ($cols as $col)
+                                @php
+                                    $code = $row.$col;
+                                    $cell = $seatMap[$code] ?? ['type' => 'Thường', 'status' => 'Hoạt động'];
+                                    $isMaint = $cell['status'] === 'Bảo trì';
+                                    $cls = $isMaint
+                                        ? 'bg-[#E9ECF3] text-slate-500'
+                                        : ($cell['type'] === 'VIP'
+                                            ? 'bg-[#FFF4E4] text-[#8E5611]'
+                                            : ($cell['type'] === 'Sweetbox' ? 'bg-[#FFF1F3] text-[#B92A3D]' : 'bg-white text-slate-600 border border-slate-100'));
+                                @endphp
+                                <button type="button" onclick="document.getElementById('paint-seat-code-input').value='{{ $code }}'; document.getElementById('paint-seat-form').submit();" class="h-7 rounded-md text-[10px] font-semibold transition-colors cursor-pointer {{ $cls }}">
+                                    {{ $isMaint ? '×' : $code }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+            </form>
+
+            <p class="text-[11px] text-slate-400">Chọn cọ loại ghế phía trên rồi nhấp vào từng ghế để cập nhật ngay vào CSDL.</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="window.cgvToast(@js('Đã lưu sơ đồ ghế '.$room->ten_phong.'!'), 'success')" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
+                    Lưu sơ đồ ghế
+                </button>
+                <button type="button" id="quick-maint-brush-btn" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                    Khóa ghế bảo trì
+                </button>
+            </div>
+
+            <div class="pt-2 space-y-2">
+                <span class="text-[11px] text-slate-500 block">Cấu hình kích thước lưới</span>
+                <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3">
+                    <div class="h-9 rounded-lg bg-[#F3F5F9] px-3 flex items-center text-xs font-medium text-[#141620]">
+                        {{ $room->so_hang }} hàng (A–{{ $letters[count($letters) - 1] ?? 'J' }})
+                    </div>
+                    <div class="h-9 rounded-lg bg-[#F3F5F9] px-3 flex items-center text-xs font-medium text-[#141620]">
+                        {{ $room->so_cot }} cột
+                    </div>
+                    <button type="button" onclick="window.cgvToast('Đã khôi phục cấu hình lưới mặc định 10 × 12.', 'info')" class="h-9 px-5 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                        Khôi phục mặc định
+                    </button>
+                </div>
+            </div>
+        </div>
+        @endif
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    const brushBtns = document.querySelectorAll('[data-brush-btn]');
+    function selectBrush(id) {
+        document.getElementById('active-brush-input').value = id;
+        brushBtns.forEach((b) => {
+            const active = b.dataset.brushBtn === id;
+            b.classList.toggle('ring-2', active);
+            b.classList.toggle('ring-[#D92D43]/40', active);
+            b.classList.toggle('opacity-80', !active);
+        });
+    }
+    brushBtns.forEach((b) => b.addEventListener('click', () => selectBrush(b.dataset.brushBtn)));
+    document.getElementById('quick-maint-brush-btn')?.addEventListener('click', () => {
+        selectBrush('maintenance');
+        window.cgvToast('Đã bật chế độ Khóa ghế bảo trì — click ghế để khóa/mở.', 'info');
+    });
+</script>
+@endpush

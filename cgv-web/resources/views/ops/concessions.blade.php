@@ -1,0 +1,163 @@
+@extends('layouts.workspace', ['mode' => 'ops'])
+
+@section('title', 'Quầy bắp nước (F&B) — CGV Workspace')
+
+@section('content')
+<div class="space-y-5">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Quầy bắp nước</h1>
+        <p class="text-xs text-slate-500 mt-0.5">Bán combo mới hoặc quét phiếu F&amp;B đã thanh toán.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-[1.55fr_0.95fr] gap-5 items-start">
+        {{-- Left Column --}}
+        <div class="space-y-4">
+            <form method="GET" action="{{ route('ops.concessions') }}" class="relative">
+                <input name="q" value="{{ $search }}" placeholder="Quét phiếu nhận F&B / tìm tên combo..." class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
+                <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#141620] cursor-pointer">
+                    <x-icon name="search" class="size-3.5" />
+                </button>
+            </form>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                @foreach ($combos as $combo)
+                    <div class="rounded-2xl bg-white p-4 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                        <div class="flex items-center gap-3.5">
+                            <img src="{{ $combo->hinh_anh }}" alt="{{ $combo->ten_combo }}" class="size-20 rounded-xl object-cover shrink-0" />
+                            <div class="space-y-1 min-w-0">
+                                <p class="text-[10px] font-bold text-slate-400">{{ $combo->ma_combo }}</p>
+                                <h3 class="text-sm font-bold text-[#141620] truncate">{{ $combo->ten_combo }}</h3>
+                                <p class="text-[11px] text-slate-500">{{ $combo->mo_ta }}</p>
+                                <p class="text-sm font-extrabold text-[#141620] pt-0.5">{{ \App\Support\CgvFormat::vnd($combo->don_gia) }}</p>
+                            </div>
+                        </div>
+
+                        <button type="button" data-fb-add="{{ $combo->ma_combo }}" data-name="{{ $combo->ten_combo }}" data-price="{{ (int) $combo->don_gia }}" class="w-full h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e4e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
+                            + Thêm vào đơn
+                        </button>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Online F&B Pickup Card --}}
+            <form method="POST" action="{{ route('ops.concessions.post') }}" class="rounded-2xl bg-[#EAF5EE] p-5 space-y-3">
+                @csrf
+                <div>
+                    <h3 class="text-sm font-bold text-[#1F7A47]">Khách đã thanh toán trực tuyến?</h3>
+                    <p class="text-xs text-[#2E6F4B] mt-0.5">Quét mã phiếu F&amp;B, kiểm tra trạng thái rồi xác nhận giao bắp.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="submit" name="action" value="check_pickup" class="h-9 rounded-xl bg-white text-xs font-semibold text-[#141620] border border-emerald-200 cursor-pointer">
+                        Kiểm tra phiếu
+                    </button>
+                    <button type="submit" name="action" value="deliver_pickup" class="h-9 rounded-xl bg-white text-xs font-semibold text-[#141620] border border-emerald-200 cursor-pointer">
+                        Xác nhận giao bắp
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Right F&B Receipt --}}
+        <form method="POST" action="{{ route('ops.concessions.post') }}" id="fb-receipt-form" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            @csrf
+            <input type="hidden" name="action" value="create" />
+            <div class="space-y-2">
+                <h2 class="text-base font-bold text-[#141620]">Hóa đơn bắp nước</h2>
+                <p class="text-[11px] text-slate-400">{{ $lastFbOrder ?? 'HD-FB-2091' }}</p>
+                <select id="fb-paid-select" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                    <option value="unpaid" {{ empty($lastFbOrder) ? 'selected' : '' }}>Chưa thanh toán (Mua mới)</option>
+                    <option value="paid" {{ !empty($lastFbOrder) ? 'selected' : '' }}>Đã thanh toán (Nhận tại quầy)</option>
+                </select>
+            </div>
+
+            <div id="fb-cart-lines" class="space-y-3 py-3"></div>
+            <div id="fb-hidden-inputs"></div>
+
+            <div class="space-y-1.5">
+                <span class="text-[11px] font-medium text-slate-500">Phương thức thu</span>
+                <select name="payment_method" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                    <option value="Tiền mặt tại quầy F&B">Tiền mặt tại quầy F&amp;B</option>
+                    <option value="QR / Ví điện tử">QR / Ví điện tử</option>
+                </select>
+            </div>
+
+            <div class="flex items-center justify-between text-xs pt-1">
+                <span class="text-slate-500">Tổng thanh toán</span>
+                <span id="fb-grand-total" class="text-base font-extrabold text-[#141620] tabular-nums">158.000 đ</span>
+            </div>
+
+            <button type="submit" class="w-full h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
+                Lập hóa đơn &amp; thu tiền
+            </button>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="window.cgvToast('Đang in phiếu F&B HD-FB-2091...', 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                    In phiếu F&amp;B
+                </button>
+                <button type="button" id="fb-reset-btn" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                    Làm mới
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    const catalog = @json($combos->mapWithKeys(fn ($c) => [$c->ma_combo => ['name' => $c->ten_combo, 'price' => (int) $c->don_gia]]));
+    let fbCart = { CB01: 1, CB04: 1 };
+
+    function renderFbCart() {
+        const entries = Object.entries(fbCart).filter(([, qty]) => qty > 0);
+        const linesEl = document.getElementById('fb-cart-lines');
+        const hiddenEl = document.getElementById('fb-hidden-inputs');
+        let total = 0;
+
+        if (entries.length === 0) {
+            linesEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Chưa có combo trong hóa đơn.</p>';
+            hiddenEl.innerHTML = '';
+        } else {
+            hiddenEl.innerHTML = entries.map(([id, qty]) => `<input type="hidden" name="combo_quantities[${id}]" value="${qty}" />`).join('');
+            linesEl.innerHTML = entries.map(([id, qty]) => {
+                const item = catalog[id];
+                if (!item) return '';
+                const sub = item.price * qty;
+                total += sub;
+                return `
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="space-y-1">
+                            <p class="font-bold text-[#141620]">${item.name}</p>
+                            <div class="inline-flex items-center gap-2 text-[11px] text-slate-500">
+                                <span>Số lượng</span>
+                                <button type="button" onclick="window.fbUpdateQty('${id}', -1)" class="size-5 rounded inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 cursor-pointer">-</button>
+                                <span class="font-bold text-[#141620]">${qty}</span>
+                                <button type="button" onclick="window.fbUpdateQty('${id}', 1)" class="size-5 rounded inline-flex items-center justify-center bg-slate-100 hover:bg-slate-200 cursor-pointer">+</button>
+                            </div>
+                        </div>
+                        <span class="font-bold text-[#141620] tabular-nums">${window.cgvFormatVnd(sub)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+        document.getElementById('fb-grand-total').textContent = window.cgvFormatVnd(total);
+    }
+
+    window.fbUpdateQty = function (id, delta) {
+        fbCart[id] = Math.max(0, (fbCart[id] || 0) + delta);
+        renderFbCart();
+    };
+
+    document.querySelectorAll('[data-fb-add]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            window.fbUpdateQty(btn.dataset.fbAdd, 1);
+        });
+    });
+    document.getElementById('fb-reset-btn')?.addEventListener('click', () => {
+        fbCart = {};
+        document.getElementById('fb-paid-select').value = 'unpaid';
+        renderFbCart();
+    });
+    renderFbCart();
+</script>
+@endpush

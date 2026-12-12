@@ -1,0 +1,503 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\BangGia;
+use App\Models\BienBanBanGiaoCa;
+use App\Models\ChiTietCombo;
+use App\Models\Combo;
+use App\Models\DonHang;
+use App\Models\Ghe;
+use App\Models\GiaoDichThanhToan;
+use App\Models\KhachHang;
+use App\Models\LichSuDiem;
+use App\Models\NhanVien;
+use App\Models\NhatKySoatVe;
+use App\Models\PhanQuyen;
+use App\Models\Phim;
+use App\Models\PhongChieu;
+use App\Models\RapChieu;
+use App\Models\SuatChieu;
+use App\Models\ThamSo;
+use App\Models\TheHoiVien;
+use App\Models\Ve;
+use App\Models\Voucher;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+
+class CgvDatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // 1. Bảng THAM_SO (CNPM SE04 + tham số cấu hình trong Word)
+        $thamSos = [
+            ['THOI_GIAN_GIU_GHE', 'Thời gian giữ ghế tạm (phút)', '10', 'Hạn giữ ghế mặc định trước khi thanh toán (Bảng 2.12)'],
+            ['SO_GHE_TOI_DA', 'Số ghế tối đa mỗi đơn', '8', 'Giới hạn tối đa số ghế chọn trong 1 đơn (RB5)'],
+            ['KHOANG_DON_PHONG', 'Khoảng nghỉ dọn phòng (phút)', '15', 'Khoảng cách tối thiểu giữa 2 suất cùng phòng (RB1)'],
+            ['SO_PHUT_QUANG_CAO', 'Thời lượng quảng cáo đầu giờ (phút)', '10', 'Cộng thêm vào thời lượng phim khi tính giờ kết thúc'],
+            ['NGUONG_VIP', 'Ngưỡng chi tiêu hạng VIP (VNĐ/năm)', '2500000', 'Ngưỡng xét lên hạng VIP (Bảng 2.19)'],
+            ['NGUONG_VVIP', 'Ngưỡng chi tiêu hạng VVIP (VNĐ/năm)', '5000000', 'Ngưỡng xét lên hạng VVIP (Bảng 2.19)'],
+            ['GIO_HOAN_TOI_THIEU', 'Thời gian hoàn vé tối thiểu trước giờ chiếu (giờ)', '2', 'Điều kiện thời gian cho phép hoàn vé tại quầy'],
+            ['NGUONG_DUYET_HOAN', 'Ngưỡng tiền hoàn cần quản lý duyệt (VNĐ)', '500000', 'Đơn hoàn vượt ngưỡng cần quản lý rạp duyệt'],
+        ];
+        foreach ($thamSos as [$ma, $ten, $val, $desc]) {
+            ThamSo::updateOrCreate(['ma_tham_so' => $ma], [
+                'ten_tham_so' => $ten,
+                'gia_tri' => $val,
+                'mo_ta' => $desc,
+            ]);
+        }
+
+        // 2. Cụm rạp
+        $raps = [
+            ['RAP01', 'CGV Hùng Vương Plaza', 'TP. Hồ Chí Minh', '126 Hồng Bàng, Phường 12, Quận 5, TP.HCM', '19006017'],
+            ['RAP02', 'CGV Crescent Mall', 'TP. Hồ Chí Minh', '101 Tôn Dật Tiên, Quận 7, TP.HCM', '19006017'],
+            ['RAP03', 'CGV Vincom Đồng Khởi', 'TP. Hồ Chí Minh', '72 Lê Thánh Tôn, Quận 1, TP.HCM', '19006017'],
+        ];
+        foreach ($raps as [$id, $ten, $city, $addr, $phone]) {
+            RapChieu::updateOrCreate(['ma_rap' => $id], [
+                'ten_rap' => $ten,
+                'thanh_pho' => $city,
+                'dia_chi' => $addr,
+                'so_dien_thoai' => $phone,
+            ]);
+        }
+
+        // 3. Phòng chiếu & Sơ đồ ghế
+        $rooms = [
+            ['P01', 'RAP01', 'Phòng 01', '2D', 10, 12, 'Hoạt động', []],
+            ['P02', 'RAP01', 'Phòng 02', '3D', 9, 10, 'Hoạt động', []],
+            ['P03', 'RAP01', 'Phòng 03', 'IMAX', 10, 12, 'Hoạt động', ['E3']],
+            ['P04', 'RAP01', 'Phòng 04', '4DX', 8, 10, 'Bảo trì ghế E3', ['E3']],
+        ];
+        $letters = 'ABCDEFGHIJ';
+        foreach ($rooms as [$maPhong, $maRap, $tenPhong, $dinhDang, $rows, $cols, $status, $maint]) {
+            PhongChieu::updateOrCreate(['ma_phong' => $maPhong], [
+                'ma_rap' => $maRap,
+                'ten_phong' => $tenPhong,
+                'dinh_dang_phong' => $dinhDang,
+                'so_hang' => $rows,
+                'so_cot' => $cols,
+                'so_ghe' => $rows * $cols,
+                'trang_thai' => $status,
+            ]);
+
+            for ($r = 0; $r < $rows; $r++) {
+                $rowChar = $letters[$r];
+                $loaiGhe = 'Thường';
+                if ($r === 2 || $r === 3) {
+                    $loaiGhe = 'VIP';
+                } elseif ($r === 4) {
+                    $loaiGhe = 'Sweetbox';
+                }
+                for ($c = 1; $c <= $cols; $c++) {
+                    $code = $rowChar.$c;
+                    $maGhe = $maPhong.'-'.$code;
+                    Ghe::updateOrCreate(['ma_ghe' => $maGhe], [
+                        'ma_phong' => $maPhong,
+                        'hang_ghe' => $rowChar,
+                        'so_thu_tu' => $c,
+                        'loai_ghe' => $loaiGhe,
+                        'trang_thai' => in_array($code, $maint, true) ? 'Bảo trì' : 'Hoạt động',
+                    ]);
+                }
+            }
+        }
+
+        // 4. Phim (chuẩn nhãn Luật Điện ảnh 2022: P, K, T13, T16, T18, C)
+        $movies = [
+            [
+                'ma_phim' => 'PH01',
+                'ten_phim' => 'Lật Mặt 8',
+                'tagline' => 'Khi gia đình là điều không thể đánh mất.',
+                'tom_tat' => 'Câu chuyện gia đình nhiều thế hệ đối diện biến cố bất ngờ và hành trình tìm lại sự gắn kết.',
+                'the_loai' => 'Tâm lý, Hành động',
+                'thoi_luong' => 132,
+                'nhan_do_tuoi' => 'T16',
+                'ngay_khoi_chieu' => '2026-11-20',
+                'dao_dien' => 'Lý Hải',
+                'dien_vien' => 'Quốc Cường, Minh Khuê, Võ Thành Tâm',
+                'dinh_dang_ho_tro' => ['2D Phụ đề', 'IMAX', '4DX'],
+                'poster' => '/images/lat-mat-8-poster.jpg',
+                'hero' => '/images/lat-mat-8-hero.jpg',
+                'trailer_duration' => '02:15',
+                'trang_thai' => 'Đang chiếu',
+            ],
+            [
+                'ma_phim' => 'PH02',
+                'ten_phim' => 'Kung Fu Panda 4',
+                'tagline' => 'Hành trình tìm kiếm Chiến Binh Rồng kế nhiệm.',
+                'tom_tat' => 'Po phải đối mặt với Tắc Kè Hoa đầy mưu mô trong lúc tìm kiếm người kế vị danh hiệu Thần Long Đại Hiệp.',
+                'the_loai' => 'Hoạt hình, Gia đình',
+                'thoi_luong' => 94,
+                'nhan_do_tuoi' => 'P',
+                'ngay_khoi_chieu' => '2026-11-15',
+                'dao_dien' => 'Mike Mitchell',
+                'dien_vien' => 'Jack Black, Awkwafina, Viola Davis',
+                'dinh_dang_ho_tro' => ['2D Phụ đề', '3D'],
+                'poster' => '/images/kung-fu-panda-4.jpg',
+                'hero' => '/images/kung-fu-panda-4.jpg',
+                'trailer_duration' => '01:58',
+                'trang_thai' => 'Đang chiếu',
+            ],
+            [
+                'ma_phim' => 'PH03',
+                'ten_phim' => 'Dune: Phần Hai',
+                'tagline' => 'Định mệnh của hành tinh cát Arrakis.',
+                'tom_tat' => 'Paul Atreides liên minh với người Fremen để trả thù những kẻ đã hủy hoại gia tộc mình giữa sa mạc khắc nghiệt.',
+                'the_loai' => 'Khoa học viễn tưởng',
+                'thoi_luong' => 166,
+                'nhan_do_tuoi' => 'T13',
+                'ngay_khoi_chieu' => '2026-11-08',
+                'dao_dien' => 'Denis Villeneuve',
+                'dien_vien' => 'Timothée Chalamet, Zendaya, Rebecca Ferguson',
+                'dinh_dang_ho_tro' => ['IMAX', '4DX', '2D Phụ đề'],
+                'poster' => '/images/dune-poster.jpg',
+                'hero' => '/images/dune-poster.jpg',
+                'trailer_duration' => '02:44',
+                'trang_thai' => 'Đang chiếu',
+            ],
+        ];
+        foreach ($movies as $mv) {
+            Phim::updateOrCreate(['ma_phim' => $mv['ma_phim']], $mv);
+        }
+
+        // 5. Bảng giá vé (mở rộng đầy đủ 2D/3D/IMAX/4DX và loại ghế để tra động theo RB2)
+        $pricing = [
+            ['BG01', 'Thường', '2D', 'Ngày thường', 'Trước 17:00', 75000],
+            ['BG02', 'VIP', '2D', 'Cuối tuần', 'Sau 17:00', 110000],
+            ['BG03', 'VIP', 'IMAX', 'Cuối tuần', 'Sau 17:00', 135000],
+            ['BG04', 'Sweetbox', '4DX', 'Ngày lễ', 'Cả ngày', 185000],
+            ['BG05', 'Thường', 'IMAX', 'Cuối tuần', 'Sau 17:00', 120000],
+            ['BG06', 'Sweetbox', 'IMAX', 'Cuối tuần', 'Sau 17:00', 155000],
+            ['BG07', 'Thường', '2D', 'Cuối tuần', 'Sau 17:00', 95000],
+            ['BG08', 'Sweetbox', '2D', 'Cuối tuần', 'Sau 17:00', 125000],
+            ['BG09', 'Thường', '3D', 'Cuối tuần', 'Sau 17:00', 110000],
+            ['BG10', 'VIP', '3D', 'Cuối tuần', 'Sau 17:00', 125000],
+            ['BG11', 'Thường', '4DX', 'Cuối tuần', 'Sau 17:00', 155000],
+            ['BG12', 'VIP', '4DX', 'Cuối tuần', 'Sau 17:00', 175000],
+        ];
+        foreach ($pricing as [$id, $seatType, $fmt, $dayType, $slot, $price]) {
+            BangGia::updateOrCreate(['ma_bang_gia' => $id], [
+                'loai_ghe' => $seatType,
+                'dinh_dang' => $fmt,
+                'loai_ngay' => $dayType,
+                'khung_gio' => $slot,
+                'gia_co_ban' => $price,
+            ]);
+        }
+
+        // 6. Khách hàng & Thẻ hội viên & Lịch sử điểm
+        $members = [
+            ['KH01', 'Nguyễn Minh Anh', '0909123456', 'minhanh@gmail.com', '2004-08-15', 'CGV-HV-009182', 'VIP', 1450, 4200000, 5000000],
+            ['KH02', 'Trần Quốc Bảo', '0912888999', 'quocbao@gmail.com', '1996-03-12', 'CGV-HV-004120', 'VVIP', 3820, 7500000, 5000000],
+            ['KH03', 'Lê Thu Thảo', '0987654321', 'thuthao@gmail.com', '2007-10-21', 'CGV-HV-011502', 'U22', 240, 1100000, 2500000],
+        ];
+        $pwKhach = Hash::make('cgv2026demo');
+        foreach ($members as [$maKh, $hoTen, $sdt, $email, $dob, $maThe, $hang, $diem, $chiTieu, $nguong]) {
+            KhachHang::updateOrCreate(['ma_kh' => $maKh], [
+                'ho_ten' => $hoTen,
+                'so_dien_thoai' => $sdt,
+                'email' => $email,
+                'ngay_sinh' => $dob,
+                'mat_khau_bam' => $pwKhach,
+            ]);
+            TheHoiVien::updateOrCreate(['ma_the' => $maThe], [
+                'ma_kh' => $maKh,
+                'hang_the' => $hang,
+                'diem_tich_luy' => $diem,
+                'tong_chi_tieu_nam' => $chiTieu,
+                'nguong_vip' => $nguong,
+                'trang_thai' => 'Hoạt động',
+            ]);
+        }
+
+        if (LichSuDiem::count() === 0) {
+            LichSuDiem::insert([
+                ['ma_the' => 'CGV-HV-009182', 'ngay_giao_dich' => '30/11', 'tieu_de' => 'Tích điểm đặt vé', 'diem_thay_doi' => 30, 'het_han' => '31/12/2027'],
+                ['ma_the' => 'CGV-HV-009182', 'ngay_giao_dich' => '15/10', 'tieu_de' => 'Tích điểm đặt vé', 'diem_thay_doi' => 24, 'het_han' => '31/12/2027'],
+                ['ma_the' => 'CGV-HV-009182', 'ngay_giao_dich' => '02/10', 'tieu_de' => 'Đổi voucher 50K', 'diem_thay_doi' => -500, 'het_han' => '30/11/2026'],
+            ]);
+        }
+
+        // 7. Nhân viên & Phân quyền
+        $staff = [
+            ['NV01', 'RAP01', 'Trần Hùng', 'Nhân viên bán vé', 'Ca tối', 'NV01', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN']],
+            ['NV02', 'RAP01', 'Lê Hoàng', 'Nhân viên soát vé', 'Ca tối', 'NV02', ['TRA_CUU_HOI_VIEN', 'SOAT_VE']],
+            ['NV03', 'RAP01', 'Nguyễn Lan', 'Kế toán rạp', 'Hành chính', 'NV03', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN', 'LICH_CHIEU_DOI_SOAT']],
+            ['QL01', 'RAP01', 'Phạm Tuấn', 'Quản lý rạp', 'Ca tối', 'QL01', ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN', 'LICH_CHIEU_DOI_SOAT', 'QUAN_LY_RAP']],
+        ];
+        $pwNv = Hash::make('cgv2026demo');
+        foreach ($staff as [$maNv, $maRap, $hoTen, $chucVu, $ca, $user, $perms]) {
+            NhanVien::updateOrCreate(['ma_nv' => $maNv], [
+                'ma_rap' => $maRap,
+                'ho_ten' => $hoTen,
+                'chuc_vu' => $chucVu,
+                'ca_lam_viec' => $ca,
+                'ten_dang_nhap' => $user,
+                'mat_khau_bam' => $pwNv,
+                'trang_thai' => 'Hoạt động',
+            ]);
+            PhanQuyen::where('ma_nv', $maNv)->delete();
+            foreach ($perms as $p) {
+                PhanQuyen::create(['ma_nv' => $maNv, 'ma_quyen' => $p]);
+            }
+        }
+
+        // 8. Combo & Voucher
+        $combos = [
+            ['CB01', 'My Combo', '1 bắp lớn + 1 nước', 89000, '/images/combo-my.jpg', 'Đang bán'],
+            ['CB02', 'CGV Couple', '1 bắp lớn + 2 nước', 119000, '/images/combo-couple.jpg', 'Đang bán'],
+            ['CB03', 'Family Combo', '2 bắp lớn + 4 nước', 219000, '/images/combo-family.jpg', 'Đang bán'],
+            ['CB04', 'Bắp Phô Mai L', '1 hộp bắp lớn phô mai', 69000, '/images/popcorn-cheese.jpg', 'Đang bán'],
+        ];
+        foreach ($combos as [$id, $ten, $mota, $gia, $img, $st]) {
+            Combo::updateOrCreate(['ma_combo' => $id], [
+                'ten_combo' => $ten,
+                'mo_ta' => $mota,
+                'don_gia' => $gia,
+                'hinh_anh' => $img,
+                'trang_thai' => $st,
+            ]);
+        }
+
+        $vouchers = [
+            [
+                'ma_voucher' => 'CGV-GOLD-50K',
+                'tieu_de' => 'VIP / GOLD MEMBER',
+                'badge' => 'GOLD MEMBER',
+                'hien_thi_giam' => '50.000 đ',
+                'loai_giam' => 'fixed',
+                'gia_tri_giam' => 50000,
+                'don_toi_thieu' => 200000,
+                'han_su_dung' => '2026-12-31',
+                'so_luot_con_lai' => 5,
+                'quy_tac' => [
+                    'Giảm 50.000 đ cho đơn vé từ 200.000 đ.',
+                    'Áp dụng trực tuyến và tại quầy: 2D, 3D, IMAX, 4DX.',
+                    'Thời gian áp dụng: 01/11 – 31/12/2026.',
+                    'Không cộng dồn với voucher hoặc ưu đãi U22 khác.',
+                ],
+                'trang_thai' => 'Còn hiệu lực',
+                'da_luu' => true,
+            ],
+            [
+                'ma_voucher' => 'U22-WED-20',
+                'tieu_de' => 'THỨ TƯ VUI VẺ · U22',
+                'badge' => 'THỨ TƯ VUI VẺ · U22',
+                'hien_thi_giam' => '20%',
+                'loai_giam' => 'percent',
+                'gia_tri_giam' => 20,
+                'don_toi_thieu' => 90000,
+                'han_su_dung' => '2026-12-31',
+                'so_luot_con_lai' => 10,
+                'quy_tac' => [
+                    'Giảm 20% giá vé cho thành viên U22 vào thứ Tư hàng tuần.',
+                    'Áp dụng cho ghế Thường và VIP định dạng 2D.',
+                ],
+                'trang_thai' => 'Còn hiệu lực',
+                'da_luu' => false,
+            ],
+            [
+                'ma_voucher' => 'IMAX-COMBO-30',
+                'tieu_de' => 'IMAX + MY COMBO',
+                'badge' => 'IMAX + MY COMBO',
+                'hien_thi_giam' => '30.000 đ',
+                'loai_giam' => 'fixed',
+                'gia_tri_giam' => 30000,
+                'don_toi_thieu' => 150000,
+                'han_su_dung' => '2026-12-15',
+                'so_luot_con_lai' => 3,
+                'quy_tac' => [
+                    'Giảm 30.000 đ khi đặt vé IMAX kèm My Combo hoặc CGV Couple.',
+                    'Áp dụng tại CGV Hùng Vương Plaza và các cụm rạp IMAX.',
+                ],
+                'trang_thai' => 'Còn hiệu lực',
+                'da_luu' => false,
+            ],
+        ];
+        foreach ($vouchers as $v) {
+            Voucher::updateOrCreate(['ma_voucher' => $v['ma_voucher']], $v);
+        }
+
+        // 9. Suất chiếu & Vé (sinh đủ dòng VE cho mọi ghế phòng chiếu theo thiết kế)
+        $showtimes = [
+            ['SC-101', 'PH01', 'P03', 'BG03', '2026-11-30', '2026-11-30 19:45:00', '2026-11-30 21:57:00', 'IMAX', 135000, ['B3', 'B4', 'C5', 'C6', 'D2']],
+            ['SC-102', 'PH01', 'P01', 'BG07', '2026-11-30', '2026-11-30 18:30:00', '2026-11-30 20:42:00', '2D Phụ đề', 95000, ['B2', 'C4', 'C5']],
+            ['SC-103', 'PH01', 'P04', 'BG12', '2026-11-30', '2026-11-30 22:30:00', '2026-12-01 00:42:00', '4DX', 165000, ['C3', 'C4', 'D4']],
+            ['SC-104', 'PH01', 'P01', 'BG07', '2026-11-30', '2026-11-30 21:15:00', '2026-11-30 23:27:00', '2D Phụ đề', 95000, ['C3', 'C4']],
+            ['SC-201', 'PH02', 'P02', 'BG09', '2026-11-30', '2026-11-30 17:00:00', '2026-11-30 18:34:00', '2D Phụ đề', 90000, ['B5', 'B6']],
+            ['SC-202', 'PH02', 'P02', 'BG09', '2026-11-30', '2026-11-30 18:45:00', '2026-11-30 20:19:00', '3D', 110000, ['B5', 'B6', 'C4']],
+            ['SC-203', 'PH02', 'P01', 'BG07', '2026-11-30', '2026-11-30 20:10:00', '2026-11-30 21:44:00', '2D Phụ đề', 95000, ['C2']],
+            ['SC-301', 'PH03', 'P03', 'BG03', '2026-11-30', '2026-11-30 19:00:00', '2026-11-30 21:46:00', 'IMAX', 150000, ['C4', 'C5', 'D3']],
+            ['SC-302', 'PH03', 'P04', 'BG12', '2026-11-30', '2026-11-30 21:30:00', '2026-12-01 00:16:00', '4DX', 165000, ['B4', 'B5', 'D5']],
+        ];
+        foreach ($showtimes as [$maSuat, $maPhim, $maPhong, $maBg, $ngay, $batDau, $ketThuc, $fmt, $gia, $soldCodes]) {
+            SuatChieu::updateOrCreate(['ma_suat' => $maSuat], [
+                'ma_phim' => $maPhim,
+                'ma_phong' => $maPhong,
+                'ma_bang_gia' => $maBg,
+                'ngay_chieu' => $ngay,
+                'bat_dau' => $batDau,
+                'ket_thuc' => $ketThuc,
+                'dinh_dang_chieu' => $fmt,
+                'gia_co_ban' => $gia,
+                'trang_thai' => 'Mở bán',
+            ]);
+
+            if (Ve::where('ma_suat', $maSuat)->count() === 0) {
+                $seats = Ghe::where('ma_phong', $maPhong)->get();
+                $rows = [];
+                foreach ($seats as $seat) {
+                    $code = $seat->hang_ghe.$seat->so_thu_tu;
+                    $isSold = in_array($code, $soldCodes, true);
+                    $maVe = $maSuat.'-'.$code;
+                    $rows[] = [
+                        'ma_ve' => $maVe,
+                        'ma_suat' => $maSuat,
+                        'ma_ghe' => $seat->ma_ghe,
+                        'ma_bang_gia' => $maBg,
+                        'ma_don' => null,
+                        'ma_nv_soat' => null,
+                        'trang_thai' => $isSold ? 'Đã bán' : 'Trống',
+                        'gia_ban' => $gia,
+                        'ma_qr' => $isSold ? 'QR-'.$maVe : null,
+                        'thoi_gian_giu_cho' => null,
+                        'thoi_gian_checkin' => null,
+                    ];
+                }
+                foreach (array_chunk($rows, 60) as $chunk) {
+                    Ve::insert($chunk);
+                }
+            }
+        }
+
+        // 10. Đơn hàng mẫu (khớp UI Vé của tôi + Hoàn vé + Soát vé)
+        if (DonHang::count() === 0) {
+            DonHang::create([
+                'ma_don' => 'DH20261130-01',
+                'ma_kh' => 'KH01',
+                'ma_nv' => null,
+                'ma_voucher' => 'CGV-GOLD-50K',
+                'kenh_ban' => 'Trực tuyến',
+                'thoi_gian_tao' => '2026-11-30 18:10:00',
+                'tong_tien_ve' => 270000,
+                'tong_tien_combo' => 89000,
+                'tien_giam_gia' => 50000,
+                'tong_thanh_toan' => 309000,
+                'phuong_thuc' => 'MoMo / ZaloPay',
+                'ma_suat' => 'SC-101',
+                'ma_ve_hien_thi' => 'VE-88412',
+                'ma_fb_hien_thi' => '#FB019',
+                'ghe_tom_tat' => 'D4, D5',
+                'hang_ghe_label' => 'GHẾ VIP',
+                'combo_tom_tat' => '1 × My Combo',
+                'so_luong_combo' => 1,
+                'ten_nguoi_giu' => 'Nguyễn Minh Anh',
+                'nam_sinh_nguoi_giu' => 2004,
+                'trang_thai' => 'Đã thanh toán',
+            ]);
+
+            foreach (['D4', 'D5'] as $idx => $seatCode) {
+                Ve::where('ma_suat', 'SC-101')
+                    ->where('ma_ghe', 'P03-'.$seatCode)
+                    ->update([
+                        'ma_don' => 'DH20261130-01',
+                        'trang_thai' => 'Đã bán',
+                        'gia_ban' => 135000,
+                        'ma_qr' => $idx === 0 ? 'VE-88412' : 'VE-88412-'.$seatCode,
+                    ]);
+            }
+
+            ChiTietCombo::create([
+                'ma_don' => 'DH20261130-01',
+                'ma_combo' => 'CB01',
+                'so_luong' => 1,
+                'don_gia' => 89000,
+                'thanh_tien' => 89000,
+            ]);
+
+            GiaoDichThanhToan::create([
+                'ma_giao_dich' => 'GD-20261130-9012',
+                'ma_don' => 'DH20261130-01',
+                'loai_giao_dich' => 'Thanh toán',
+                'phuong_thuc' => 'MoMo / ZaloPay',
+                'so_tien' => 309000,
+                'thoi_gian' => '2026-11-30 18:12:00',
+                'ma_tham_chieu' => 'MOMO-REF-88412',
+                'trang_thai' => 'Thành công',
+            ]);
+
+            DonHang::create([
+                'ma_don' => 'DH20261015-08',
+                'ma_kh' => 'KH01',
+                'kenh_ban' => 'Trực tuyến',
+                'thoi_gian_tao' => '2026-10-15 19:15:00',
+                'tong_tien_ve' => 240000,
+                'tong_tien_combo' => 0,
+                'tien_giam_gia' => 0,
+                'tong_thanh_toan' => 240000,
+                'phuong_thuc' => 'VNPAY-QR',
+                'ma_suat' => 'SC-301',
+                'ma_ve_hien_thi' => 'VE-79104',
+                'ghe_tom_tat' => 'C6, C7',
+                'hang_ghe_label' => 'GHẾ VIP',
+                'combo_tom_tat' => 'Không kèm combo',
+                'so_luong_combo' => 0,
+                'ten_nguoi_giu' => 'Nguyễn Minh Anh',
+                'nam_sinh_nguoi_giu' => 2004,
+                'gio_checkin_cuoi' => '19:48',
+                'trang_thai' => 'Đã thanh toán',
+            ]);
+
+            DonHang::create([
+                'ma_don' => 'DH20260922-03',
+                'ma_kh' => 'KH01',
+                'kenh_ban' => 'Trực tuyến',
+                'thoi_gian_tao' => '2026-09-22 17:40:00',
+                'tong_tien_ve' => 180000,
+                'tong_tien_combo' => 0,
+                'tien_giam_gia' => 0,
+                'tong_thanh_toan' => 180000,
+                'phuong_thuc' => 'ATM / Visa',
+                'ma_suat' => 'SC-201',
+                'ma_ve_hien_thi' => 'VE-65201',
+                'ghe_tom_tat' => 'B4, B5',
+                'hang_ghe_label' => 'GHẾ THƯỜNG',
+                'combo_tom_tat' => 'Không kèm combo',
+                'so_luong_combo' => 0,
+                'ten_nguoi_giu' => 'Nguyễn Minh Anh',
+                'nam_sinh_nguoi_giu' => 2004,
+                'gio_checkin_cuoi' => '18:02',
+                'trang_thai' => 'Đã thanh toán',
+            ]);
+        }
+
+        // 11. Nhật ký soát vé & Biên bản bàn giao ca
+        if (NhatKySoatVe::count() === 0) {
+            NhatKySoatVe::insert([
+                ['ma_ve' => 'VE-88412', 'phim_va_suat' => 'Lật Mặt 8 / 19:45', 'ghe' => 'D4, D5', 'gio_soat' => '19:32', 'ket_qua' => 'Đã vào phòng', 'cho_phep' => true],
+                ['ma_ve' => 'VE-88410', 'phim_va_suat' => 'Lật Mặt 8 / 19:45', 'ghe' => 'C3', 'gio_soat' => '19:29', 'ket_qua' => 'Từ chối · Chưa đủ 16 tuổi', 'cho_phep' => false],
+                ['ma_ve' => 'VE-88399', 'phim_va_suat' => 'Kung Fu Panda 4 / 18:45', 'ghe' => 'B5, B6', 'gio_soat' => '18:35', 'ket_qua' => 'Đã vào phòng', 'cho_phep' => true],
+            ]);
+        }
+
+        $recons = [
+            ['BB-3011-C2', 'NV01', null, '2026-11-30', 'Ca tối · 30/11/2026', 42500000, 42500000, 0, 'Không phát sinh chênh lệch', 'Chờ quản lý duyệt'],
+            ['BB-3011-C1', 'NV02', null, '2026-11-30', 'Ca sáng · 30/11/2026', 28150000, 28100000, -50000, 'Kiểm tra tiền lẻ thối quầy 01', 'Cần kiểm tra'],
+        ];
+        foreach ($recons as [$maBb, $maNv, $duyet, $ngay, $ca, $ht, $tt, $lech, $note, $st]) {
+            BienBanBanGiaoCa::updateOrCreate(['ma_bb' => $maBb], [
+                'ma_nv' => $maNv,
+                'ma_nv_duyet' => $duyet,
+                'ngay_doi_soat' => $ngay,
+                'ca_lam_viec' => $ca,
+                'doanh_thu_he_thong' => $ht,
+                'tien_mat_thuc_te' => $tt,
+                'chenh_lech' => $lech,
+                'ghi_chu' => $note,
+                'trang_thai' => $st,
+            ]);
+        }
+    }
+}
