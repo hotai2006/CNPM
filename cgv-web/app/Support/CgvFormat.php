@@ -52,10 +52,10 @@ class CgvFormat
         };
     }
 
-    public static function qrSvg(string $value, int $size = 104): string
+    public static function qrSvg(string $value, int $size = 104, int $margin = 0): string
     {
         $renderer = new ImageRenderer(
-            new RendererStyle($size, 0),
+            new RendererStyle($size, $margin),
             new SvgImageBackEnd()
         );
         $svg = (new Writer($renderer))->writeString($value !== '' ? $value : 'CGV-EMPTY');

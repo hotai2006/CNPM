@@ -250,7 +250,7 @@ class BookingService
                 'phuong_thuc' => $don->phuong_thuc,
                 'so_tien' => $don->tong_thanh_toan,
                 'thoi_gian' => now(),
-                'ma_tham_chieu' => 'REF-'.$orderCode.'-'.random_int(100, 999),
+                'ma_tham_chieu' => $params['payment_reference'] ?? ('REF-'.$orderCode.'-'.random_int(100, 999)),
                 'trang_thai' => 'Thành công',
             ]);
 
@@ -273,7 +273,7 @@ class BookingService
      *
      * @param  array<string, int>  $comboQuantities
      */
-    public function createConcessionOrder(array $comboQuantities, string $paymentMethod, string $maNv = 'NV01'): DonHang
+    public function createConcessionOrder(array $comboQuantities, string $paymentMethod, string $maNv = 'NV01', ?string $paymentReference = null): DonHang
     {
         $combos = $this->pricingRepo->allCombos()->keyBy('ma_combo');
         $lines = [];
@@ -303,7 +303,7 @@ class BookingService
             throw new RuntimeException('Vui lòng chọn ít nhất 1 combo trước khi lập hóa đơn.');
         }
 
-        return DB::transaction(function () use ($lines, $total, $count, $names, $paymentMethod, $maNv) {
+        return DB::transaction(function () use ($lines, $total, $count, $names, $paymentMethod, $maNv, $paymentReference) {
             $orderCode = 'HD-FB-'.random_int(2100, 9999);
             $don = $this->orderRepo->createOrderRecord([
                 'ma_don' => $orderCode,
@@ -329,7 +329,7 @@ class BookingService
                 'phuong_thuc' => $paymentMethod,
                 'so_tien' => $total,
                 'thoi_gian' => now(),
-                'ma_tham_chieu' => 'FB-'.$orderCode,
+                'ma_tham_chieu' => $paymentReference ?? ('FB-'.$orderCode),
                 'trang_thai' => 'Thành công',
             ]);
 

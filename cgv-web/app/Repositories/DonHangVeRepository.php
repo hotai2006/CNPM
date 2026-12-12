@@ -109,6 +109,13 @@ class DonHangVeRepository
         return GiaoDichThanhToan::create($txData);
     }
 
+    public function findOrderByPaymentReference(string $reference): ?DonHang
+    {
+        $maDon = GiaoDichThanhToan::where('ma_tham_chieu', $reference)->value('ma_don');
+
+        return $maDon ? DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu'])->find($maDon) : null;
+    }
+
     public function appendCheckInLog(array $logData): NhatKySoatVe
     {
         return NhatKySoatVe::create($logData);

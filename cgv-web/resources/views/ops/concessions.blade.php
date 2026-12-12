@@ -75,11 +75,17 @@
 
             <div class="space-y-1.5">
                 <span class="text-[11px] font-medium text-slate-500">Phương thức thu</span>
-                <select name="payment_method" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                <select id="fb-payment-method" name="payment_method" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                     <option value="Tiền mặt tại quầy F&B">Tiền mặt tại quầy F&amp;B</option>
-                    <option value="QR / Ví điện tử">QR / Ví điện tử</option>
+                    <option value="QR / Ví điện tử">VietQR / Ngân hàng (payOS)</option>
                 </select>
             </div>
+
+            <x-payos-workspace-panel
+                prefix="fb"
+                title="VietQR payOS F&amp;B"
+                hint='Bấm "Tạo mã QR" để hiển thị VietQR nhận tiền bắp nước.'
+            />
 
             <div class="flex items-center justify-between text-xs pt-1">
                 <span class="text-slate-500">Tổng thanh toán</span>
@@ -156,7 +162,23 @@
     document.getElementById('fb-reset-btn')?.addEventListener('click', () => {
         fbCart = {};
         document.getElementById('fb-paid-select').value = 'unpaid';
+        window.cgvStopPayosPoll();
+        document.getElementById('fb-payos-result')?.classList.add('hidden');
         renderFbCart();
+    });
+
+    window.cgvBindPayosWorkspace({
+        prefix: 'fb',
+        selectId: 'fb-payment-method',
+        createUrl: @json(route('payos.create')),
+        statusUrlTemplate: @json(route('payos.status', ['orderCode' => '__ORDER__'])),
+        waitingHint: 'Đang chờ khách quét mã VietQR... Hóa đơn tự xác nhận khi nhận tiền.',
+        onPaidMessage: 'Đã nhận chuyển khoản F&B qua payOS!',
+        buildPayload: () => ({
+            flow: 'concessions',
+            combo_quantities: fbCart,
+            payment_method: 'QR / Ví điện tử',
+        }),
     });
     renderFbCart();
 </script>

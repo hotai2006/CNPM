@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\OperationsController;
+use App\Http\Controllers\PayosController;
 use Illuminate\Support\Facades\Route;
 
 // Ngữ cảnh chuyển nhanh portal / rạp / thành phố
@@ -26,6 +27,15 @@ Route::get('/booking/{showtimeId}/seats', [CustomerController::class, 'seats'])-
 Route::post('/booking/draft', [CustomerController::class, 'saveDraft'])->name('booking.draft');
 Route::get('/booking/{showtimeId}/payment', [CustomerController::class, 'payment'])->name('booking.payment');
 Route::post('/booking/{showtimeId}/complete', [CustomerController::class, 'completePayment'])->name('booking.complete');
+
+// Cổng thanh toán VietQR qua payOS
+Route::prefix('payos')->group(function () {
+    Route::post('/create', [PayosController::class, 'createPaymentLink'])->name('payos.create');
+    Route::get('/status/{orderCode}', [PayosController::class, 'status'])->name('payos.status');
+    Route::get('/return', [PayosController::class, 'handleReturn'])->name('payos.return');
+    Route::get('/cancel', [PayosController::class, 'handleCancel'])->name('payos.cancel');
+    Route::post('/webhook', [PayosController::class, 'webhook'])->name('payos.webhook');
+});
 Route::get('/tickets', [CustomerController::class, 'tickets'])->name('tickets.index');
 Route::post('/tickets/profile', [CustomerController::class, 'updateProfile'])->name('tickets.profile');
 Route::get('/promotions', [CustomerController::class, 'promotions'])->name('promotions.index');

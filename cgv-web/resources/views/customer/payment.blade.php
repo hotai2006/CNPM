@@ -3,8 +3,10 @@
 @section('title', 'Thanh toán an toàn — CGV Cinemas')
 
 @php
-    $methods = ['MoMo / ZaloPay', 'VNPAY-QR', 'ATM / Visa / Mastercard'];
-    $activeMethod = $draft['paymentMethod'] ?? 'MoMo / ZaloPay';
+    $methods = ['VietQR / Ngân hàng (payOS)', 'MoMo / ZaloPay', 'ATM / Visa / Mastercard'];
+    $activeMethod = in_array($draft['paymentMethod'] ?? '', $methods, true) ? $draft['paymentMethod'] : $methods[0];
+    $payosOk = ! empty($payos['ok']) && ! empty($payos['data']);
+    $payosData = $payosOk ? $payos['data'] : [];
 @endphp
 
 @section('content')
@@ -18,6 +20,7 @@
                 <input type="hidden" name="payment_method" id="payment-method-input" value="{{ $activeMethod }}" />
                 <input type="hidden" name="voucher_code" id="payment-voucher-hidden" value="{{ $draft['voucherCode'] ?? '' }}" />
                 <input type="hidden" name="redeem_points" id="payment-redeem-hidden" value="{{ !empty($draft['redeemPoints']) ? '1' : '0' }}" />
+                <input type="hidden" name="payos_order_code" id="payos-order-code-input" value="{{ $payosData['orderCode'] ?? '' }}" />
 
                 <h2 class="text-base font-bold text-white">Chọn cách thanh toán</h2>
 
@@ -47,31 +50,77 @@
                     </div>
                 </div>
 
-                {{-- QR Panel --}}
+                {{-- PayOS VietQR Panel --}}
                 <div id="payment-qr-area" class="border-t border-white/[0.06] pt-5 flex flex-col sm:flex-row items-center gap-6 {{ $activeMethod === 'ATM / Visa / Mastercard' ? 'hidden' : '' }}">
                     <div class="flex flex-col items-center gap-2 shrink-0">
-                        <div class="rounded-xl bg-white p-2.5">
-                            <x-qr-code :value="'CGV-PAY|'.$showtime->ma_suat.'|'.$summary['totalPayable'].'|'.$activeMethod" :size="128" />
+                        <div id="payos-qr-svg-wrap" class="rounded-xl bg-white p-2.5 w-[176px] h-[176px] flex items-center justify-center [&_svg]:w-full [&_svg]:h-full">
+                            @if ($payosOk && ! empty($payosData['qrSvg']))
+                                {!! $payosData['qrSvg'] !!}
+                            @else
+                                <x-qr-code :value="'CGV-PAY|'.$showtime->ma_suat.'|'.$summary['totalPayable'].'|'.$activeMethod" :size="156" />
+                            @endif
                         </div>
-                        <p id="qr-total-amount" class="text-sm font-extrabold text-white tabular-nums">{{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}</p>
-                        <p class="text-[10px] text-slate-500">Mã minh họa · Không dùng thanh toán</p>
+                        <p id="qr-total-amount" class="text-sm font-extrabold text-white tabular-nums">{{ \App\Support\CgvFormat::vnd($payosData['amount'] ?? $summary['totalPayable']) }}</p>
+                        <p id="payos-qr-status-label" class="text-[10px] text-center max-w-[200px] {{ $payosOk ? 'text-emerald-400 font-semibold' : 'text-amber-400' }}">
+                            @if ($payosOk)
+                                VietQR payOS · {{ $payosData['bankName'] ?? 'Ngân hàng' }}
+                            @else
+                                {{ $payos['message'] ?? 'Chưa cấu hình đầy đủ Checksum Key payOS' }}
+                            @endif
+                        </p>
                     </div>
 
-                    <div class="space-y-3.5 flex-1">
-                        <h3 class="text-base font-bold text-white">Quét mã để hoàn tất</h3>
-                        <div class="space-y-2.5 text-xs text-slate-300">
+                    <div class="space-y-3.5 flex-1 w-full">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-base font-bold text-white">Quét VietQR để chuyển khoản</h3>
+                            <span class="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                                payOS Bank QR
+                            </span>
+                        </div>
+
+                        <div class="rounded-xl bg-[#1B1D27] p-3.5 space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">Ngân hàng</span>
+                                <span id="payos-bank-name" class="font-semibold text-white">{{ $payosData['bankName'] ?? 'Chưa kích hoạt payOS' }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">Số tài khoản</span>
+                                <span id="payos-account-number" class="font-bold text-white tabular-nums">{{ $payosData['accountNumber'] ?? '—' }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">Chủ tài khoản</span>
+                                <span id="payos-account-name" class="font-semibold text-white">{{ $payosData['accountName'] ?? '—' }}</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">Nội dung CK</span>
+                                <span id="payos-description" class="font-bold text-[#E6B85C] tabular-nums">{{ $payosData['description'] ?? '—' }}</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 text-xs text-slate-300">
                             <div class="flex items-center gap-2.5">
                                 <span class="size-5 rounded-full bg-[#242733] flex items-center justify-center text-[11px] font-bold text-white shrink-0">1</span>
-                                <span id="qr-step1-text">Mở ứng dụng {{ $activeMethod === 'VNPAY-QR' ? 'ngân hàng VNPAY' : 'MoMo hoặc ngân hàng' }}.</span>
+                                <span id="qr-step1-text">Mở ứng dụng ngân hàng hoặc ví hỗ trợ VietQR ({{ $activeMethod }}).</span>
                             </div>
                             <div class="flex items-center gap-2.5">
                                 <span class="size-5 rounded-full bg-[#242733] flex items-center justify-center text-[11px] font-bold text-white shrink-0">2</span>
-                                <span>Quét QR và kiểm tra số tiền <span id="qr-step2-amount">{{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}</span>.</span>
+                                <span>Quét QR và kiểm tra đúng số tiền <span id="qr-step2-amount">{{ \App\Support\CgvFormat::vnd($payosData['amount'] ?? $summary['totalPayable']) }}</span>.</span>
                             </div>
                             <div class="flex items-center gap-2.5">
                                 <span class="size-5 rounded-full bg-[#242733] flex items-center justify-center text-[11px] font-bold text-white shrink-0">3</span>
-                                <span>Xác nhận trên điện thoại để nhận vé.</span>
+                                <span>Hệ thống tự động đối soát qua payOS và xuất vé trong vài giây.</span>
                             </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <a id="payos-checkout-link" href="{{ $payosData['checkoutUrl'] ?? '#' }}" target="_blank" rel="noopener" class="h-8 px-3 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-[11px] font-semibold text-white inline-flex items-center gap-1.5 {{ ! empty($payosData['checkoutUrl']) ? '' : 'hidden' }}">
+                                <x-icon name="arrow-up-right" class="size-3.5" />
+                                Mở trang payOS
+                            </a>
+                            <button type="button" id="payos-refresh-qr-btn" class="h-8 px-3 rounded-lg bg-[#1B1D27] hover:bg-[#242733] text-[11px] font-semibold text-slate-300 inline-flex items-center gap-1.5 cursor-pointer">
+                                <x-icon name="refresh-cw" class="size-3" />
+                                Tạo lại mã QR
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -80,12 +129,12 @@
                 <div class="border-t border-white/[0.06] pt-4 space-y-1.5">
                     <p class="inline-flex items-center gap-2 text-xs font-bold text-white">
                         <x-icon name="clock" class="size-3.5 text-[#E6B85C]" />
-                        Đang chờ xác nhận giao dịch
+                        Đang chờ xác nhận giao dịch payOS
                     </p>
                     <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Vé sẽ được xuất tự động sau khi cổng thanh toán xác nhận. Nếu đã bị trừ tiền, vui lòng không thanh toán lại.
+                        Vé sẽ được xuất tự động sau khi tài khoản ngân hàng nhận tiền qua payOS. Nếu đã chuyển khoản, bấm <strong>Kiểm tra giao dịch</strong> bên phải.
                     </p>
-                    <div class="pt-1 flex flex-wrap gap-2">
+                    <div class="pt-1 flex flex-wrap items-center gap-2">
                         <button type="button" onclick="window.cgvOpenSystemModal('payment-pending')" class="text-[11px] text-[#E6B85C] hover:underline cursor-pointer">
                             Xem trạng thái xử lý
                         </button>
@@ -93,12 +142,16 @@
                         <button type="button" onclick="window.cgvOpenSystemModal('payment-error')" class="text-[11px] text-[#E6495E] hover:underline cursor-pointer">
                             Mô phỏng lỗi ERR-PAY-03
                         </button>
+                        <span class="text-slate-600">·</span>
+                        <button type="submit" name="demo_simulate" value="1" class="text-[11px] text-emerald-400 hover:underline cursor-pointer">
+                            Hoàn tất mô phỏng (Demo)
+                        </button>
                     </div>
                 </div>
             </form>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p class="text-[11px] text-slate-500">Suất {{ $showtime->ma_suat }} · Chờ đối soát giao dịch</p>
+                <p class="text-[11px] text-slate-500">Suất {{ $showtime->ma_suat }} · Đối soát VietQR payOS</p>
                 <div class="flex items-center gap-2.5">
                     <a href="{{ route('booking.seats', $showtime->ma_suat) }}" class="h-9 px-4 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs text-slate-200 inline-flex items-center">
                         <x-icon name="arrow-left" class="size-3.5 mr-1.5" />
@@ -126,9 +179,52 @@
 
 @push('scripts')
 <script>
+    const payosStatusUrlTemplate = @json(route('payos.status', ['orderCode' => '__ORDER__']));
+
+    function applyPayosResponse(payos) {
+        const orderInput = document.getElementById('payos-order-code-input');
+        const qrWrap = document.getElementById('payos-qr-svg-wrap');
+        const statusLabel = document.getElementById('payos-qr-status-label');
+        const bankEl = document.getElementById('payos-bank-name');
+        const accNumEl = document.getElementById('payos-account-number');
+        const accNameEl = document.getElementById('payos-account-name');
+        const descEl = document.getElementById('payos-description');
+        const linkEl = document.getElementById('payos-checkout-link');
+
+        if (payos?.ok && payos.data) {
+            const d = payos.data;
+            if (orderInput) orderInput.value = String(d.orderCode || '');
+            if (qrWrap && d.qrSvg) qrWrap.innerHTML = d.qrSvg;
+            if (bankEl) bankEl.textContent = d.bankName || 'Ngân hàng payOS';
+            if (accNumEl) accNumEl.textContent = d.accountNumber || '—';
+            if (accNameEl) accNameEl.textContent = d.accountName || '—';
+            if (descEl) descEl.textContent = d.description || '—';
+            if (statusLabel) {
+                statusLabel.textContent = `VietQR payOS · ${d.bankName || 'Ngân hàng'}`;
+                statusLabel.className = 'text-[10px] text-center max-w-[200px] text-emerald-400 font-semibold';
+            }
+            if (linkEl && d.checkoutUrl) {
+                linkEl.href = d.checkoutUrl;
+                linkEl.classList.remove('hidden');
+            }
+            window.cgvStartPayosPoll(d.orderCode, payosStatusUrlTemplate, (res) => {
+                window.cgvToast('Đã nhận chuyển khoản qua payOS! Đang xuất vé...', 'success');
+                if (res.redirectUrl) window.location.href = res.redirectUrl;
+            });
+        } else if (payos) {
+            if (orderInput) orderInput.value = '';
+            window.cgvStopPayosPoll();
+            if (statusLabel) {
+                statusLabel.textContent = payos.message || 'Chưa tạo được mã VietQR payOS';
+                statusLabel.className = 'text-[10px] text-center max-w-[200px] text-amber-400';
+            }
+            if (linkEl) linkEl.classList.add('hidden');
+        }
+    }
+
     const methodBtns = document.querySelectorAll('[data-pay-method]');
     methodBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
             const m = btn.dataset.payMethod;
             document.getElementById('payment-method-input').value = m;
             methodBtns.forEach((b) => {
@@ -148,9 +244,18 @@
             document.getElementById('payment-card-area')?.classList.toggle('hidden', !isCard);
             document.getElementById('payment-qr-area')?.classList.toggle('hidden', isCard);
             const step1 = document.getElementById('qr-step1-text');
-            if (step1) step1.textContent = `Mở ứng dụng ${m === 'VNPAY-QR' ? 'ngân hàng VNPAY' : 'MoMo hoặc ngân hàng'}.`;
+            if (step1) step1.textContent = `Mở ứng dụng ngân hàng hoặc ví hỗ trợ VietQR (${m}).`;
 
-            window.cgvPostJson(@json(route('booking.draft')), { payment_method: m });
+            const data = await window.cgvPostJson(@json(route('booking.draft')), {
+                payment_method: m,
+                refresh_payos: !isCard,
+            });
+            if (isCard) {
+                window.cgvStopPayosPoll();
+                document.getElementById('payos-order-code-input').value = '';
+            } else if (data?.payos) {
+                applyPayosResponse(data.payos);
+            }
         });
     });
 
@@ -164,6 +269,7 @@
             showtime_id: @json($showtime->ma_suat),
             voucher_code: voucherCode,
             redeem_points: redeemPoints,
+            refresh_payos: true,
         });
         if (data?.ok) {
             document.getElementById('summary-discount').textContent = data.summary.discount > 0 ? '-' + window.cgvFormatVnd(data.summary.discount) : '0 đ';
@@ -172,6 +278,7 @@
             const qrStep2 = document.getElementById('qr-step2-amount');
             if (qrAmt) qrAmt.textContent = window.cgvFormatVnd(data.summary.totalPayable);
             if (qrStep2) qrStep2.textContent = window.cgvFormatVnd(data.summary.totalPayable);
+            if (data.payos) applyPayosResponse(data.payos);
             if (notify) {
                 window.cgvToast(data.summary.appliedVoucher ? `Đã áp dụng mã ${data.summary.appliedVoucher.ma_voucher}` : 'Mã ưu đãi chưa đủ điều kiện.', data.summary.appliedVoucher ? 'success' : 'warning');
             }
@@ -180,5 +287,21 @@
 
     document.getElementById('summary-apply-voucher')?.addEventListener('click', () => syncPaymentDiscount(true));
     document.getElementById('summary-redeem-checkbox')?.addEventListener('change', () => syncPaymentDiscount(false));
+    document.getElementById('payos-refresh-qr-btn')?.addEventListener('click', async () => {
+        const res = await window.cgvPostJson(@json(route('payos.create')), {
+            flow: 'booking',
+            showtime_id: @json($showtime->ma_suat),
+            force_new: true,
+        });
+        applyPayosResponse(res);
+        window.cgvToast(res?.ok ? 'Đã tạo mã VietQR payOS mới.' : (res?.message || 'Chưa tạo được mã QR.'), res?.ok ? 'success' : 'warning');
+    });
+
+    @if ($payosOk && ! empty($payosData['orderCode']) && $activeMethod !== 'ATM / Visa / Mastercard')
+        window.cgvStartPayosPoll(@json($payosData['orderCode']), payosStatusUrlTemplate, (res) => {
+            window.cgvToast('Đã nhận chuyển khoản qua payOS! Đang xuất vé...', 'success');
+            if (res.redirectUrl) window.location.href = res.redirectUrl;
+        });
+    @endif
 </script>
 @endpush

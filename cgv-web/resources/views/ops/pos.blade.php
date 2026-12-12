@@ -174,12 +174,18 @@
 
             <div class="space-y-1.5">
                 <span class="text-[11px] font-medium text-slate-500">Phương thức thu</span>
-                <select name="payment_method" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                <select id="pos-payment-method" name="payment_method" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                     <option value="Tiền mặt tại quầy">Tiền mặt tại quầy</option>
-                    <option value="QR / Ví điện tử">QR / Ví điện tử</option>
+                    <option value="QR / Ví điện tử">VietQR / Ngân hàng (payOS)</option>
                     <option value="Thẻ POS">Thẻ POS</option>
                 </select>
             </div>
+
+            <x-payos-workspace-panel
+                prefix="pos"
+                title="VietQR payOS tại quầy"
+                hint='Chọn ghế và bấm "Tạo mã QR" để hiển thị VietQR nhận tiền trực tiếp.'
+            />
 
             <div class="border-t border-black/[0.05] pt-3.5 flex items-baseline justify-between">
                 <span class="text-xs font-semibold text-slate-500">Tổng phải thu</span>
@@ -298,6 +304,30 @@
             e.preventDefault();
             window.cgvToast('Vui lòng chọn ít nhất 1 ghế.', 'error');
         }
+    });
+
+    window.cgvBindPayosWorkspace({
+        prefix: 'pos',
+        selectId: 'pos-payment-method',
+        createUrl: @json(route('payos.create')),
+        statusUrlTemplate: @json(route('payos.status', ['orderCode' => '__ORDER__'])),
+        waitingHint: 'Đang chờ khách quét mã VietQR... Hệ thống tự xuất vé khi nhận tiền.',
+        onPaidMessage: 'Đã nhận chuyển khoản payOS tại quầy! Đang cập nhật ghế...',
+        buildPayload: () => {
+            if (posSeats.length === 0) {
+                window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi tạo mã VietQR.', 'warning');
+                return null;
+            }
+            return {
+                flow: 'pos',
+                ma_suat: @json($activeShowtime->ma_suat),
+                seats: posSeats,
+                combo_quantities: Object.fromEntries(Object.entries(posCombos).map(([k, v]) => [k, v.qty])),
+                voucher_code: document.getElementById('pos-voucher-input')?.value || '',
+                member_phone: document.getElementById('pos-member-phone')?.value || '',
+                payment_method: 'QR / Ví điện tử',
+            };
+        },
     });
     recalcPos();
 </script>

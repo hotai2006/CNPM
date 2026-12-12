@@ -9,6 +9,7 @@ use App\Repositories\PhimRepository;
 use App\Repositories\SuatChieuRepository;
 use App\Services\BookingService;
 use App\Services\CinemaAdminService;
+use App\Services\PayosService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class CustomerController extends Controller
         private BangGiaKhuyenMaiRepository $pricingRepo,
         private BookingService $bookingService,
         private CinemaAdminService $adminService,
+        private PayosService $payosService,
     ) {}
 
     public function explore(Request $request): View
@@ -135,7 +137,7 @@ class CustomerController extends Controller
             'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
             'voucherCode' => 'CGV-GOLD-50K',
             'redeemPoints' => false,
-            'paymentMethod' => 'MoMo / ZaloPay',
+            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
         ]);
 
         // Chọn mặc định D4, D5 nếu còn trống để khớp trải nghiệm demo ban đầu
@@ -180,7 +182,7 @@ class CustomerController extends Controller
             'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
             'voucherCode' => 'CGV-GOLD-50K',
             'redeemPoints' => false,
-            'paymentMethod' => 'MoMo / ZaloPay',
+            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
         ]);
 
         if ($request->filled('showtime_id')) {
@@ -218,10 +220,21 @@ class CustomerController extends Controller
                 $customer
             );
 
+            $payos = null;
+            if ($request->boolean('refresh_payos') && ($draft['paymentMethod'] ?? '') !== 'ATM / Visa / Mastercard') {
+                $payos = $this->payosService->getOrCreateForBookingDraft(
+                    $showtime->ma_suat,
+                    $draft,
+                    $summary,
+                    session('auth_customer_id', 'KH01')
+                );
+            }
+
             return response()->json([
                 'ok' => true,
                 'draft' => $draft,
                 'summary' => $summary,
+                'payos' => $payos,
             ]);
         }
 
@@ -241,7 +254,7 @@ class CustomerController extends Controller
             'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
             'voucherCode' => 'CGV-GOLD-50K',
             'redeemPoints' => false,
-            'paymentMethod' => 'MoMo / ZaloPay',
+            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
         ]);
         $draft['showtimeId'] = $showtime->ma_suat;
         session(['booking_draft' => $draft]);
@@ -255,12 +268,22 @@ class CustomerController extends Controller
             $customer
         );
 
+        $payos = ($draft['paymentMethod'] ?? '') !== 'ATM / Visa / Mastercard'
+            ? $this->payosService->getOrCreateForBookingDraft(
+                $showtime->ma_suat,
+                $draft,
+                $summary,
+                session('auth_customer_id', 'KH01')
+            )
+            : ['ok' => false, 'configured' => $this->payosService->configStatus()['configured']];
+
         return view('customer.payment', [
             'showtime' => $showtime,
             'combos' => $combos,
             'vouchers' => $vouchers,
             'draft' => $draft,
             'summary' => $summary,
+            'payos' => $payos,
             'navActive' => 'schedule',
         ]);
     }
@@ -273,10 +296,32 @@ class CustomerController extends Controller
             'comboQuantities' => ['CB01' => 1],
             'voucherCode' => '',
             'redeemPoints' => false,
-            'paymentMethod' => 'MoMo / ZaloPay',
+            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
         ]);
 
         try {
+            $payosOrderCode = trim((string) $request->input('payos_order_code', ''));
+            if ($payosOrderCode !== '' && ! $request->boolean('demo_simulate')) {
+                $existing = $this->orderRepo->findOrderByPaymentReference('PAYOS-'.$payosOrderCode);
+                if ($existing) {
+                    return redirect()->route('tickets.index', ['ticket' => $existing->ma_don])
+                        ->with('toast_success', 'Thanh toán thành công! Đã xuất vé QR '.$existing->ma_ve_hien_thi.'.')
+                        ->with('active_modal', 'payment-success');
+                }
+
+                $statusRes = $this->payosService->getPaymentStatus($payosOrderCode);
+                $status = strtoupper((string) ($statusRes['data']['status'] ?? 'PENDING'));
+                if (($statusRes['ok'] ?? false) && $status === 'PAID') {
+                    $don = $this->payosService->finalizePaidOrder($payosOrderCode);
+
+                    return redirect()->route('tickets.index', ['ticket' => $don?->ma_don])
+                        ->with('toast_success', 'Thanh toán VietQR payOS thành công! Đã xuất vé QR '.$don?->ma_ve_hien_thi.'.')
+                        ->with('active_modal', 'payment-success');
+                }
+
+                return back()->with('toast_warning', "Giao dịch payOS #{$payosOrderCode} hiện ở trạng thái {$status}. Vui lòng quét mã VietQR trên app ngân hàng (hoặc bấm Hoàn tất mô phỏng nếu đang test).");
+            }
+
             $seats = $request->filled('seats')
                 ? array_filter(explode(',', (string) $request->input('seats')))
                 : ($draft['selectedSeats'] ?? []);

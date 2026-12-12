@@ -93,3 +93,80 @@ document.addEventListener('click', (e) => {
     }
   }
 });
+
+// PayOS VietQR payment polling helper
+window.cgvStopPayosPoll = function () {
+  if (window.__cgvPayosPollTimer) {
+    clearInterval(window.__cgvPayosPollTimer);
+    window.__cgvPayosPollTimer = null;
+  }
+};
+
+window.cgvStartPayosPoll = function (orderCode, statusUrlTemplate, onPaid) {
+  window.cgvStopPayosPoll();
+  if (!orderCode || !statusUrlTemplate) return;
+
+  const url = statusUrlTemplate.replace('__ORDER__', encodeURIComponent(String(orderCode)));
+  window.__cgvPayosPollTimer = setInterval(async () => {
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      const data = await res.json();
+      if (data?.paid) {
+        window.cgvStopPayosPoll();
+        if (typeof onPaid === 'function') {
+          onPaid(data);
+        }
+      } else if (data?.status === 'CANCELLED' || data?.status === 'EXPIRED') {
+        window.cgvStopPayosPoll();
+      }
+    } catch (_) {
+      // Ignore transient network errors during background poll
+    }
+  }, 4000);
+};
+
+window.cgvBindPayosWorkspace = function ({
+  prefix,
+  selectId,
+  createUrl,
+  statusUrlTemplate,
+  waitingHint,
+  onPaidMessage,
+  buildPayload,
+}) {
+  const selectEl = document.getElementById(selectId);
+  const panelEl = document.getElementById(`${prefix}-payos-panel`);
+  const genBtn = document.getElementById(`${prefix}-payos-generate`);
+  const resultEl = document.getElementById(`${prefix}-payos-result`);
+  const hintEl = document.getElementById(`${prefix}-payos-hint`);
+
+  selectEl?.addEventListener('change', () => {
+    const isQr = selectEl.value === 'QR / Ví điện tử';
+    panelEl?.classList.toggle('hidden', !isQr);
+    if (!isQr) window.cgvStopPayosPoll();
+  });
+
+  genBtn?.addEventListener('click', async () => {
+    const payload = typeof buildPayload === 'function' ? buildPayload() : null;
+    if (!payload) return;
+
+    const res = await window.cgvPostJson(createUrl, payload);
+    if (res?.ok && res.data) {
+      resultEl?.classList.remove('hidden');
+      document.getElementById(`${prefix}-payos-qr-svg`).innerHTML = res.data.qrSvg || '';
+      document.getElementById(`${prefix}-payos-bank`).textContent = res.data.bankName || 'Ngân hàng payOS';
+      document.getElementById(`${prefix}-payos-account`).textContent = `${res.data.accountNumber || ''} · ${res.data.accountName || ''}`;
+      document.getElementById(`${prefix}-payos-desc`).textContent = `ND: ${res.data.description || ''}`;
+      document.getElementById(`${prefix}-payos-link`).href = res.data.checkoutUrl || '#';
+      if (hintEl && waitingHint) hintEl.textContent = waitingHint;
+      window.cgvStartPayosPoll(res.data.orderCode, statusUrlTemplate, (done) => {
+        window.cgvToast(onPaidMessage || 'Đã nhận chuyển khoản payOS!', 'success');
+        if (done.redirectUrl) window.location.href = done.redirectUrl;
+      });
+    } else {
+      resultEl?.classList.add('hidden');
+      if (hintEl) hintEl.textContent = res?.message || 'Chưa tạo được mã VietQR payOS.';
+      window.cgvToast(res?.message || 'Chưa tạo được mã VietQR payOS.', 'warning');
+    }
+  });
+};
