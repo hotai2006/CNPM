@@ -16,7 +16,7 @@
         ->values()
         ->all();
     $activeFilterCount = ($formatFilter !== 'ALL' ? 1 : 0) + ($genreFilter !== 'ALL' ? 1 : 0);
-    $hasAnyFilter = trim($search) !== '' || $activeFilterCount > 0 || $tab !== 'showing';
+    $hasAnyFilter = trim($search) !== '' || $activeFilterCount > 0;
     $defaultDateKey = $dateOptions[0]['key'] ?? '';
 @endphp
 
@@ -92,24 +92,16 @@
             <input type="hidden" name="format" value="{{ $formatFilter }}" id="explore-format-input" />
             <input type="hidden" name="genre" value="{{ $genreFilter }}" id="explore-genre-input" />
 
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="space-y-1">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div>
                     <h2 class="text-2xl sm:text-[28px] font-bold tracking-tight text-white">{{ $siteSettings['exploreHeadline'] ?? 'Tối nay, xem gì?' }}</h2>
-                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                        <span>{{ $siteSettings['exploreSubtitle'] ?? 'Chọn phim. Chọn ghế. Tận hưởng.' }}</span>
-                        <span class="text-slate-600">·</span>
-                        <span>Rạp: <strong class="text-white">{{ $selectedCinema }}</strong></span>
-                        <span class="text-slate-600">·</span>
-                        <a href="{{ route('customer.schedule', ['cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="text-[#E6B85C] hover:underline font-medium">
-                            Xem lịch chiếu theo rạp →
-                        </a>
-                    </div>
+                    <p class="text-xs text-slate-400 mt-1">{{ $siteSettings['exploreSubtitle'] ?? 'Chọn phim. Chọn ghế. Tận hưởng.' }}</p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_auto] gap-2.5 flex-1 lg:max-w-[660px] items-center">
+                <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_auto] gap-3 flex-1 lg:max-w-[640px] items-center">
                     <div class="relative min-w-0">
                         <label for="explore-search-input" class="sr-only">Tìm phim, diễn viên</label>
-                        <input id="explore-search-input" name="q" value="{{ $search }}" placeholder="Tìm tên phim, diễn viên..." class="w-full h-10 bg-[#1B1D27] text-white rounded-xl text-xs pl-3.5 pr-9 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                        <input id="explore-search-input" name="q" value="{{ $search }}" placeholder="Tìm phim, diễn viên..." class="w-full h-10 bg-[#1B1D27] text-white rounded-xl text-xs pl-3.5 pr-9 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
                         <button type="submit" aria-label="Tìm kiếm phim" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer">
                             <x-icon name="search" class="size-3.5" />
                         </button>
@@ -136,7 +128,7 @@
                         </button>
 
                         @if ($hasAnyFilter)
-                            <a href="{{ route('home', ['cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="h-10 px-3 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-rose-300 inline-flex items-center whitespace-nowrap">
+                            <a href="{{ route('home', ['tab' => $tab, 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="h-10 px-3 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-rose-300 inline-flex items-center whitespace-nowrap">
                                 Xóa bộ lọc
                             </a>
                         @endif
@@ -184,7 +176,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.06] pb-3">
                 <div class="flex items-center gap-6">
                     <button type="button" onclick="document.getElementById('explore-tab-input').value='showing'; document.getElementById('explore-filter-form').submit();" class="relative pb-3 -mb-3 text-sm font-semibold transition-colors cursor-pointer {{ $tab === 'showing' ? 'text-white' : 'text-slate-400 hover:text-slate-200' }}">
-                        Phim đang chiếu
+                        Đang chiếu
                         @if ($tab === 'showing')
                             <span class="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#D92D43]"></span>
                         @endif
@@ -197,10 +189,10 @@
                     </button>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-1.5">
-                    @foreach ($dateOptions as $d)
-                        <button type="button" onclick="document.getElementById('explore-date-input').value='{{ $d['key'] }}'; document.getElementById('explore-filter-form').submit();" class="h-8 rounded-full px-3 text-xs transition-colors cursor-pointer {{ $selectedDate === $d['key'] ? 'bg-[#D92D43] text-white font-semibold' : 'bg-[#141620] text-slate-400 hover:text-white font-medium' }}">
-                            {{ $d['label'] }}
+                <div class="flex flex-wrap items-center gap-1">
+                    @foreach (collect($dateOptions)->take(5) as $d)
+                        <button type="button" onclick="document.getElementById('explore-date-input').value='{{ $d['key'] }}'; document.getElementById('explore-filter-form').submit();" class="h-8 rounded-full px-3 text-xs transition-colors cursor-pointer {{ $selectedDate === $d['key'] ? 'bg-[#D92D43] text-white font-semibold' : 'bg-transparent text-slate-400 hover:text-white font-medium' }}">
+                            {{ $d['isToday'] ? $d['short'].' · Hôm nay' : $d['short'] }}
                         </button>
                     @endforeach
                 </div>
@@ -208,7 +200,7 @@
         </form>
 
         @if ($filteredMovies->isEmpty())
-            <div role="status" class="rounded-2xl bg-[#141620] p-8 sm:p-10 text-center space-y-3">
+            <div role="status" class="rounded-2xl bg-[#141620] p-10 text-center space-y-3">
                 <p class="text-sm font-semibold text-white">
                     @if ($search !== '')
                         Không tìm thấy phim nào khớp với từ khóa "{{ $search }}".
@@ -217,7 +209,7 @@
                     @endif
                 </p>
                 <p class="text-xs text-slate-400">
-                    Gợi ý: thử đổi thể loại, chọn "Tất cả" định dạng, chuyển tab Phim đang chiếu / Sắp chiếu hoặc xóa bộ lọc để xem toàn bộ danh sách.
+                    Thử đổi thể loại, chọn Tất cả định dạng hoặc xóa bộ lọc để xem toàn bộ danh sách.
                 </p>
                 <div class="pt-1 flex flex-wrap justify-center gap-2.5">
                     <a href="{{ route('home', ['cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="h-9 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold inline-flex items-center">
@@ -230,8 +222,13 @@
                 @foreach ($filteredMovies as $movie)
                     @php
                         $mvBookableOnDate = $showtimes->where('ma_phim', $movie->ma_phim)->filter(fn ($st) => $st->isBookable())->values();
-                        $mvAllOnDate = $showtimes->where('ma_phim', $movie->ma_phim)->values();
-                        $hasAnyOpenShowtime = ($bookableByMovie[$movie->ma_phim] ?? 0) > 0;
+                        $mvFallbackOpen = ($allShowtimes ?? collect())
+                            ->where('ma_phim', $movie->ma_phim)
+                            ->filter(fn ($st) => $st->isBookable())
+                            ->sortBy('bat_dau')
+                            ->values();
+                        $mvDisplayShows = $mvBookableOnDate->isNotEmpty() ? $mvBookableOnDate : $mvFallbackOpen;
+                        $hasAnyOpenShowtime = $mvDisplayShows->isNotEmpty() && $movie->trang_thai === 'Đang chiếu';
                     @endphp
                     <article class="rounded-2xl bg-[#141620] overflow-hidden flex flex-col justify-between transition-colors min-w-0">
                         <div>
@@ -242,7 +239,7 @@
                                 </span>
                             </a>
 
-                            <div class="p-4 space-y-3.5">
+                            <div class="p-4 space-y-4">
                                 <div class="space-y-1 min-w-0">
                                     <a href="{{ route('movie.detail', ['id' => $movie->ma_phim, 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="block text-lg font-bold tracking-tight text-white hover:text-slate-200 transition-colors leading-snug">
                                         {{ $movie->ten_phim }}
@@ -253,26 +250,24 @@
 
                                 @if ($movie->trang_thai === 'Đang chiếu')
                                     <div class="space-y-2">
-                                        <p class="text-[10px] font-bold tracking-[0.1em] text-[#E6B85C] uppercase">SUẤT TẠI {{ strtoupper(str_replace('CGV ', '', $selectedCinema)) }}</p>
-                                        @if ($mvBookableOnDate->isNotEmpty())
+                                        <p class="text-[10px] font-bold tracking-[0.1em] text-[#E6B85C] uppercase">SUẤT CHIẾU CÒN GHẾ</p>
+                                        @if ($mvDisplayShows->isNotEmpty())
                                             <div class="flex flex-wrap items-center gap-2">
-                                                @foreach ($mvBookableOnDate->take(4) as $st)
+                                                @foreach ($mvDisplayShows->take(4) as $st)
                                                     <a href="{{ route('booking.seats', $st->ma_suat) }}" class="rounded-lg bg-[#1B1D27] hover:bg-[#242733] px-2.5 py-1 text-xs font-semibold text-white transition-colors tabular-nums">
                                                         {{ $st->bat_dau->format('H:i') }}
                                                     </a>
                                                 @endforeach
                                             </div>
                                             <p class="text-[10px] text-slate-500">
-                                                {{ $mvBookableOnDate->take(4)->map(fn($st) => ($st->dinh_dang_chieu === '2D Phụ đề' ? '2D' : $st->dinh_dang_chieu).' · '.$st->available_seats.' ghế')->implode('  /  ') }}
+                                                {{ $mvDisplayShows->take(4)->map(fn($st) => ($st->dinh_dang_chieu === '2D Phụ đề' ? '2D' : $st->dinh_dang_chieu).' · '.$st->ma_phong)->implode('  /  ') }}
                                             </p>
-                                        @elseif ($mvAllOnDate->isNotEmpty())
-                                            <p class="text-[11px] text-amber-300/90">Các suất trong ngày đã hết ghế hoặc đã chiếu.</p>
                                         @else
-                                            <p class="text-[11px] text-slate-500">Không có suất vào ngày này tại rạp đã chọn.</p>
+                                            <p class="text-[11px] text-slate-500">Chưa có suất chiếu mở bán.</p>
                                         @endif
                                     </div>
                                 @else
-                                    <p class="inline-flex rounded-full bg-white/5 px-2.5 py-1 text-[11px] text-slate-300">
+                                    <p class="text-[11px] text-slate-400">
                                         Phim sắp chiếu · Chưa mở bán vé
                                     </p>
                                 @endif
@@ -294,44 +289,6 @@
             </div>
         @endif
     </section>
-
-    @if ($tab === 'showing' && ! $hasAnyFilter && $upcomingMovies->isNotEmpty())
-        <section class="space-y-4 pt-4">
-            <div class="flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-xl font-bold tracking-tight text-white">Phim sắp chiếu</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Đón xem các bom tấn chuẩn bị khởi chiếu tại CGV.</p>
-                </div>
-                <a href="{{ route('home', ['tab' => 'upcoming', 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="text-xs font-semibold text-[#E6495E] hover:underline shrink-0">
-                    Xem tất cả →
-                </a>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                @foreach ($upcomingMovies as $up)
-                    <article class="rounded-2xl bg-[#141620] overflow-hidden flex flex-col justify-between min-w-0">
-                        <div>
-                            <a href="{{ route('movie.detail', ['id' => $up->ma_phim, 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="block relative aspect-[16/11] overflow-hidden bg-[#1B1D27] group">
-                                <img src="{{ $up->poster }}" alt="{{ $up->ten_phim }}" class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300" />
-                                <span class="absolute top-3 left-3 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($up->nhan_do_tuoi) }}">
-                                    {{ $up->nhan_do_tuoi }}
-                                </span>
-                            </a>
-                            <div class="p-4 space-y-1.5">
-                                <a href="{{ route('movie.detail', ['id' => $up->ma_phim, 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="block text-base font-bold text-white hover:text-slate-200 leading-snug">
-                                    {{ $up->ten_phim }}
-                                </a>
-                                <p class="text-xs text-slate-400">{{ $up->thoi_luong }} phút · {{ $up->the_loai }}</p>
-                                <p class="text-[11px] text-[#E6B85C]">Khởi chiếu dự kiến: {{ $up->ngay_khoi_chieu->format('d/m/Y') }}</p>
-                            </div>
-                        </div>
-                        <a href="{{ route('movie.detail', ['id' => $up->ma_phim, 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="w-full h-10 bg-[#1B1D27] hover:bg-[#242733] text-slate-200 font-semibold text-xs inline-flex items-center justify-center">
-                            Xem thông tin phim
-                        </a>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-    @endif
 </div>
 @endsection
 

@@ -112,7 +112,7 @@
     @if (! empty($inventory))
     <section id="vh05-inventory-section" class="space-y-4 pt-3">
         <div>
-            <h2 class="text-lg font-bold tracking-tight text-[#141620]">Kho nguyên liệu &amp; Kiểm kê combo cuối ca (VH05)</h2>
+            <h2 class="text-lg font-bold tracking-tight text-[#141620]">Kho nguyên liệu &amp; Kiểm kê combo cuối ca</h2>
             <p class="text-xs text-slate-500">Định lượng theo combo, nhập kho, xuất tự động theo đơn bán và đối chiếu tồn sổ (= Tồn đầu + Nhập − Xuất) với tồn thực tế.</p>
         </div>
 

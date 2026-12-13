@@ -224,14 +224,18 @@ class Sprint6PaymentTicketsCheckinTest extends TestCase
             ->assertRedirect(route('home'));
 
         $page = $this->get('/tickets?ticket='.$orderId)->assertOk();
-        $page->assertSee('id="per-seat-qr-grid"', false);
-        $page->assertSee('data-seat-qr-card="'.$qrD6.'"', false);
-        $page->assertSee('data-seat-qr-card="'.$qrD7.'"', false);
+        $page->assertSee('id="active-qr-showcase"', false);
+        $page->assertSee('id="qr-seat-switcher"', false);
+        $page->assertSee($qrD6, false);
+        $page->assertSee($qrD7, false);
         $page->assertSee('Ghế D6');
         $page->assertSee('Ghế D7');
         $page->assertSee('Lật Mặt 8');
         $page->assertSee('CGV Hùng Vương Plaza');
         $page->assertSee('Phòng 03');
+
+        $switchedPage = $this->get('/tickets?ticket='.$orderId.'&qr='.urlencode($qrD7))->assertOk();
+        $switchedPage->assertSeeInOrder(['id="active-qr-code-text"', $qrD7], false);
 
         // Tài khoản khác (quocbao / KH02) không thể xem lịch sử hoặc mở trực tiếp vé của KH01
         $this->post('/auth/logout')->assertRedirect(route('auth.login'));

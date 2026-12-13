@@ -54,23 +54,8 @@
                     <span class="text-slate-400">· {{ implode(' / ', $movie->dinh_dang_ho_tro) }}</span>
                 @endif
             </p>
-            <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
-                <span><strong class="text-slate-400 font-medium">Ngôn ngữ:</strong> {{ $movie->ngon_ngu ?: 'Phụ đề Tiếng Việt' }}</span>
-                <span><strong class="text-slate-400 font-medium">Đạo diễn:</strong> {{ $movie->dao_dien }}</span>
-            </div>
-            @if (! empty($movie->dien_vien))
-                <p class="mt-1 text-xs text-slate-400"><strong class="font-medium">Diễn viên:</strong> {{ $movie->dien_vien }}</p>
-            @endif
-            <p class="mt-2.5 max-w-xl text-xs sm:text-[13px] leading-relaxed text-slate-200/95">{{ $movie->tom_tat }}</p>
-
-            @if (($openMovieShowtimesCount ?? 0) > 0)
-                <div class="mt-6 flex flex-wrap items-center gap-3">
-                    <a href="#showtimes-section" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-xs font-semibold text-white inline-flex items-center shadow-lg shadow-[#D92D43]/25">
-                        Chọn suất chiếu
-                        <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
-                    </a>
-                </div>
-            @endif
+            <p class="mt-2.5 text-xs text-slate-400">Ngôn ngữ: {{ $movie->ngon_ngu ?: 'Phụ đề Tiếng Việt' }} · Đạo diễn {{ $movie->dao_dien }}@if (! empty($movie->dien_vien)) / {{ $movie->dien_vien }} @endif</p>
+            <p class="mt-2 max-w-xl text-xs leading-relaxed text-slate-300/90">{{ $movie->tom_tat }}</p>
         </div>
     </div>
 </section>
@@ -85,16 +70,11 @@
     @endif
 
     <section id="showtimes-section" class="space-y-5">
-        <form id="movie-detail-filter" method="GET" action="{{ route('movie.detail', $movie->ma_phim) }}" class="space-y-4">
+        <form id="movie-detail-filter" method="GET" action="{{ route('movie.detail', $movie->ma_phim) }}" class="space-y-5">
             <input type="hidden" name="date" value="{{ $selectedDate }}" id="movie-date-input" />
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chọn suất chiếu của bạn</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">
-                        Lịch chiếu thực tế tại <strong class="text-white">{{ $selectedCinema === 'ALL' ? 'tất cả cụm rạp' : $selectedCinema }}</strong> theo giờ Việt Nam.
-                    </p>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-[1.3fr_1fr] gap-2.5 w-full sm:w-auto sm:min-w-[420px]">
+                <h2 class="text-2xl font-bold tracking-tight text-white">Chọn suất chiếu của bạn</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-[1.3fr_1fr] gap-3 w-full sm:w-auto sm:min-w-[420px]">
                     <select id="movie-cinema-select" name="cinema" aria-label="Chọn rạp chiếu" onchange="this.form.submit()" class="h-10 w-full bg-[#1B1D27] text-white rounded-xl text-xs pl-3.5 pr-3 outline-none cursor-pointer">
                         <option value="ALL" {{ $selectedCinema === 'ALL' ? 'selected' : '' }}>So sánh: Tất cả cụm rạp</option>
                         @foreach ($cinemasList as $rap)
@@ -115,35 +95,20 @@
                 </div>
             </div>
 
-            {{-- Thanh 7 ngày liên tiếp giờ Việt Nam + cuộn ngang / nút tới lùi + Xem lịch khác (NG01, NG06) --}}
-            <div class="relative border-b border-white/[0.06] pb-3.5">
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                    <button type="button" id="date-strip-prev" aria-label="Lùi thanh ngày" class="size-9 shrink-0 rounded-xl bg-[#141620] hover:bg-[#1B1D27] text-slate-300 inline-flex items-center justify-center cursor-pointer">
-                        <x-icon name="chevron-left" class="size-4" />
-                    </button>
-
-                    <div id="movie-date-strip" role="tablist" aria-label="Chọn ngày xem phim" class="flex items-stretch gap-2 overflow-x-auto scroll-smooth flex-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {{-- Thanh ngày gọn theo UI gốc (31547ba) + hỗ trợ Lịch khác --}}
+            <div class="relative border-b border-white/[0.06] pb-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="movie-date-strip" role="tablist" aria-label="Chọn ngày xem phim" class="flex flex-wrap items-center gap-1">
                         @foreach ($dateOptions as $d)
-                            @php
-                                $cnt = $openCountByDateAtCinema[$d['key']] ?? 0;
-                                $isSelected = $selectedDate === $d['key'];
-                            @endphp
+                            @php $isSelected = $selectedDate === $d['key']; @endphp
                             <button
                                 type="button"
                                 data-date-chip="{{ $d['key'] }}"
                                 aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                                 onclick="window.cgvSelectMovieDate('{{ $d['key'] }}')"
-                                class="shrink-0 min-w-[92px] sm:min-w-[104px] rounded-xl px-3 py-2 text-left transition-all cursor-pointer {{ $isSelected ? 'bg-[#D92D43] text-white shadow-md shadow-[#D92D43]/25' : 'bg-[#141620] text-slate-300 hover:bg-[#1B1D27] hover:text-white' }}"
+                                class="h-8 rounded-full px-3.5 text-xs transition-colors cursor-pointer {{ $isSelected ? 'bg-[#D92D43] text-white font-semibold' : 'bg-transparent text-slate-400 hover:text-white font-medium' }}"
                             >
-                                <span class="block text-[10px] font-semibold tracking-wide {{ $isSelected ? 'text-rose-100' : ($d['isToday'] ? 'text-[#E6B85C]' : 'text-slate-400') }}">
-                                    {{ $d['isToday'] ? 'Hôm nay · '.$d['weekday'] : $d['weekday'] }}
-                                </span>
-                                <span class="mt-0.5 flex items-center justify-between gap-1.5 text-xs font-extrabold tabular-nums">
-                                    <span>{{ $d['short'] }}</span>
-                                    @if ($cnt > 0)
-                                        <span class="text-[10px] font-semibold {{ $isSelected ? 'text-white/90' : 'text-emerald-400' }}">{{ $cnt }} suất</span>
-                                    @endif
-                                </span>
+                                {{ $d['isToday'] ? $d['short'].' · Hôm nay' : $d['short'] }}
                             </button>
                         @endforeach
 
@@ -153,21 +118,16 @@
                             data-date-chip="{{ $isOutsideSevenDays ? $selectedDate : '' }}"
                             aria-pressed="{{ $isOutsideSevenDays ? 'true' : 'false' }}"
                             onclick="if (this.dataset.dateChip) window.cgvSelectMovieDate(this.dataset.dateChip)"
-                            class="{{ $isOutsideSevenDays ? '' : 'hidden ' }}shrink-0 min-w-[104px] rounded-xl px-3 py-2 text-left transition-all cursor-pointer bg-[#D92D43] text-white shadow-md shadow-[#D92D43]/25"
+                            class="{{ $isOutsideSevenDays ? '' : 'hidden ' }}h-8 rounded-full px-3.5 text-xs bg-[#D92D43] text-white font-semibold cursor-pointer"
                         >
-                            <span id="outside-chip-weekday" class="block text-[10px] font-semibold text-rose-100">{{ $selWeekday }}</span>
-                            <span id="outside-chip-short" class="mt-0.5 block text-xs font-extrabold tabular-nums">{{ $selCarbon->format('d/m') }}</span>
+                            <span id="outside-chip-short">{{ $selCarbon->format('d/m') }}</span>
+                            <span id="outside-chip-weekday" class="sr-only">{{ $selWeekday }}</span>
                         </button>
                     </div>
 
-                    <button type="button" id="date-strip-next" aria-label="Tới thanh ngày" class="size-9 shrink-0 rounded-xl bg-[#141620] hover:bg-[#1B1D27] text-slate-300 inline-flex items-center justify-center cursor-pointer">
-                        <x-icon name="chevron-right" class="size-4" />
-                    </button>
-
-                    <button type="button" id="toggle-custom-date-btn" aria-expanded="false" aria-controls="movie-custom-date-popover" class="h-9 px-3 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
-                        <x-icon name="calendar" class="size-3.5 text-[#E6B85C]" />
-                        <span class="hidden sm:inline">Xem lịch khác</span>
-                        <span class="sm:hidden">Lịch khác</span>
+                    <button type="button" id="toggle-custom-date-btn" aria-expanded="false" aria-controls="movie-custom-date-popover" class="h-8 px-3 rounded-full text-xs font-medium text-slate-400 hover:text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+                        <x-icon name="calendar" class="size-3.5" />
+                        <span>Lịch khác</span>
                     </button>
                 </div>
 
@@ -253,9 +213,10 @@
             chip.setAttribute('aria-pressed', active ? 'true' : 'false');
             chip.classList.toggle('bg-[#D92D43]', active);
             chip.classList.toggle('text-white', active);
-            chip.classList.toggle('shadow-md', active);
-            chip.classList.toggle('bg-[#141620]', !active);
-            chip.classList.toggle('text-slate-300', !active);
+            chip.classList.toggle('font-semibold', active);
+            chip.classList.toggle('bg-transparent', !active);
+            chip.classList.toggle('text-slate-400', !active);
+            chip.classList.toggle('font-medium', !active);
         });
 
         const outsideChip = document.getElementById('movie-outside-date-chip');

@@ -42,43 +42,32 @@
 @else
     @php
         $showsByCinema = $movieShowtimes->groupBy(fn ($st) => $st->phongChieu?->rapChieu?->ten_rap ?? 'CGV Cinemas');
+        $multiCinema = $showsByCinema->count() > 1;
         $slotCounter = 0;
     @endphp
     <div class="space-y-6">
         @foreach ($showsByCinema as $cinemaTitle => $cinemaShows)
             @php
                 $rapObj = $cinemaShows->first()?->phongChieu?->rapChieu;
-                $showsByFormat = $cinemaShows->groupBy(fn ($st) => $st->baseFormatLabel());
             @endphp
-            <div class="space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
-                    <div class="space-y-0.5 min-w-0">
+            <div class="space-y-3.5">
+                @if ($multiCinema)
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="text-sm sm:text-base font-bold text-white">{{ $cinemaTitle }}</h3>
+                            <h3 class="text-sm font-bold text-white">{{ $cinemaTitle }}</h3>
                             @if ($rapObj?->thanh_pho)
                                 <span class="text-[11px] font-medium text-[#E6B85C]">· {{ $rapObj->thanh_pho }}</span>
                             @endif
                         </div>
-                        @if ($rapObj?->dia_chi)
-                            <p class="text-[11px] text-slate-400">{{ $rapObj->dia_chi }}</p>
-                        @endif
+                        <span class="text-[11px] text-slate-400">{{ $cinemaShows->count() }} suất chiếu</span>
                     </div>
-                    <span class="text-[11px] text-slate-400 shrink-0">{{ $cinemaShows->count() }} suất chiếu</span>
-                </div>
+                @endif
 
-                @foreach ($showsByFormat as $formatGroup => $formatShows)
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-extrabold tracking-wide text-white">{{ $formatGroup }}</span>
-                            <span class="text-[11px] text-slate-500">· {{ $formatShows->count() }} khung giờ</span>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            @foreach ($formatShows as $st)
-                                @include('customer.partials.showtime-slot-card', ['st' => $st, 'featured' => $slotCounter++ === 0])
-                            @endforeach
-                        </div>
-                    </div>
-                @endforeach
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    @foreach ($cinemaShows as $st)
+                        @include('customer.partials.showtime-slot-card', ['st' => $st, 'featured' => $slotCounter++ === 0])
+                    @endforeach
+                </div>
             </div>
         @endforeach
     </div>

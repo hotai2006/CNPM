@@ -44,56 +44,6 @@
         </div>
     @endif
 
-    {{-- GH06: Kiểm tra đầy đủ thông tin trước khi thanh toán --}}
-    <section id="checkout-review-card" class="rounded-[18px] bg-[#141620] p-5 space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="text-[10px] font-bold tracking-[0.12em] text-[#FF6B7D] uppercase">
-                    Kiểm tra trước khi trả
-                </span>
-                <span class="text-slate-600">·</span>
-                <span class="text-slate-400">Mã đơn: <strong class="text-white">{{ $holdOrder->ma_don ?? 'Đang tạo' }}</strong></span>
-            </div>
-            @if (! empty($holdOrder?->han_giu_cho))
-                <span class="text-[11px] text-[#E6B85C] font-medium">
-                    Hạn giữ ghế: {{ $holdOrder->han_giu_cho->format('H:i:s · d/m/Y') }}
-                </span>
-            @endif
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            <div class="space-y-1">
-                <span class="text-[10px] uppercase tracking-wider text-slate-400">Phim &amp; Nhãn tuổi</span>
-                <p class="font-bold text-white">{{ $movie?->ten_phim }}</p>
-                <p class="text-[11px] text-slate-300">
-                    <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie?->nhan_do_tuoi ?? 'P') }}">{{ $movie?->nhan_do_tuoi }}</span>
-                    <span class="ml-1">{{ $showtime->dinh_dang_chieu }}</span>
-                </p>
-            </div>
-
-            <div class="space-y-1">
-                <span class="text-[10px] uppercase tracking-wider text-slate-400">Rạp &amp; Phòng chiếu</span>
-                <p class="font-bold text-white">{{ $cinema?->ten_rap }}</p>
-                <p class="text-[11px] text-slate-300">{{ $room?->ten_phong }} · {{ $showtime->ngay_chieu->format('d/m/Y') }} · {{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</p>
-            </div>
-
-            <div class="space-y-1">
-                <span class="text-[10px] uppercase tracking-wider text-slate-400">Ghế &amp; Email nhận vé</span>
-                <p class="font-bold text-white">Ghế: {{ implode(', ', $summary['seats']) }}</p>
-                <p class="text-[11px] text-slate-300">Email nhận vé: <strong class="text-white">{{ $deliveryEmail ?: '—' }}</strong></p>
-            </div>
-
-            <div class="space-y-1">
-                <span class="text-[10px] uppercase tracking-wider text-slate-400">Chi tiết tổng tiền</span>
-                <p class="text-[11px] text-slate-300">Vé: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($summary['ticketSubtotal']) }}</strong> · Combo: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($summary['comboSubtotal']) }}</strong></p>
-                <p class="text-[11px] text-emerald-400">Giảm giá: <strong id="review-discount">{{ $summary['discount'] > 0 ? '-'.\App\Support\CgvFormat::vnd($summary['discount']) : '0 đ' }}</strong></p>
-                <p class="text-sm font-extrabold text-[#E6B85C] tabular-nums">
-                    Tổng trả: <span id="review-total-payable">{{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}</span>
-                </p>
-            </div>
-        </div>
-    </section>
-
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
         <div class="space-y-4">
             <form id="payment-complete-form" method="POST" action="{{ route('booking.complete', $showtime->ma_suat) }}" class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-5">
@@ -104,7 +54,12 @@
                 <input type="hidden" name="redeem_points" id="payment-redeem-hidden" value="{{ !empty($draft['redeemPoints']) ? '1' : '0' }}" />
                 <input type="hidden" name="payos_order_code" id="payos-order-code-input" value="{{ $payosData['orderCode'] ?? '' }}" />
 
-                <h2 class="text-base font-bold text-white">Chọn cách thanh toán</h2>
+                <div id="checkout-review-card" class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="text-base font-bold text-white">Chọn cách thanh toán</h2>
+                    <span class="text-[11px] text-slate-400">
+                        Đơn <strong class="text-white">{{ $holdOrder->ma_don ?? 'Đang tạo' }}</strong> · Ghế {{ implode(', ', $summary['seats']) }}@if ($deliveryEmail) · {{ $deliveryEmail }} @endif
+                    </span>
+                </div>
 
                 {{-- Method Pills --}}
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -209,42 +164,29 @@
                     </div>
                 </div>
 
-                {{-- Waiting Banner & Sandbox Gateway Trigger (TT01-TT03) --}}
-                <div class="pt-3 space-y-3">
-                    <div class="rounded-xl bg-[#1B1D27] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-0.5 text-xs">
-                            <p class="font-bold text-white">Cổng thanh toán thử nghiệm (Sandbox)</p>
-                            <p class="text-[11px] text-slate-400">
-                                Phương thức: <strong id="gateway-preview-method" class="text-slate-200">{{ $activeMethod }}</strong> · Mã đơn: <strong class="text-white">{{ $holdOrder->ma_don ?? '' }}</strong> · Số tiền: <strong id="gateway-preview-amount" class="text-[#E6B85C]">{{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}</strong>
-                            </p>
-                        </div>
-                        <button
-                            type="submit"
-                            formaction="{{ route('booking.gateway', $showtime->ma_suat) }}"
-                            class="h-10 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-bold inline-flex items-center justify-center shrink-0 cursor-pointer"
-                        >
-                            Trả tiền qua cổng thử nghiệm
-                            <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
-                        </button>
-                    </div>
-
+                {{-- Waiting Banner & Compact Sandbox Trigger --}}
+                <div class="border-t border-white/[0.06] pt-4 space-y-2">
                     <p class="inline-flex items-center gap-2 text-xs font-bold text-white">
                         <x-icon name="clock" class="size-3.5 text-[#E6B85C]" />
-                        Đang chờ xác nhận giao dịch payOS
+                        Đang chờ xác nhận giao dịch
                     </p>
                     <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Vé sẽ được xuất tự động sau khi tài khoản ngân hàng nhận tiền qua payOS. Nếu đã chuyển khoản, bấm <strong>Kiểm tra giao dịch</strong> bên phải.
+                        Vé sẽ xuất tự động sau khi thanh toán thành công qua VietQR payOS hoặc cổng thanh toán.
                     </p>
-                    <div class="pt-1 flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="window.cgvOpenSystemModal('payment-pending')" class="text-[11px] text-[#E6B85C] hover:underline cursor-pointer">
+                    <div class="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                        <button type="submit" formaction="{{ route('booking.gateway', $showtime->ma_suat) }}" class="text-[#FF6B7D] hover:underline font-semibold cursor-pointer">
+                            Trả tiền qua cổng thử nghiệm
+                        </button>
+                        <span class="text-slate-600">·</span>
+                        <button type="button" onclick="window.cgvOpenSystemModal('payment-pending')" class="text-[#E6B85C] hover:underline cursor-pointer">
                             Xem trạng thái xử lý
                         </button>
                         <span class="text-slate-600">·</span>
-                        <button type="button" onclick="window.cgvOpenSystemModal('payment-error')" class="text-[11px] text-[#E6495E] hover:underline cursor-pointer">
+                        <button type="button" onclick="window.cgvOpenSystemModal('payment-error')" class="text-slate-400 hover:text-white cursor-pointer">
                             Mô phỏng lỗi ERR-PAY-03
                         </button>
                         <span class="text-slate-600">·</span>
-                        <button type="submit" name="demo_simulate" value="1" class="text-[11px] text-emerald-400 hover:underline cursor-pointer">
+                        <button type="submit" name="demo_simulate" value="1" class="text-emerald-400 hover:underline cursor-pointer">
                             Hoàn tất mô phỏng (Demo)
                         </button>
                     </div>

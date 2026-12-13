@@ -74,7 +74,7 @@
                 @csrf
                 <input type="hidden" name="code" value="{{ $ticket->ma_don }}" />
                 <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-sm font-bold text-[#141620]">Cập nhật tiến độ yêu cầu hỗ trợ (LS03)</h3>
+                    <h3 class="text-sm font-bold text-[#141620]">Cập nhật tiến độ yêu cầu hỗ trợ</h3>
                     @if ($ticket->ma_yeu_cau)
                         <span class="text-xs font-bold text-[#D92D43]">{{ $ticket->ma_yeu_cau }}</span>
                     @endif

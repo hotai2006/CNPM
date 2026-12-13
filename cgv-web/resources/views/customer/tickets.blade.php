@@ -132,21 +132,27 @@
                                 </div>
                             </div>
 
-                            <div class="pt-3 space-y-1.5 text-xs">
+                            <div class="pt-3 space-y-1 text-xs">
                                 <p class="font-medium text-slate-700">
                                     {{ $activeTicket->combo_tom_tat ?? 'Không kèm combo' }}{{ $activeTicket->ma_fb_hien_thi ? ' · Phiếu F&B '.$activeTicket->ma_fb_hien_thi : '' }}
                                 </p>
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                                    <span>Vé: <strong class="text-slate-800">{{ \App\Support\CgvFormat::vnd($activeTicket->tong_tien_ve) }}</strong></span>
-                                    <span>Combo: <strong class="text-slate-800">{{ \App\Support\CgvFormat::vnd($activeTicket->tong_tien_combo) }}</strong></span>
-                                    <span>Giảm giá: <strong class="text-emerald-700">-{{ \App\Support\CgvFormat::vnd($activeTicket->tien_giam_gia) }}</strong></span>
-                                </div>
-                                <p class="text-[11px] text-slate-500">
-                                    {{ $activeTicket->ma_don }} · Tổng đã thanh toán <strong class="text-[#141620]">{{ \App\Support\CgvFormat::vnd($activeTicket->tong_thanh_toan) }}</strong>
+                                <p class="text-[11px] text-slate-400">
+                                    {{ $activeTicket->ma_don }} / Đã thanh toán {{ \App\Support\CgvFormat::vnd($activeTicket->tong_thanh_toan) }}
                                     @if ((int) $activeTicket->so_tien_da_hoan > 0)
-                                        · <span class="font-bold text-[#C6283B]">Đã hoàn {{ \App\Support\CgvFormat::vnd($activeTicket->so_tien_da_hoan) }}</span>
+                                        · <span class="font-semibold text-[#C6283B]">Đã hoàn {{ \App\Support\CgvFormat::vnd($activeTicket->so_tien_da_hoan) }}</span>
                                     @endif
                                 </p>
+                                @if ((int) $activeTicket->tong_tien_ve > 0 || (int) $activeTicket->tong_tien_combo > 0 || (int) $activeTicket->tien_giam_gia > 0)
+                                    <p class="text-[11px] text-slate-500 tabular-nums">
+                                        Vé {{ \App\Support\CgvFormat::vnd($activeTicket->tong_tien_ve) }}
+                                        @if ((int) $activeTicket->tong_tien_combo > 0)
+                                            · Combo {{ \App\Support\CgvFormat::vnd($activeTicket->tong_tien_combo) }}
+                                        @endif
+                                        @if ((int) $activeTicket->tien_giam_gia > 0)
+                                            · Giảm -{{ \App\Support\CgvFormat::vnd($activeTicket->tien_giam_gia) }}
+                                        @endif
+                                    </p>
+                                @endif
                             </div>
                         </div>
 
@@ -158,11 +164,11 @@
                                     </p>
                                     <p class="text-[11px] leading-relaxed">
                                         @if ($isPendingPayment)
-                                            Hệ thống chưa xuất mã QR vì đơn đang chờ bạn hoàn tất thanh toán (giữ chỗ tới {{ $activeTicket->han_giu_cho?->format('H:i') ?? 'hết hạn' }}).
+                                            Chưa xuất QR vì đơn đang chờ thanh toán (giữ tới {{ $activeTicket->han_giu_cho?->format('H:i') ?? 'hết hạn' }}).
                                         @elseif ($isPendingGateway)
-                                            Chưa phát hành QR vì giao dịch đang chờ cổng xác nhận kết quả (Mã tra cứu: <strong>{{ $activeTicket->ma_tra_cuu_cong ?? 'Đang đối soát' }}</strong>). Ghế của bạn vẫn được giữ.
+                                            Chưa có QR vì đang chờ đối soát cổng ({{ $activeTicket->ma_tra_cuu_cong ?? 'Đang đối soát' }}).
                                         @else
-                                            Đơn ở trạng thái «{{ $status }}» nên không còn mã QR hiệu lực để vào phòng chiếu.
+                                            Đơn «{{ $status }}» không còn mã QR hiệu lực.
                                         @endif
                                     </p>
                                     @if ($isPendingPayment && $activeTicket->ma_suat)
@@ -182,7 +188,7 @@
                                     </div>
                                     <p id="active-qr-seat-label" class="text-[11px] font-bold text-[#D92D43]">Ghế {{ $activeQrItem['seatCode'] }}</p>
                                     <p id="active-qr-code-text" class="text-xs font-extrabold tracking-wider text-[#141620]">{{ $activeQrItem['qrCode'] }}</p>
-                                    <p class="text-[10px] text-slate-400">Mã đơn / Vé điện tử</p>
+                                    <p class="text-[10px] text-slate-400">Vé điện tử QR</p>
                                 </div>
                                 @if ($qrItems->count() > 1)
                                     <div id="qr-seat-switcher" class="flex flex-wrap items-center justify-center gap-1 pt-1">
@@ -201,112 +207,6 @@
                             @endif
                         </div>
                     </div>
-
-                    {{-- VE01 & LS02: Mỗi ghế có vé QR riêng (ẩn khi đơn chưa thanh toán / chờ đối soát) --}}
-                    @if (! $isNoQr && $qrItems->isNotEmpty())
-                        <div id="per-seat-qr-grid" class="pt-4 space-y-2.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                    Vé điện tử QR từng ghế ({{ $qrItems->count() }} vé)
-                                </p>
-                                <span class="text-[11px] text-slate-500">Bấm chọn ghế để chuyển đổi QR</span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                @foreach ($qrItems as $idx => $item)
-                                    <div
-                                        data-seat-qr-card="{{ $item['qrCode'] }}"
-                                        data-qr-switch-index="{{ $idx }}"
-                                        onclick="window.cgvSelectTicketQr && window.cgvSelectTicketQr({{ $idx }})"
-                                        class="rounded-xl p-3 flex items-center gap-3 cursor-pointer transition-colors {{ $idx === $activeQrIndex ? 'bg-white shadow-sm ring-1 ring-[#D92D43]/40' : 'bg-[#F3EFE6] hover:bg-white' }}"
-                                    >
-                                        <div class="shrink-0 rounded-lg bg-white p-1.5">
-                                            <x-qr-code :value="$item['qrCode']" :size="72" />
-                                        </div>
-                                        <div class="min-w-0 space-y-0.5 text-[11px] text-slate-600">
-                                            <div class="flex items-center gap-1.5">
-                                                <span class="font-extrabold text-xs text-[#141620]">Ghế {{ $item['seatCode'] }}</span>
-                                                <span class="rounded-full px-2 py-0.5 text-[9px] font-bold {{ $item['isUsed'] ? 'bg-slate-200 text-slate-700' : 'bg-[#EAF5EE] text-[#1F7A47]' }}">
-                                                    {{ $item['isUsed'] ? 'Đã sử dụng' : 'Chưa sử dụng' }}
-                                                </span>
-                                            </div>
-                                            <p class="font-bold text-[#141620] truncate">{{ $phim?->ten_phim }}</p>
-                                            <p class="truncate">{{ $phong?->rapChieu?->ten_rap }} · {{ $phong?->ten_phong }}</p>
-                                            <p class="truncate">{{ $suat?->bat_dau?->format('H:i') }} · {{ $suat?->ngay_chieu?->format('d/m/Y') }}</p>
-                                            <p class="font-bold text-[#D92D43] tracking-wider">{{ $item['qrCode'] }}</p>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
-
-                    {{-- VE02 & VE04 & LS03: Email xác nhận + Điều kiện hoàn & Theo dõi yêu cầu hỗ trợ --}}
-                    <div class="pt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <div class="rounded-xl bg-[#F3EFE6] p-3.5 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-[#141620]">Email xác nhận mua vé</span>
-                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $activeTicket->email_gui_trang_thai === 'Đã gửi' ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
-                                    {{ $activeTicket->email_gui_trang_thai ?? 'Chưa gửi' }}
-                                </span>
-                            </div>
-                            <p class="text-[11px] text-slate-500">
-                                Địa chỉ: <strong class="text-slate-700">{{ $activeTicket->email_nhan_ve ?? $customer->email }}</strong>
-                                @if ($activeTicket->email_gui_loi)
-                                    <br /><span class="text-[#C6283B]">Lỗi: {{ $activeTicket->email_gui_loi }}</span>
-                                @endif
-                            </p>
-                            @if ($activeTicket->trang_thai === 'Đã thanh toán')
-                                <form method="POST" action="{{ route('tickets.resend_email', $activeTicket->ma_don) }}">
-                                    @csrf
-                                    <button type="submit" class="h-8 px-3 rounded-lg bg-[#141620] hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer">
-                                        Gửi lại email xác nhận
-                                    </button>
-                                </form>
-                            @endif
-                        </div>
-
-                        <div id="ticket-support-policy" class="rounded-xl bg-[#F3EFE6] p-3.5 space-y-2.5">
-                            <p class="font-bold text-[#141620]">Hỗ trợ, hủy &amp; theo dõi yêu cầu (Đơn {{ $activeTicket->ma_don }})</p>
-                            <p class="text-[11px] text-slate-600 leading-relaxed">
-                                Điều kiện hoàn vé: chưa qua cổng soát QR và gửi trước giờ chiếu tối thiểu <strong>{{ $minRefundHours ?? 2 }} giờ</strong> (phí 0 đ). Hotline hỗ trợ: 1900 6017.
-                            </p>
-
-                            @if ($activeTicket->ma_yeu_cau || $activeTicket->yeu_cau_ho_tro)
-                                <div id="support-tracking-box" class="rounded-lg bg-white/80 p-2.5 space-y-1 text-[11px]">
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <span class="font-bold text-[#141620]">Mã theo dõi: <span class="text-[#D92D43]">{{ $activeTicket->ma_yeu_cau ?? ('HT-'.$activeTicket->ma_don) }}</span></span>
-                                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ ($activeTicket->trang_thai_ho_tro ?? '') === 'Đã hoàn tiền' || ($activeTicket->trang_thai_ho_tro ?? '') === 'Đã giải quyết' ? 'bg-[#EAF5EE] text-[#1F7A47]' : (($activeTicket->trang_thai_ho_tro ?? '') === 'Từ chối' ? 'bg-[#FFF1F3] text-[#C6283B]' : 'bg-amber-100 text-amber-800') }}">
-                                            {{ $activeTicket->trang_thai_ho_tro ?? 'Đang chờ xử lý' }}
-                                        </span>
-                                    </div>
-                                    <p class="text-slate-600">Lý do đã gửi: <strong>{{ $activeTicket->yeu_cau_ho_tro }}</strong></p>
-                                    @if ($activeTicket->phan_hoi_ho_tro)
-                                        <p class="text-slate-700">Phản hồi CGV: <strong>{{ $activeTicket->phan_hoi_ho_tro }}</strong></p>
-                                    @endif
-                                    @if ((int) $activeTicket->so_tien_da_hoan > 0)
-                                        <p class="font-bold text-[#1F7A47]">Số tiền đã hoàn: {{ \App\Support\CgvFormat::vnd($activeTicket->so_tien_da_hoan) }}</p>
-                                    @endif
-                                </div>
-                            @endif
-
-                            @if (! $activeTicket->ma_yeu_cau && ! $activeTicket->yeu_cau_ho_tro && in_array($activeTicket->trang_thai, ['Đã thanh toán', 'Chờ cổng thanh toán', 'Chờ thanh toán'], true))
-                                <form method="POST" action="{{ route('tickets.support', $activeTicket->ma_don) }}" class="space-y-2">
-                                    @csrf
-                                    <select name="support_reason" required class="w-full h-8 px-2.5 rounded-lg bg-slate-100 text-[11px] text-[#141620] outline-none">
-                                        @foreach ($supportReasons ?? ['Hủy vé và hoàn tiền trước giờ chiếu', 'Bị trừ tiền nhưng chưa nhận được vé', 'Chưa nhận được email xác nhận vé', 'Sự cố ghế / phòng chiếu / lịch chiếu', 'Khác'] as $reasonOpt)
-                                            <option value="{{ $reasonOpt }}">{{ $reasonOpt }}</option>
-                                        @endforeach
-                                    </select>
-                                    <div class="flex flex-col sm:flex-row gap-2">
-                                        <input name="support_note" placeholder="Mô tả chi tiết (không bắt buộc)..." class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-slate-100 text-[11px] text-[#141620] outline-none" />
-                                        <button type="submit" class="h-8 px-3 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-[11px] font-semibold shrink-0 cursor-pointer">
-                                            Gửi yêu cầu
-                                        </button>
-                                    </div>
-                                </form>
-                            @endif
-                        </div>
-                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
@@ -318,10 +218,28 @@
                         <x-icon name="maximize-2" class="size-3.5 mr-1.5" />
                         Phóng to QR
                     </button>
-                    <a href="#ticket-support-policy" class="h-10 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-white text-xs font-semibold inline-flex items-center justify-center">
-                        Theo dõi hỗ trợ
-                    </a>
+                    <button type="button" onclick="window.cgvOpenModal('cgv-ticket-support-modal')" class="h-10 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-white text-xs font-semibold cursor-pointer">
+                        Hỗ trợ &amp; Hoàn vé
+                    </button>
                 </div>
+
+                @if ($activeTicket->ma_yeu_cau || $activeTicket->yeu_cau_ho_tro)
+                    <div id="support-tracking-box" class="rounded-[18px] bg-[#141620] p-4 space-y-1.5 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-white">Yêu cầu hỗ trợ: <span class="text-[#E6B85C]">{{ $activeTicket->ma_yeu_cau ?? ('HT-'.$activeTicket->ma_don) }}</span></span>
+                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ ($activeTicket->trang_thai_ho_tro ?? '') === 'Đã hoàn tiền' || ($activeTicket->trang_thai_ho_tro ?? '') === 'Đã giải quyết' ? 'bg-[#1A3326] text-emerald-400' : (($activeTicket->trang_thai_ho_tro ?? '') === 'Từ chối' ? 'bg-[#3A1A22] text-rose-400' : 'bg-amber-500/20 text-amber-300') }}">
+                                {{ $activeTicket->trang_thai_ho_tro ?? 'Đang chờ xử lý' }}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-300">Lý do: {{ $activeTicket->yeu_cau_ho_tro }}</p>
+                        @if ($activeTicket->phan_hoi_ho_tro)
+                            <p class="text-[11px] text-slate-200">Phản hồi CGV: <strong>{{ $activeTicket->phan_hoi_ho_tro }}</strong></p>
+                        @endif
+                        @if ((int) $activeTicket->so_tien_da_hoan > 0)
+                            <p class="text-[11px] font-bold text-emerald-400">Số tiền đã hoàn: {{ \App\Support\CgvFormat::vnd($activeTicket->so_tien_da_hoan) }}</p>
+                        @endif
+                    </div>
+                @endif
             @else
                 <div class="rounded-[20px] bg-[#141620] p-7 text-center space-y-3">
                     <p class="text-sm font-bold text-white">Không tìm thấy vé phù hợp hoặc bạn chưa có vé nào</p>
@@ -481,47 +399,83 @@
                 </button>
             </form>
 
-            {{-- HV01: Cập nhật hồ sơ & xác thực email mới trực tiếp --}}
-            <div id="member-profile-card" class="pt-3 space-y-3">
-                <div class="flex items-center justify-between">
-                    <h4 class="text-sm font-bold text-white">Hồ sơ hội viên</h4>
-                    <span class="text-[11px] text-slate-400">{{ $customer->email }}</span>
-                </div>
-
-                @if (! empty($customer->pending_email))
-                    <div id="pending-email-verification-box" class="rounded-xl bg-amber-500/12 p-3 space-y-2 text-xs">
-                        <p class="font-semibold text-amber-300">Đang chờ xác thực email mới: {{ $customer->pending_email }}</p>
-                        <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex gap-2">
+            @if (! empty($customer->pending_email))
+                <div id="pending-email-verification-box" class="rounded-xl bg-amber-500/12 p-3 space-y-2 text-xs">
+                    <p class="font-semibold text-amber-300">Đang chờ xác thực email mới: {{ $customer->pending_email }}</p>
+                    <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex gap-2">
+                        @csrf
+                        <input name="otp" placeholder="Mã OTP 6 số..." maxlength="6" class="flex-1 h-8 px-2.5 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
+                        <button type="submit" class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Xác nhận OTP</button>
+                    </form>
+                    <div class="flex items-center justify-between text-[11px]">
+                        <form method="POST" action="{{ route('tickets.profile.resend_email_otp') }}">
                             @csrf
-                            <input name="otp" placeholder="Mã OTP 6 số..." maxlength="6" class="flex-1 h-8 px-2.5 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
-                            <button type="submit" class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Xác nhận OTP</button>
+                            <button type="submit" class="text-slate-300 hover:text-white underline cursor-pointer">Gửi lại mã OTP</button>
                         </form>
-                        <div class="flex items-center justify-between text-[11px]">
-                            <form method="POST" action="{{ route('tickets.profile.resend_email_otp') }}">
-                                @csrf
-                                <button type="submit" class="text-slate-300 hover:text-white underline cursor-pointer">Gửi lại mã OTP</button>
-                            </form>
-                            <form method="POST" action="{{ route('tickets.profile.cancel_email') }}">
-                                @csrf
-                                <button type="submit" class="text-rose-400 hover:text-rose-300 cursor-pointer">Hủy đổi email</button>
-                            </form>
-                        </div>
+                        <form method="POST" action="{{ route('tickets.profile.cancel_email') }}">
+                            @csrf
+                            <button type="submit" class="text-rose-400 hover:text-rose-300 cursor-pointer">Hủy đổi email</button>
+                        </form>
                     </div>
-                @endif
+                </div>
+            @endif
 
-                <form method="POST" action="{{ route('tickets.profile') }}" class="space-y-2 text-xs">
-                    @csrf
-                    <input name="ho_ten" value="{{ $customer->ho_ten }}" placeholder="Họ và tên" class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
-                    <input name="so_dien_thoai" value="{{ $customer->so_dien_thoai }}" placeholder="Số điện thoại" class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
-                    <input name="email" value="{{ $customer->email }}" placeholder="Email mới (yêu cầu OTP xác thực)" class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
-                    <button type="submit" class="w-full h-9 rounded-lg bg-[#1B1D27] hover:bg-[#242733] text-white font-semibold cursor-pointer">
-                        Cập nhật hồ sơ &amp; Email
-                    </button>
-                </form>
+            <div class="text-center pt-1">
+                <button type="button" onclick="window.cgvOpenModal('cgv-member-profile-modal')" class="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white cursor-pointer">
+                    Cập nhật hồ sơ hội viên
+                    <x-icon name="arrow-right" class="size-3" />
+                </button>
             </div>
         </div>
     </div>
 </div>
+
+@if ($activeTicket)
+<div id="cgv-ticket-support-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70 backdrop-blur-[2px]">
+    <div data-cgv-backdrop class="absolute inset-0"></div>
+    <div class="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-[#141620] text-white p-6 shadow-2xl space-y-4">
+        <div id="ticket-support-policy" class="flex items-start justify-between gap-2">
+            <div>
+                <h3 class="text-base font-bold">Hỗ trợ &amp; Hoàn vé ({{ $activeTicket->ma_don }})</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">Hoàn vé miễn phí trước giờ chiếu tối thiểu {{ $minRefundHours ?? 2 }} giờ khi chưa qua cổng soát QR.</p>
+            </div>
+            <button type="button" onclick="window.cgvCloseModal('cgv-ticket-support-modal')" class="text-slate-400 hover:text-white px-1 cursor-pointer" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="rounded-xl bg-[#1B1D27] p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-white">Email xác nhận vé</span>
+                <span class="text-[11px] {{ $activeTicket->email_gui_trang_thai === 'Đã gửi' ? 'text-emerald-400' : 'text-rose-400' }}">{{ $activeTicket->email_gui_trang_thai ?? 'Chưa gửi' }}</span>
+            </div>
+            <p class="text-[11px] text-slate-400">{{ $activeTicket->email_nhan_ve ?? $customer->email }}</p>
+            @if ($activeTicket->trang_thai === 'Đã thanh toán')
+                <form method="POST" action="{{ route('tickets.resend_email', $activeTicket->ma_don) }}">
+                    @csrf
+                    <button type="submit" class="h-8 px-3 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-white text-[11px] font-semibold cursor-pointer">
+                        Gửi lại email xác nhận
+                    </button>
+                </form>
+            @endif
+        </div>
+
+        @if (! $activeTicket->ma_yeu_cau && ! $activeTicket->yeu_cau_ho_tro && in_array($activeTicket->trang_thai, ['Đã thanh toán', 'Chờ cổng thanh toán', 'Chờ thanh toán'], true))
+            <form method="POST" action="{{ route('tickets.support', $activeTicket->ma_don) }}" class="space-y-2.5 text-xs">
+                @csrf
+                <label class="text-[11px] text-slate-400 block">Gửi yêu cầu hỗ trợ / hoàn vé</label>
+                <select name="support_reason" required class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none">
+                    @foreach ($supportReasons ?? ['Hủy vé và hoàn tiền trước giờ chiếu', 'Bị trừ tiền nhưng chưa nhận được vé', 'Chưa nhận được email xác nhận vé', 'Sự cố ghế / phòng chiếu / lịch chiếu', 'Khác'] as $reasonOpt)
+                        <option value="{{ $reasonOpt }}">{{ $reasonOpt }}</option>
+                    @endforeach
+                </select>
+                <input name="support_note" placeholder="Mô tả chi tiết (không bắt buộc)..." class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
+                <button type="submit" class="w-full h-9 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold cursor-pointer">
+                    Gửi yêu cầu hỗ trợ
+                </button>
+            </form>
+        @endif
+    </div>
+</div>
+@endif
 
 @if ($activeTicket && ! ($isNoQr ?? false) && ! empty($activeQrItem))
 <div id="cgv-qr-zoom-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70 backdrop-blur-[2px]">

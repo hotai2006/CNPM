@@ -71,7 +71,7 @@
         <div class="space-y-3">
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div>
-                    <h2 class="text-base font-bold text-[#141620]">Đối chiếu tiền vé, combo và hoàn theo phương thức (VH03)</h2>
+                    <h2 class="text-base font-bold text-[#141620]">Đối chiếu tiền vé, combo và hoàn theo phương thức</h2>
                     <p class="text-[11px] text-slate-400">
                         {{ $metrics['totalTicketsToday'] }} vé ({{ $metrics['posTicketsCount'] }} quầy · {{ $metrics['onlineTicketsCount'] }} online) · {{ $metrics['comboOrdersCount'] }} đơn combo · {{ $metrics['refundCount'] }} lượt hoàn
                     </p>

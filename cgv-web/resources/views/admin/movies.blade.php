@@ -131,7 +131,7 @@
                 @endforelse
             </div>
 
-            <form method="POST" action="{{ route('admin.movies.post') }}" class="space-y-3 pt-2 border-t border-slate-100">
+            <form method="POST" action="{{ route('admin.movies.post') }}" class="space-y-3 pt-2">
                 @csrf
                 <input type="hidden" name="sched_movie" value="{{ $selectedMovie?->ma_phim ?? 'PH01' }}" />
                 @if (! empty($selectedSchedule))

@@ -41,8 +41,6 @@ class Sprint3DateSelectionTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('id="movie-date-strip"', false);
-        $response->assertSee('id="date-strip-prev"', false);
-        $response->assertSee('id="date-strip-next"', false);
         $response->assertSee('Hôm nay', false);
         $response->assertSee($today->format('d/m'), false);
 
@@ -202,7 +200,7 @@ class Sprint3DateSelectionTest extends TestCase
         $initialResp = $this->get('/movie/PH01');
 
         $initialResp->assertOk();
-        $initialResp->assertSee('Xem lịch khác');
+        $initialResp->assertSee('Lịch khác');
         $initialResp->assertSee('min="'.$todayYmd.'"', false);
         $initialResp->assertSee($tenDaysYmd, false);
 

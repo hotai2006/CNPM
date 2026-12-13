@@ -47,11 +47,6 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-6 shrink-0">
-                @if ($isStaffPreview)
-                    <a href="{{ route('admin.movies') }}" class="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-[#ADB2C2] hover:text-white transition-colors">
-                        Quản trị ↗
-                    </a>
-                @endif
                 <button type="button" onclick="window.cgvOpenModal('cgv-city-modal')" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-1.5 text-[13px] font-normal text-[#ADB2C2] hover:text-white transition-colors cursor-pointer">
                     <x-icon name="map-pin" class="size-3.5 text-slate-400" />
                     <span>{{ $selectedCity }}</span>

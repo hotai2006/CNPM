@@ -26,10 +26,9 @@ class Sprint2MovieDiscoveryTest extends TestCase
     public function test_ph01_explore_shows_showing_upcoming_search_cinema_tickets_and_conditional_buy_cta(): void
     {
         $resp = $this->get('/')->assertStatus(200);
-        $resp->assertSee('Phim đang chiếu');
-        $resp->assertSee('Phim sắp chiếu');
+        $resp->assertSee('Đang chiếu');
+        $resp->assertSee('Sắp chiếu');
         $resp->assertSee('Lật Mặt 8');
-        $resp->assertSee('Địa Đạo: Mặt Trời Trong Bóng Tối');
         $resp->assertSee('CGV Hùng Vương Plaza');
         $resp->assertSee('Vé của tôi');
         $resp->assertSee('Chọn suất chiếu');
@@ -71,19 +70,20 @@ class Sprint2MovieDiscoveryTest extends TestCase
         $withTrailer->assertSee('T16');
         $withTrailer->assertSee('Tiếng Việt · Phụ đề Tiếng Anh');
         $withTrailer->assertDontSee('Xem trailer');
-        $withTrailer->assertSee('#showtimes-section');
+        $withTrailer->assertSee('id="showtimes-section"', false);
+        $withTrailer->assertSee('/booking/', false);
         $withTrailer->assertDontSee('youtube.com/embed');
         if (is_file(public_path('videos/ph01-gatto-1080p.mp4'))) {
             $withTrailer->assertSee('/videos/ph01-gatto-1080p.mp4', false);
         }
 
-        // Phim sắp chiếu chưa mở bán & không có trailer (PH05: trailer_url = null) -> ẩn nút Chọn suất chiếu & video
+        // Phim sắp chiếu chưa mở bán & không có trailer (PH05: trailer_url = null) -> ẩn nút đặt vé & video
         $noTrailer = $this->get('/movie/PH05')->assertStatus(200);
         $noTrailer->assertSee('Thám Tử Lừng Danh Conan 28');
         $noTrailer->assertSee('Tiếng Nhật · Phụ đề Tiếng Việt');
         $noTrailer->assertSee('110 phút');
         $noTrailer->assertDontSee('Xem trailer');
-        $noTrailer->assertDontSee('#showtimes-section');
+        $noTrailer->assertDontSee('/booking/', false);
         $noTrailer->assertDontSee('data-hero-mode="video"', false);
     }
 

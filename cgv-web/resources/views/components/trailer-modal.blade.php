@@ -1,7 +1,7 @@
 {{-- Modal phát Trailer chuẩn dùng chung giữa Explore & Movie Detail (PH03) --}}
 <div id="cgv-trailer-modal" data-cgv-modal role="dialog" aria-modal="true" aria-labelledby="trailer-modal-title" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/75 backdrop-blur-[2px]">
     <div data-cgv-backdrop data-trailer-close class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-2xl rounded-2xl bg-[#141620] text-white p-4 sm:p-6 shadow-2xl border border-white/10">
+    <div class="relative z-10 w-full max-w-2xl rounded-2xl bg-[#141620] text-white p-4 sm:p-6 shadow-2xl">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <h3 id="trailer-modal-title" class="text-base font-bold truncate">Trailer chính thức</h3>

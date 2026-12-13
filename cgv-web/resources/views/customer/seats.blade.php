@@ -48,43 +48,6 @@
         </div>
     @endif
 
-    {{-- RP03: Nhắc lại đầy đủ tên phim, rạp, ngày, giờ và phòng trước khi chọn ghế --}}
-    <div id="seat-showtime-confirmation" class="rounded-2xl bg-[#141620] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1 min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[10px] font-bold text-[#FF6B7D] uppercase tracking-[0.12em]">
-                    Xác nhận suất chiếu
-                </span>
-                <span class="text-slate-600">·</span>
-                <span class="text-xs font-semibold text-slate-300">
-                    {{ $showtime->dinh_dang_chieu }}@if ($audioLabel && ! str_contains(mb_strtolower($showtime->dinh_dang_chieu), mb_strtolower($audioLabel))) · {{ $audioLabel }} @endif
-                </span>
-            </div>
-            <h2 class="text-base sm:text-lg font-extrabold text-white truncate">{{ $showtime->phim?->ten_phim }}</h2>
-            <p class="text-xs text-slate-300">
-                <strong class="text-white">{{ $cinema?->ten_rap ?? 'CGV Cinemas' }}</strong>
-                @if ($cinema?->dia_chi)
-                    <span class="text-slate-400"> · {{ $cinema->dia_chi }}</span>
-                @endif
-            </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-5 shrink-0 text-xs">
-            <div>
-                <span class="block text-[10px] text-slate-400">Ngày chiếu</span>
-                <span class="font-bold text-white tabular-nums">{{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
-            </div>
-            <div>
-                <span class="block text-[10px] text-slate-400">Giờ chiếu</span>
-                <span class="font-bold text-white tabular-nums">{{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</span>
-            </div>
-            <div>
-                <span class="block text-[10px] text-slate-400">Phòng chiếu</span>
-                <span class="font-bold text-[#E6B85C] truncate block sm:max-w-[160px]">{{ $room?->ten_phong }}</span>
-            </div>
-        </div>
-    </div>
-
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
         <div class="space-y-5">
             {{-- Seat Map Panel --}}
@@ -97,9 +60,9 @@
                 data-room-cols="{{ $room?->so_cot }}"
                 class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-6"
             >
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span class="font-bold text-white">{{ $room?->ten_phong }} · Sơ đồ {{ $room?->so_hang }}×{{ $room?->so_cot }} ({{ $room?->so_ghe }} ghế)</span>
-                    <span class="text-slate-400">{{ $showtime->bat_dau->format('H:i') }} · {{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
+                <div id="seat-showtime-confirmation" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-bold text-white">{{ $showtime->phim?->ten_phim }} · {{ $cinema?->ten_rap ?? 'CGV Cinemas' }} · {{ $room?->ten_phong }} · {{ $showtime->dinh_dang_chieu }}</span>
+                    <span class="text-slate-400">{{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }} · {{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
                 </div>
 
                 <div class="space-y-1.5 text-center px-6">
@@ -171,31 +134,19 @@
                     @endforeach
                 </div>
 
-                <div class="pt-2 space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-300">
-                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#202330]"></span>Trống</span>
+                <div class="pt-2 space-y-2 text-[11px] text-slate-400">
+                    <div class="flex flex-wrap items-center justify-center gap-5">
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#202330]"></span>Trống · Thường · {{ \App\Support\CgvFormat::vnd($stdPrice) }}</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#2C2419]"></span>VIP · {{ \App\Support\CgvFormat::vnd($vipPrice) }}@if ($vipSurcharge > 0) (phụ thu +{{ \App\Support\CgvFormat::vnd($vipSurcharge) }}) @endif</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#311B27]"></span>Sweetbox · {{ \App\Support\CgvFormat::vnd($sweetPrice) }}@if ($sweetSurcharge > 0) (phụ thu +{{ \App\Support\CgvFormat::vnd($sweetSurcharge) }}) @endif</span>
                         <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#D92D43]"></span>Đang chọn</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#2B2118] inline-flex items-center justify-center text-[9px] text-[#E6B85C]">◷</span>Đang giữ</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-400">×</span>Đã bán</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#1E1620] inline-flex items-center justify-center text-[9px] text-amber-300">⊘</span>Bảo trì</span>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400">
-                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
-                            <span class="size-2.5 rounded bg-[#202330]"></span>
-                            Thường: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($stdPrice) }}</strong>
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
-                            <span class="size-2.5 rounded bg-[#2C2419]"></span>
-                            VIP: <strong class="text-[#E8C57B]">{{ \App\Support\CgvFormat::vnd($vipPrice) }}</strong>@if ($vipSurcharge > 0) <span class="text-slate-400">(phụ thu +{{ \App\Support\CgvFormat::vnd($vipSurcharge) }})</span> @endif
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
-                            <span class="size-2.5 rounded bg-[#311B27]"></span>
-                            Sweetbox: <strong class="text-[#F1A3B8]">{{ \App\Support\CgvFormat::vnd($sweetPrice) }}</strong>@if ($sweetSurcharge > 0) <span class="text-slate-400">(phụ thu +{{ \App\Support\CgvFormat::vnd($sweetSurcharge) }})</span> @endif
-                        </span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#2B2118] inline-flex items-center justify-center text-[9px] text-[#E6B85C]">◷</span>Đang giữ</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#1E1620] inline-flex items-center justify-center text-[9px] text-amber-300">⊘</span>Bảo trì</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-500">×</span>Đã bán</span>
                     </div>
                     @if ($cinemaSurcharge !== 0)
-                        <p class="text-center text-[11px] text-slate-400">
-                            Giá đã tính {{ $cinemaSurcharge > 0 ? 'phụ thu rạp' : 'ưu đãi rạp' }} {{ $cinema?->ten_rap }} ({{ $cinemaSurcharge > 0 ? '+' : '-' }}{{ \App\Support\CgvFormat::vnd(abs($cinemaSurcharge)) }}/ghế) · {{ $summary['pricingContext']['dayType'] ?? '' }} · {{ $summary['pricingContext']['timeSlot'] ?? '' }}.
+                        <p class="text-center text-[11px] text-slate-500">
+                            {{ $cinemaSurcharge > 0 ? 'Phụ thu rạp' : 'Ưu đãi rạp' }} {{ $cinema?->ten_rap }}: {{ $cinemaSurcharge > 0 ? '+' : '-' }}{{ \App\Support\CgvFormat::vnd(abs($cinemaSurcharge)) }}/ghế · {{ $summary['pricingContext']['dayType'] ?? '' }} · {{ $summary['pricingContext']['timeSlot'] ?? '' }}
                         </p>
                     @endif
                 </div>
