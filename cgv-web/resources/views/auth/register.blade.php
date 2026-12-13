@@ -42,7 +42,7 @@
         </div>
 
         @if (session('duplicate_active_email'))
-            <div class="rounded-xl bg-[#1B1D27] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="rounded-xl bg-[#1B1D27] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="text-slate-300">Email đã đăng ký trước đó:</span>
                 <div class="flex items-center gap-3">
                     <a href="{{ route('auth.login') }}" class="font-semibold text-[#E6495E] hover:underline">Đăng nhập</a>
@@ -111,7 +111,7 @@
     </form>
 
     @if (session('duplicate_pending_email'))
-        <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="rounded-xl bg-amber-500/12 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-amber-200">Tài khoản đang chờ xác thực email.</span>
             <form method="POST" action="{{ route('auth.verify.resend') }}">
                 @csrf

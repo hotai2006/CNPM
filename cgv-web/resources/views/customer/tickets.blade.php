@@ -152,7 +152,7 @@
 
                         <div class="sm:pl-6 flex flex-col items-center justify-center shrink-0 text-center space-y-2 max-w-[230px]">
                             @if ($isNoQr)
-                                <div id="ticket-no-qr-notice" class="rounded-xl border p-3.5 text-left space-y-2 {{ $isPendingGateway ? 'bg-sky-50 border-sky-200 text-sky-900' : ($isPendingPayment ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-rose-50 border-rose-200 text-rose-900') }}">
+                                <div id="ticket-no-qr-notice" class="rounded-xl p-3.5 text-left space-y-2 {{ $isPendingGateway ? 'bg-sky-50 text-sky-900' : ($isPendingPayment ? 'bg-amber-50 text-amber-900' : 'bg-rose-50 text-rose-900') }}">
                                     <p class="text-[11px] font-extrabold uppercase tracking-wider">
                                         {{ $isPendingPayment ? 'Chờ thanh toán · Chưa có QR' : ($isPendingGateway ? 'Chờ đối soát cổng · Chưa có QR' : $status.' · Không có QR') }}
                                     </p>
@@ -177,7 +177,7 @@
                                 </div>
                             @elseif ($activeQrItem)
                                 <div id="active-qr-showcase" class="flex flex-col items-center space-y-1.5">
-                                    <div id="active-qr-svg-box" class="rounded-lg bg-white p-2 border border-slate-200">
+                                    <div id="active-qr-svg-box" class="rounded-lg bg-white p-2">
                                         {!! $activeQrItem['svg'] !!}
                                     </div>
                                     <p id="active-qr-seat-label" class="text-[11px] font-bold text-[#D92D43]">Ghế {{ $activeQrItem['seatCode'] }}</p>
@@ -191,7 +191,7 @@
                                                 href="{{ route('tickets.index', ['ticket' => $activeTicket->ma_don, 'q' => $ticketQuery, 'status' => $statusFilter, 'qr' => $item['qrCode']]) }}"
                                                 data-qr-switch-index="{{ $idx }}"
                                                 onclick="if (window.cgvSelectTicketQr) { event.preventDefault(); window.cgvSelectTicketQr({{ $idx }}); }"
-                                                class="px-2 py-1 rounded-lg text-[10px] font-bold transition-colors border {{ $idx === $activeQrIndex ? 'bg-[#141620] text-white border-[#141620]' : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500' }}"
+                                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors {{ $idx === $activeQrIndex ? 'bg-[#141620] text-white' : 'bg-[#EFECE4] text-slate-700 hover:bg-[#E5E0D5]' }}"
                                             >
                                                 Ghế {{ $item['seatCode'] }}
                                             </a>
@@ -204,7 +204,7 @@
 
                     {{-- VE01 & LS02: Mỗi ghế có vé QR riêng (ẩn khi đơn chưa thanh toán / chờ đối soát) --}}
                     @if (! $isNoQr && $qrItems->isNotEmpty())
-                        <div id="per-seat-qr-grid" class="pt-4 border-t border-slate-200 space-y-2.5">
+                        <div id="per-seat-qr-grid" class="pt-4 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                     Vé điện tử QR từng ghế ({{ $qrItems->count() }} vé)
@@ -217,9 +217,9 @@
                                         data-seat-qr-card="{{ $item['qrCode'] }}"
                                         data-qr-switch-index="{{ $idx }}"
                                         onclick="window.cgvSelectTicketQr && window.cgvSelectTicketQr({{ $idx }})"
-                                        class="rounded-xl bg-white border p-3 flex items-center gap-3 cursor-pointer transition-colors {{ $idx === $activeQrIndex ? 'border-[#D92D43] ring-1 ring-[#D92D43]/40' : 'border-slate-200 hover:border-slate-400' }}"
+                                        class="rounded-xl p-3 flex items-center gap-3 cursor-pointer transition-colors {{ $idx === $activeQrIndex ? 'bg-white shadow-sm ring-1 ring-[#D92D43]/40' : 'bg-[#F3EFE6] hover:bg-white' }}"
                                     >
-                                        <div class="shrink-0 rounded-lg bg-slate-50 p-1.5 border border-slate-100">
+                                        <div class="shrink-0 rounded-lg bg-white p-1.5">
                                             <x-qr-code :value="$item['qrCode']" :size="72" />
                                         </div>
                                         <div class="min-w-0 space-y-0.5 text-[11px] text-slate-600">
@@ -241,8 +241,8 @@
                     @endif
 
                     {{-- VE02 & VE04 & LS03: Email xác nhận + Điều kiện hoàn & Theo dõi yêu cầu hỗ trợ --}}
-                    <div class="pt-4 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <div class="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2">
+                    <div class="pt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div class="rounded-xl bg-[#F3EFE6] p-3.5 space-y-2">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold text-[#141620]">Email xác nhận mua vé</span>
                                 <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $activeTicket->email_gui_trang_thai === 'Đã gửi' ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
@@ -265,14 +265,14 @@
                             @endif
                         </div>
 
-                        <div id="ticket-support-policy" class="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5">
+                        <div id="ticket-support-policy" class="rounded-xl bg-[#F3EFE6] p-3.5 space-y-2.5">
                             <p class="font-bold text-[#141620]">Hỗ trợ, hủy &amp; theo dõi yêu cầu (Đơn {{ $activeTicket->ma_don }})</p>
                             <p class="text-[11px] text-slate-600 leading-relaxed">
                                 Điều kiện hoàn vé: chưa qua cổng soát QR và gửi trước giờ chiếu tối thiểu <strong>{{ $minRefundHours ?? 2 }} giờ</strong> (phí 0 đ). Hotline hỗ trợ: 1900 6017.
                             </p>
 
                             @if ($activeTicket->ma_yeu_cau || $activeTicket->yeu_cau_ho_tro)
-                                <div id="support-tracking-box" class="rounded-lg bg-slate-50 border border-slate-200 p-2.5 space-y-1 text-[11px]">
+                                <div id="support-tracking-box" class="rounded-lg bg-white/80 p-2.5 space-y-1 text-[11px]">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-bold text-[#141620]">Mã theo dõi: <span class="text-[#D92D43]">{{ $activeTicket->ma_yeu_cau ?? ('HT-'.$activeTicket->ma_don) }}</span></span>
                                         <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ ($activeTicket->trang_thai_ho_tro ?? '') === 'Đã hoàn tiền' || ($activeTicket->trang_thai_ho_tro ?? '') === 'Đã giải quyết' ? 'bg-[#EAF5EE] text-[#1F7A47]' : (($activeTicket->trang_thai_ho_tro ?? '') === 'Từ chối' ? 'bg-[#FFF1F3] text-[#C6283B]' : 'bg-amber-100 text-amber-800') }}">
@@ -323,7 +323,7 @@
                     </a>
                 </div>
             @else
-                <div class="rounded-[20px] bg-[#141620] p-7 text-center space-y-3 border border-white/[0.05]">
+                <div class="rounded-[20px] bg-[#141620] p-7 text-center space-y-3">
                     <p class="text-sm font-bold text-white">Không tìm thấy vé phù hợp hoặc bạn chưa có vé nào</p>
                     <p class="text-xs text-slate-400">Hãy thử chọn trạng thái Tất cả, xóa từ khóa tìm kiếm hoặc đặt suất chiếu mới.</p>
                     <a href="{{ route('home') }}" class="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold">
@@ -482,14 +482,14 @@
             </form>
 
             {{-- HV01: Cập nhật hồ sơ & xác thực email mới trực tiếp --}}
-            <div id="member-profile-card" class="pt-3 border-t border-white/[0.06] space-y-3">
+            <div id="member-profile-card" class="pt-3 space-y-3">
                 <div class="flex items-center justify-between">
                     <h4 class="text-sm font-bold text-white">Hồ sơ hội viên</h4>
                     <span class="text-[11px] text-slate-400">{{ $customer->email }}</span>
                 </div>
 
                 @if (! empty($customer->pending_email))
-                    <div id="pending-email-verification-box" class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 space-y-2 text-xs">
+                    <div id="pending-email-verification-box" class="rounded-xl bg-amber-500/12 p-3 space-y-2 text-xs">
                         <p class="font-semibold text-amber-300">Đang chờ xác thực email mới: {{ $customer->pending_email }}</p>
                         <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex gap-2">
                             @csrf
@@ -514,7 +514,7 @@
                     <input name="ho_ten" value="{{ $customer->ho_ten }}" placeholder="Họ và tên" class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
                     <input name="so_dien_thoai" value="{{ $customer->so_dien_thoai }}" placeholder="Số điện thoại" class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
                     <input name="email" value="{{ $customer->email }}" placeholder="Email mới (yêu cầu OTP xác thực)" class="w-full h-9 px-3 rounded-lg bg-[#1B1D27] text-white outline-none" />
-                    <button type="submit" class="w-full h-9 rounded-lg bg-[#1B1D27] hover:bg-[#242733] border border-white/10 text-white font-semibold cursor-pointer">
+                    <button type="submit" class="w-full h-9 rounded-lg bg-[#1B1D27] hover:bg-[#242733] text-white font-semibold cursor-pointer">
                         Cập nhật hồ sơ &amp; Email
                     </button>
                 </form>
@@ -573,11 +573,11 @@
                 const isBtn = el.tagName === 'A';
                 const active = Number(el.getAttribute('data-qr-switch-index')) === index;
                 if (isBtn) {
-                    el.className = 'px-2 py-1 rounded-lg text-[10px] font-bold transition-colors border ' +
-                        (active ? 'bg-[#141620] text-white border-[#141620]' : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500');
+                    el.className = 'px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ' +
+                        (active ? 'bg-[#141620] text-white' : 'bg-[#EFECE4] text-slate-700 hover:bg-[#E5E0D5]');
                 } else {
-                    el.className = 'rounded-xl bg-white border p-3 flex items-center gap-3 cursor-pointer transition-colors ' +
-                        (active ? 'border-[#D92D43] ring-1 ring-[#D92D43]/40' : 'border-slate-200 hover:border-slate-400');
+                    el.className = 'rounded-xl p-3 flex items-center gap-3 cursor-pointer transition-colors ' +
+                        (active ? 'bg-white shadow-sm ring-1 ring-[#D92D43]/40' : 'bg-[#F3EFE6] hover:bg-white');
                 }
             });
 

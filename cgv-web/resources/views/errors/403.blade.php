@@ -28,7 +28,7 @@
 
 @section('shell')
 <div class="min-h-screen bg-[#0E0F16] flex items-center justify-center p-6">
-    <div class="max-w-md w-full rounded-2xl bg-[#141620] p-7 text-center space-y-4 border border-white/10 shadow-2xl">
+    <div class="max-w-md w-full rounded-2xl bg-[#141620] p-7 text-center space-y-4 shadow-2xl">
         <span class="inline-flex rounded-full bg-rose-500/15 px-3 py-1 text-[11px] font-bold tracking-wider text-rose-300 uppercase">
             403 · TRUY CẬP BỊ TỪ CHỐI
         </span>

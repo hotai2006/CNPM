@@ -36,25 +36,26 @@
     @endif
 
     @if (! empty($holdExpiredNotice))
-        <div id="seat-hold-expired-alert" role="alert" class="rounded-2xl bg-rose-500/12 border border-rose-500/35 px-4 py-3 text-xs text-rose-200 flex items-center gap-2.5">
+        <div id="seat-hold-expired-alert" role="alert" class="rounded-2xl bg-rose-500/12 px-4 py-3 text-xs text-rose-200 flex items-center gap-2.5">
             <x-icon name="clock" class="size-4 text-rose-300 shrink-0" />
             <span>{{ $holdExpiredNotice }}</span>
         </div>
     @endif
 
     @if (session('toast_error'))
-        <div id="seat-conflict-alert" role="alert" class="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-3 text-xs text-amber-200">
+        <div id="seat-conflict-alert" role="alert" class="rounded-2xl bg-amber-500/12 px-4 py-3 text-xs text-amber-200">
             {{ session('toast_error') }}
         </div>
     @endif
 
     {{-- RP03: Nhắc lại đầy đủ tên phim, rạp, ngày, giờ và phòng trước khi chọn ghế --}}
-    <div id="seat-showtime-confirmation" class="rounded-2xl bg-[#141620] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div id="seat-showtime-confirmation" class="rounded-2xl bg-[#141620] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex rounded-full bg-[#D92D43]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6B7D] uppercase tracking-wider">
+                <span class="text-[10px] font-bold text-[#FF6B7D] uppercase tracking-[0.12em]">
                     Xác nhận suất chiếu
                 </span>
+                <span class="text-slate-600">·</span>
                 <span class="text-xs font-semibold text-slate-300">
                     {{ $showtime->dinh_dang_chieu }}@if ($audioLabel && ! str_contains(mb_strtolower($showtime->dinh_dang_chieu), mb_strtolower($audioLabel))) · {{ $audioLabel }} @endif
                 </span>
@@ -68,18 +69,18 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 shrink-0">
-            <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
+        <div class="flex flex-wrap items-center gap-5 shrink-0 text-xs">
+            <div>
                 <span class="block text-[10px] text-slate-400">Ngày chiếu</span>
-                <span class="text-xs font-bold text-white tabular-nums">{{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
+                <span class="font-bold text-white tabular-nums">{{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
             </div>
-            <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
+            <div>
                 <span class="block text-[10px] text-slate-400">Giờ chiếu</span>
-                <span class="text-xs font-bold text-white tabular-nums">{{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</span>
+                <span class="font-bold text-white tabular-nums">{{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</span>
             </div>
-            <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
+            <div>
                 <span class="block text-[10px] text-slate-400">Phòng chiếu</span>
-                <span class="text-xs font-bold text-[#E6B85C] truncate block sm:max-w-[140px]">{{ $room?->ten_phong }}</span>
+                <span class="font-bold text-[#E6B85C] truncate block sm:max-w-[160px]">{{ $room?->ten_phong }}</span>
             </div>
         </div>
     </div>
@@ -138,9 +139,9 @@
                                                     ? "Ghế {$code} đã bán"
                                                     : "Ghế {$code} ({$seatType})"));
                                         $baseClass = $isMaint
-                                            ? 'bg-[#1E1620] border border-amber-500/35 text-amber-300 cursor-not-allowed'
+                                            ? 'bg-[#1E1620] text-amber-300 cursor-not-allowed'
                                             : ($isHeldOther
-                                                ? 'bg-[#2B2118] border border-amber-400/40 text-[#E6B85C] cursor-not-allowed'
+                                                ? 'bg-[#2B2118] text-[#E6B85C] cursor-not-allowed'
                                                 : ($isSold
                                                     ? 'bg-[#181A24] text-slate-600 cursor-not-allowed'
                                                     : ($isSelected
@@ -438,7 +439,7 @@
                     seatBtn.disabled = true;
                     seatBtn.textContent = '◷';
                     seatBtn.dataset.seatState = 'held';
-                    seatBtn.className = 'h-8 rounded-lg text-[10px] font-semibold transition-all flex items-center justify-center bg-[#2B2118] border border-amber-400/40 text-[#E6B85C] cursor-not-allowed';
+                    seatBtn.className = 'h-8 rounded-lg text-[10px] font-semibold transition-all flex items-center justify-center bg-[#2B2118] text-[#E6B85C] cursor-not-allowed';
                 }
             });
             selectedSeats = Array.isArray(data.remainingSeats) ? data.remainingSeats : [];

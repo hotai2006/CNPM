@@ -20,7 +20,7 @@
     </div>
 
     @if (! ($tokenValid ?? false))
-        <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 space-y-3 text-xs">
+        <div class="rounded-xl bg-rose-500/12 p-4 space-y-3 text-xs">
             <p class="text-rose-200 leading-relaxed">{{ $tokenError ?? 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.' }}</p>
             <a href="{{ route('auth.forgot') }}" class="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold">
                 Yêu cầu liên kết mới

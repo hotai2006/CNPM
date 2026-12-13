@@ -68,7 +68,7 @@
     </form>
 
     @if (session('unverified_email'))
-        <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2.5">
+        <div class="rounded-xl bg-amber-500/12 p-3.5 space-y-2.5">
             <p class="text-xs text-amber-200 leading-relaxed">
                 Tài khoản <strong class="text-white">{{ session('unverified_email') }}</strong> chưa hoàn tất xác thực OTP qua email.
             </p>

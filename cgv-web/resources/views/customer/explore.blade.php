@@ -208,7 +208,7 @@
         </form>
 
         @if ($filteredMovies->isEmpty())
-            <div role="status" class="rounded-2xl bg-[#141620] p-8 sm:p-10 text-center space-y-3 border border-white/[0.05]">
+            <div role="status" class="rounded-2xl bg-[#141620] p-8 sm:p-10 text-center space-y-3">
                 <p class="text-sm font-semibold text-white">
                     @if ($search !== '')
                         Không tìm thấy phim nào khớp với từ khóa "{{ $search }}".
@@ -296,7 +296,7 @@
     </section>
 
     @if ($tab === 'showing' && ! $hasAnyFilter && $upcomingMovies->isNotEmpty())
-        <section class="space-y-4 pt-2 border-t border-white/[0.06]">
+        <section class="space-y-4 pt-4">
             <div class="flex items-center justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-bold tracking-tight text-white">Phim sắp chiếu</h2>
@@ -312,7 +312,7 @@
                         <div>
                             <a href="{{ route('movie.detail', ['id' => $up->ma_phim, 'cinema' => $selectedCinema, 'date' => $selectedDate]) }}" class="block relative aspect-[16/11] overflow-hidden bg-[#1B1D27] group">
                                 <img src="{{ $up->poster }}" alt="{{ $up->ten_phim }}" class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300" />
-                                <span class="absolute top-3 left-3 rounded-full border backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($up->nhan_do_tuoi) }}">
+                                <span class="absolute top-3 left-3 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($up->nhan_do_tuoi) }}">
                                     {{ $up->nhan_do_tuoi }}
                                 </span>
                             </a>

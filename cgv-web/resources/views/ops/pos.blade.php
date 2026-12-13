@@ -61,7 +61,7 @@
     </div>
 
     @if (! empty($lastPosOrder))
-        <div id="pos-receipt-card" class="rounded-2xl bg-[#FAF7F2] border border-emerald-200 p-5 space-y-3 shadow-xs">
+        <div id="pos-receipt-card" class="rounded-2xl bg-[#FAF7F2] p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A47]">Biên nhận bán vé tại quầy · {{ $lastPosOrder->ma_don }}</p>
@@ -80,7 +80,7 @@
             @if ($lastPosOrder->ves->isNotEmpty())
                 <div class="flex flex-wrap gap-3 pt-1">
                     @foreach ($lastPosOrder->ves as $pv)
-                        <div class="rounded-xl bg-white border border-slate-200 p-2 flex items-center gap-2 text-[11px]">
+                        <div class="rounded-xl bg-white p-2 flex items-center gap-2 text-[11px]">
                             <x-qr-code :value="$pv->ma_qr ?? $lastPosOrder->ma_ve_hien_thi" :size="48" />
                             <div>
                                 <p class="font-bold text-[#141620]">Ghế {{ $pv->ghe?->hang_ghe }}{{ $pv->ghe?->so_thu_tu }}</p>
@@ -173,7 +173,7 @@
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($combo->don_gia) }}</span>
-                                <div class="inline-flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2 py-0.5">
+                                <div class="inline-flex items-center gap-2 rounded-lg bg-white px-2 py-0.5">
                                     <button type="button" data-pos-combo-btn="-1" data-id="{{ $combo->ma_combo }}" data-price="{{ $combo->don_gia }}" data-name="{{ $combo->ten_combo }}" class="p-1 text-slate-500 hover:text-[#141620] cursor-pointer">
                                         <x-icon name="minus" class="size-3" />
                                     </button>

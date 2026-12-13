@@ -107,7 +107,7 @@
         </div>
 
         {{-- Thanh điều hướng nhanh trên điện thoại 390px (PH01, PH06) --}}
-        <nav aria-label="Điều hướng di động" class="md:hidden border-t border-white/[0.06] bg-[#101117]">
+        <nav aria-label="Điều hướng di động" class="md:hidden bg-[#101117]">
             <div class="mx-auto max-w-[1200px] px-3 py-2 grid {{ $isStaffPreview ? 'grid-cols-2' : 'grid-cols-4' }} gap-1 text-center text-[11px]">
                 <a href="{{ route('home') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'explore' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Khám phá</a>
                 <a href="{{ route('customer.schedule') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'schedule' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Lịch chiếu</a>
@@ -203,7 +203,7 @@
         </form>
 
         @if (! empty($currentMember?->pending_email))
-            <div class="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+            <div class="mt-4 pt-4 space-y-2.5">
                 <p class="text-xs font-semibold text-amber-300">
                     Đang chờ xác thực email mới: {{ $currentMember->pending_email }}
                 </p>

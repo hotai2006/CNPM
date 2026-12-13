@@ -12,7 +12,7 @@
 @section('content')
 <div class="max-w-3xl mx-auto space-y-6">
     @if ($resultState === 'success')
-        <div id="payment-result-success" class="rounded-[20px] bg-[#141620] border border-emerald-500/35 p-6 sm:p-7 space-y-5">
+        <div id="payment-result-success" class="rounded-[20px] bg-[#141620] p-6 sm:p-7 space-y-5">
             <div class="space-y-1.5">
                 <span class="inline-flex rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
                     ✓ Thanh toán thành công
@@ -56,7 +56,7 @@
             </div>
         </div>
     @elseif ($resultState === 'pending')
-        <div id="payment-result-pending" class="rounded-[20px] bg-[#141620] border border-amber-500/40 p-6 sm:p-7 space-y-5">
+        <div id="payment-result-pending" class="rounded-[20px] bg-[#141620] p-6 sm:p-7 space-y-5">
             <div class="space-y-1.5">
                 <span class="inline-flex rounded-full bg-amber-500/15 px-3 py-1 text-[10px] font-bold text-amber-300 uppercase tracking-wider">
                     ⏳ Chờ xác nhận từ cổng
@@ -101,7 +101,7 @@
             </div>
         </div>
     @else
-        <div id="payment-result-failed" class="rounded-[20px] bg-[#141620] border border-rose-500/40 p-6 sm:p-7 space-y-5">
+        <div id="payment-result-failed" class="rounded-[20px] bg-[#141620] p-6 sm:p-7 space-y-5">
             <div class="space-y-1.5">
                 <span class="inline-flex rounded-full bg-rose-500/15 px-3 py-1 text-[10px] font-bold text-rose-300 uppercase tracking-wider">
                     ✕ Thanh toán thất bại

@@ -20,8 +20,8 @@
         :expiredRedirectUrl="route('booking.seats', $order->ma_suat ?? 'SC-101')"
     />
 
-    <section id="sandbox-gateway-card" class="rounded-[18px] bg-[#141620] border border-white/[0.08] p-5 sm:p-6 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3.5">
+    <section id="sandbox-gateway-card" class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
             <div>
                 <span class="inline-flex rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
                     CGV Sandbox Payment Gateway
@@ -88,7 +88,7 @@
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.06]">
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
             <span class="text-[11px] text-slate-400">Máy chủ sẽ xác minh lại mã đơn, chữ ký và số tiền {{ \App\Support\CgvFormat::vnd($amount) }}.</span>
             <a href="{{ route('gateway.cancel', $order->ma_don) }}" class="h-9 px-4 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-slate-200 inline-flex items-center">
                 Hủy tại cổng &amp; quay về đơn

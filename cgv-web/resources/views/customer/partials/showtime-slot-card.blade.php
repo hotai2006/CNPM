@@ -8,25 +8,21 @@
     $minPrice = (int) ($st->getAttribute('min_price') ?? $st->gia_co_ban);
 @endphp
 
-<div class="rounded-2xl bg-[#141620] p-4 sm:p-5 flex flex-col justify-between gap-3.5 border {{ $isBookable ? 'border-white/[0.06] hover:border-white/[0.14]' : 'border-white/[0.04] opacity-75' }} transition-colors">
-    <div class="flex items-start justify-between gap-2">
+<div class="rounded-2xl bg-[#141620] p-5 flex flex-col justify-between gap-4 {{ $isBookable ? '' : 'opacity-75' }} transition-colors">
+    <div class="flex items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span class="inline-flex rounded-md bg-[#1B1D27] px-2 py-0.5 text-[11px] font-bold text-white">
-                {{ $st->baseFormatLabel() }}
-            </span>
+            <span class="text-xs font-bold text-white">{{ $st->baseFormatLabel() }}</span>
             @if ($audioLabel)
-                <span class="inline-flex rounded-md bg-[#E6B85C]/12 border border-[#E6B85C]/25 px-2 py-0.5 text-[10px] font-semibold text-[#E6B85C]">
-                    {{ $audioLabel }}
-                </span>
+                <span class="text-[11px] font-medium text-[#E6B85C]">· {{ $audioLabel }}</span>
             @endif
         </div>
 
         @if ($isPast || $isClosed)
-            <span class="inline-flex rounded-full bg-slate-500/15 px-2.5 py-0.5 text-[10px] font-bold text-slate-300 shrink-0">Ngừng nhận đặt</span>
+            <span class="text-[11px] font-semibold text-slate-400 shrink-0">Ngừng nhận đặt</span>
         @elseif ($isSoldOut)
-            <span class="inline-flex rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-300 shrink-0">Hết ghế</span>
+            <span class="text-[11px] font-semibold text-rose-400 shrink-0">Hết ghế</span>
         @else
-            <span class="text-[11px] text-slate-400 text-right">Còn {{ $st->available_seats }}/{{ $st->total_seats }} ghế</span>
+            <span class="text-[11px] text-slate-400 text-right shrink-0">{{ $st->phongChieu?->ten_phong }} · {{ $st->available_seats }}/{{ $st->total_seats }} ghế</span>
         @endif
     </div>
 
@@ -36,16 +32,13 @@
                 <span class="text-2xl font-extrabold tracking-tight text-white tabular-nums">{{ $st->bat_dau->format('H:i') }}</span>
                 <span class="text-xs font-medium text-slate-400 tabular-nums">~ {{ $st->ket_thuc->format('H:i') }}</span>
             </div>
-            <span class="text-[11px] text-slate-400">{{ $st->ngay_chieu->format('d/m/Y') }}</span>
+            <span class="text-[11px] text-slate-500">{{ $st->dinh_dang_chieu }}</span>
         </div>
-        <p class="text-[11px] text-slate-400 truncate">
-            {{ $st->phongChieu?->ten_phong }} · {{ $st->dinh_dang_chieu }}
-        </p>
     </div>
 
-    <div class="flex items-center justify-between gap-3 pt-1 border-t border-white/[0.05]">
+    <div class="flex items-center justify-between gap-3 pt-1">
         <span class="text-xs text-slate-400">
-            Từ <strong class="font-bold text-white tabular-nums">{{ \App\Support\CgvFormat::vnd($minPrice) }}</strong>
+            Từ <span class="font-semibold text-slate-200 tabular-nums">{{ \App\Support\CgvFormat::vnd($minPrice) }}</span>
         </span>
 
         @if ($isBookable)

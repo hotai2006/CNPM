@@ -44,7 +44,7 @@
     </form>
 
     @if (session('unverified_email'))
-        <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2 text-xs">
+        <div class="rounded-xl bg-amber-500/12 p-3.5 space-y-2 text-xs">
             <p class="text-amber-200">Tài khoản chưa xác thực OTP nên chưa thể đặt lại mật khẩu.</p>
             <form method="POST" action="{{ route('auth.verify.resend') }}">
                 @csrf
@@ -57,7 +57,7 @@
     @endif
 
     @if (! empty($sentEmail))
-        <div class="rounded-xl bg-[#1B1D27] border border-white/10 p-4 space-y-2.5 text-xs">
+        <div class="rounded-xl bg-[#1B1D27] p-4 space-y-2.5 text-xs">
             <p class="font-semibold text-white">Đã gửi liên kết tới {{ $maskedSentEmail }}</p>
             <p class="text-slate-400 leading-relaxed">
                 Nếu chưa thấy thư sau 1 phút, hãy kiểm tra mục Spam / Quảng cáo hoặc yêu cầu gửi lại liên kết mới bên dưới (sau 60 giây).

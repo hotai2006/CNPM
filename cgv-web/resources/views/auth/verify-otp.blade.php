@@ -33,7 +33,7 @@
     </div>
 
     {{-- Form Sửa Email --}}
-    <form method="POST" action="{{ route('auth.verify.change_email') }}" id="edit-email-form" class="{{ ($editEmailMode || $errors->has('new_email')) ? '' : 'hidden ' }}rounded-xl bg-[#1B1D27] p-3.5 space-y-2.5 border border-white/10">
+    <form method="POST" action="{{ route('auth.verify.change_email') }}" id="edit-email-form" class="{{ ($editEmailMode || $errors->has('new_email')) ? '' : 'hidden ' }}rounded-xl bg-[#1B1D27] p-3.5 space-y-2.5">
         @csrf
         <label for="new-email-input" class="text-xs font-medium text-slate-300 block">Nhập email chính xác để nhận mã mới</label>
         <div class="flex flex-col sm:flex-row gap-2">
@@ -74,7 +74,7 @@
         </div>
 
         @error('otp')
-            <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-200 leading-relaxed">
+            <div class="rounded-xl bg-rose-500/12 p-3 text-xs text-rose-200 leading-relaxed">
                 {{ $message }}
             </div>
         @enderror

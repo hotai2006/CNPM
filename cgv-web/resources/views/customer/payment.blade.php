@@ -38,20 +38,21 @@
     @endif
 
     @if (! empty($holdOrder?->ly_do_cong))
-        <div id="gateway-cancel-banner" role="status" class="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <div id="gateway-cancel-banner" role="status" class="rounded-2xl bg-amber-500/12 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>{{ $holdOrder->ly_do_cong }}</span>
             <span class="font-bold text-white">Đơn {{ $holdOrder->ma_don }} · Tiếp tục chọn phương thức bên dưới</span>
         </div>
     @endif
 
     {{-- GH06: Kiểm tra đầy đủ thông tin trước khi thanh toán --}}
-    <section id="checkout-review-card" class="rounded-[18px] bg-[#141620] p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex rounded-full bg-[#D92D43]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6B7D] uppercase">
+    <section id="checkout-review-card" class="rounded-[18px] bg-[#141620] p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-[10px] font-bold tracking-[0.12em] text-[#FF6B7D] uppercase">
                     Kiểm tra trước khi trả
                 </span>
-                <span class="text-xs text-slate-400">Mã đơn giữ chỗ: <strong class="text-white">{{ $holdOrder->ma_don ?? 'Đang tạo' }}</strong></span>
+                <span class="text-slate-600">·</span>
+                <span class="text-slate-400">Mã đơn: <strong class="text-white">{{ $holdOrder->ma_don ?? 'Đang tạo' }}</strong></span>
             </div>
             @if (! empty($holdOrder?->han_giu_cho))
                 <span class="text-[11px] text-[#E6B85C] font-medium">
@@ -60,29 +61,29 @@
             @endif
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div class="space-y-1">
                 <span class="text-[10px] uppercase tracking-wider text-slate-400">Phim &amp; Nhãn tuổi</span>
                 <p class="font-bold text-white">{{ $movie?->ten_phim }}</p>
-                <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie?->nhan_do_tuoi ?? 'P') }}">
-                    {{ $movie?->nhan_do_tuoi }}
-                </span>
-                <span class="text-[11px] text-slate-300 ml-1">{{ $showtime->dinh_dang_chieu }}</span>
+                <p class="text-[11px] text-slate-300">
+                    <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie?->nhan_do_tuoi ?? 'P') }}">{{ $movie?->nhan_do_tuoi }}</span>
+                    <span class="ml-1">{{ $showtime->dinh_dang_chieu }}</span>
+                </p>
             </div>
 
-            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+            <div class="space-y-1">
                 <span class="text-[10px] uppercase tracking-wider text-slate-400">Rạp &amp; Phòng chiếu</span>
                 <p class="font-bold text-white">{{ $cinema?->ten_rap }}</p>
                 <p class="text-[11px] text-slate-300">{{ $room?->ten_phong }} · {{ $showtime->ngay_chieu->format('d/m/Y') }} · {{ $showtime->bat_dau->format('H:i') }} ~ {{ $showtime->ket_thuc->format('H:i') }}</p>
             </div>
 
-            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+            <div class="space-y-1">
                 <span class="text-[10px] uppercase tracking-wider text-slate-400">Ghế &amp; Email nhận vé</span>
                 <p class="font-bold text-white">Ghế: {{ implode(', ', $summary['seats']) }}</p>
                 <p class="text-[11px] text-slate-300">Email nhận vé: <strong class="text-white">{{ $deliveryEmail ?: '—' }}</strong></p>
             </div>
 
-            <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
+            <div class="space-y-1">
                 <span class="text-[10px] uppercase tracking-wider text-slate-400">Chi tiết tổng tiền</span>
                 <p class="text-[11px] text-slate-300">Vé: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($summary['ticketSubtotal']) }}</strong> · Combo: <strong class="text-white">{{ \App\Support\CgvFormat::vnd($summary['comboSubtotal']) }}</strong></p>
                 <p class="text-[11px] text-emerald-400">Giảm giá: <strong id="review-discount">{{ $summary['discount'] > 0 ? '-'.\App\Support\CgvFormat::vnd($summary['discount']) : '0 đ' }}</strong></p>
@@ -118,7 +119,7 @@
 
                 {{-- Card Panel --}}
                 @if ($siteSettings['payCardEnabled'] ?? true)
-                <div id="payment-card-area" class="border-t border-white/[0.06] pt-5 space-y-4 {{ $activeMethod === 'ATM / Visa / Mastercard' ? '' : 'hidden' }}">
+                <div id="payment-card-area" class="pt-4 space-y-4 {{ $activeMethod === 'ATM / Visa / Mastercard' ? '' : 'hidden' }}">
                     <h3 class="text-sm font-bold text-white">Thông tin thẻ thanh toán</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="space-y-1.5">
@@ -134,7 +135,7 @@
                 @endif
 
                 {{-- PayOS VietQR Panel --}}
-                <div id="payment-qr-area" class="border-t border-white/[0.06] pt-5 flex flex-col sm:flex-row items-center gap-6 {{ $activeMethod === 'ATM / Visa / Mastercard' ? 'hidden' : '' }}">
+                <div id="payment-qr-area" class="pt-4 flex flex-col sm:flex-row items-center gap-6 {{ $activeMethod === 'ATM / Visa / Mastercard' ? 'hidden' : '' }}">
                     <div class="flex flex-col items-center gap-2 shrink-0">
                         <div id="payos-qr-svg-wrap" class="rounded-xl bg-white p-2.5 w-[176px] h-[176px] flex items-center justify-center [&_svg]:w-full [&_svg]:h-full">
                             @if ($payosOk && ! empty($payosData['qrSvg']))
@@ -209,8 +210,8 @@
                 </div>
 
                 {{-- Waiting Banner & Sandbox Gateway Trigger (TT01-TT03) --}}
-                <div class="border-t border-white/[0.06] pt-4 space-y-3">
-                    <div class="rounded-xl bg-[#11131B] border border-white/[0.06] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="pt-3 space-y-3">
+                    <div class="rounded-xl bg-[#1B1D27] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-0.5 text-xs">
                             <p class="font-bold text-white">Cổng thanh toán thử nghiệm (Sandbox)</p>
                             <p class="text-[11px] text-slate-400">

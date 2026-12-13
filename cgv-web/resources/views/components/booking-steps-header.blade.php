@@ -22,7 +22,7 @@
 <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl sm:text-[28px] font-bold tracking-tight text-white">{{ $title }}</h1>
-        <div class="rounded-full bg-[#1B1D27] px-4 py-1.5 text-xs font-semibold text-slate-300 tabular-nums border border-white/[0.06]">
+        <div class="rounded-full bg-[#1B1D27] px-4 py-1.5 text-xs font-semibold text-slate-300 tabular-nums">
             @if ($hasHold && $expiresAt)
                 Giữ ghế còn
                 <span

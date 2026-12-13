@@ -39,7 +39,7 @@
                     {{ \App\Support\CgvFormat::ageDescription($movie->nhan_do_tuoi) }}
                 </span>
                 @if ($movie->trang_thai === 'Sắp chiếu')
-                    <span class="inline-flex rounded-full bg-amber-500/20 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 uppercase">
+                    <span class="inline-flex rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 uppercase">
                         Sắp chiếu
                     </span>
                 @endif
@@ -79,7 +79,7 @@
 @section('content')
 <div class="space-y-6">
     @if (! empty($dateNotice))
-        <div role="status" class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-200">
+        <div role="status" class="rounded-xl bg-amber-500/12 px-4 py-3 text-xs text-amber-200">
             {{ $dateNotice }}
         </div>
     @endif
@@ -133,7 +133,7 @@
                                 data-date-chip="{{ $d['key'] }}"
                                 aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                                 onclick="window.cgvSelectMovieDate('{{ $d['key'] }}')"
-                                class="shrink-0 min-w-[92px] sm:min-w-[104px] rounded-xl px-3 py-2 text-left transition-all cursor-pointer border {{ $isSelected ? 'bg-[#D92D43] border-[#D92D43] text-white shadow-md shadow-[#D92D43]/25' : 'bg-[#141620] border-white/[0.05] text-slate-300 hover:bg-[#1B1D27] hover:text-white' }}"
+                                class="shrink-0 min-w-[92px] sm:min-w-[104px] rounded-xl px-3 py-2 text-left transition-all cursor-pointer {{ $isSelected ? 'bg-[#D92D43] text-white shadow-md shadow-[#D92D43]/25' : 'bg-[#141620] text-slate-300 hover:bg-[#1B1D27] hover:text-white' }}"
                             >
                                 <span class="block text-[10px] font-semibold tracking-wide {{ $isSelected ? 'text-rose-100' : ($d['isToday'] ? 'text-[#E6B85C]' : 'text-slate-400') }}">
                                     {{ $d['isToday'] ? 'Hôm nay · '.$d['weekday'] : $d['weekday'] }}
@@ -153,7 +153,7 @@
                             data-date-chip="{{ $isOutsideSevenDays ? $selectedDate : '' }}"
                             aria-pressed="{{ $isOutsideSevenDays ? 'true' : 'false' }}"
                             onclick="if (this.dataset.dateChip) window.cgvSelectMovieDate(this.dataset.dateChip)"
-                            class="{{ $isOutsideSevenDays ? '' : 'hidden ' }}shrink-0 min-w-[104px] rounded-xl px-3 py-2 text-left transition-all cursor-pointer border bg-[#D92D43] border-[#D92D43] text-white shadow-md shadow-[#D92D43]/25"
+                            class="{{ $isOutsideSevenDays ? '' : 'hidden ' }}shrink-0 min-w-[104px] rounded-xl px-3 py-2 text-left transition-all cursor-pointer bg-[#D92D43] text-white shadow-md shadow-[#D92D43]/25"
                         >
                             <span id="outside-chip-weekday" class="block text-[10px] font-semibold text-rose-100">{{ $selWeekday }}</span>
                             <span id="outside-chip-short" class="mt-0.5 block text-xs font-extrabold tabular-nums">{{ $selCarbon->format('d/m') }}</span>
@@ -164,7 +164,7 @@
                         <x-icon name="chevron-right" class="size-4" />
                     </button>
 
-                    <button type="button" id="toggle-custom-date-btn" aria-expanded="false" aria-controls="movie-custom-date-popover" class="h-9 px-3 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer border border-white/[0.06]">
+                    <button type="button" id="toggle-custom-date-btn" aria-expanded="false" aria-controls="movie-custom-date-popover" class="h-9 px-3 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
                         <x-icon name="calendar" class="size-3.5 text-[#E6B85C]" />
                         <span class="hidden sm:inline">Xem lịch khác</span>
                         <span class="sm:hidden">Lịch khác</span>
@@ -172,7 +172,7 @@
                 </div>
 
                 {{-- Bộ chọn ngày ngoài dải 7 ngày (NG06: khóa ngày quá khứ bằng min=today) --}}
-                <div id="movie-custom-date-popover" role="dialog" aria-label="Chọn ngày xem phim khác" class="hidden mt-3 rounded-2xl bg-[#1B1D27] p-4 border border-white/10 space-y-3">
+                <div id="movie-custom-date-popover" role="dialog" aria-label="Chọn ngày xem phim khác" class="hidden mt-3 rounded-2xl bg-[#1B1D27] p-4 shadow-xl space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-bold text-white">Chọn ngày ngoài dải 7 ngày</span>
                         <button type="button" id="close-custom-date-btn" aria-label="Đóng chọn lịch khác" class="text-xs text-slate-400 hover:text-white cursor-pointer">
@@ -187,7 +187,7 @@
                             type="date"
                             min="{{ $todayYmd }}"
                             value="{{ $selectedDate >= $todayYmd ? $selectedDate : $todayYmd }}"
-                            class="h-9 px-3 rounded-xl bg-[#141620] text-white text-xs border border-white/10 outline-none"
+                            class="h-9 px-3 rounded-xl bg-[#141620] text-white text-xs outline-none"
                         />
                         <button type="button" id="apply-custom-date-btn" class="h-9 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
                             Xem ngày này
@@ -199,7 +199,7 @@
                             <p class="text-[11px] text-slate-400">Ngày đã mở bán xa hơn tại {{ $selectedCinema }}:</p>
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach ($beyondSevenDaysDates as $fd)
-                                    <button type="button" onclick="window.cgvSelectMovieDate('{{ $fd['key'] }}')" class="h-7 px-3 rounded-lg bg-[#141620] hover:bg-[#242733] text-xs font-semibold text-emerald-300 border border-emerald-500/25 cursor-pointer">
+                                    <button type="button" onclick="window.cgvSelectMovieDate('{{ $fd['key'] }}')" class="h-7 px-3 rounded-lg bg-[#141620] hover:bg-[#242733] text-xs font-semibold text-emerald-300 cursor-pointer">
                                         {{ $fd['label'] }}
                                     </button>
                                 @endforeach
@@ -222,8 +222,6 @@
         </p>
     </section>
 </div>
-
-<x-trailer-modal />
 @endsection
 
 @push('scripts')
@@ -254,11 +252,9 @@
             if (active) matchedInSeven = true;
             chip.setAttribute('aria-pressed', active ? 'true' : 'false');
             chip.classList.toggle('bg-[#D92D43]', active);
-            chip.classList.toggle('border-[#D92D43]', active);
             chip.classList.toggle('text-white', active);
             chip.classList.toggle('shadow-md', active);
             chip.classList.toggle('bg-[#141620]', !active);
-            chip.classList.toggle('border-white/[0.05]', !active);
             chip.classList.toggle('text-slate-300', !active);
         });
 
