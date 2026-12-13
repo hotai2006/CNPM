@@ -351,12 +351,9 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_0.6fr] gap-2 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-[1.4fr_0.8fr] gap-2 pt-1">
                 <button type="submit" name="action" value="save_movie" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
                     Lưu phim
-                </button>
-                <button type="submit" name="action" value="add_movie" class="h-10 rounded-xl bg-[#141620] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">
-                    + Tạo phim
                 </button>
                 <button type="submit" name="action" value="delete_movie" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                     Xóa

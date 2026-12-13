@@ -79,10 +79,6 @@
                                 <x-icon name="user" class="size-3.5 text-slate-400" />
                                 Hồ sơ hội viên
                             </button>
-                            <a href="{{ route('tickets.index') }}" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
-                                <x-icon name="ticket" class="size-3.5 text-slate-400" />
-                                Vé của tôi
-                            </a>
                             <a href="{{ route('admin.movies') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
                                 <span>Quản trị hệ thống</span>
                                 <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />

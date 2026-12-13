@@ -69,24 +69,6 @@
                 </div>
             </div>
 
-            @if ($activeCinema ?? null)
-            <form method="POST" action="{{ route('admin.rooms.post') }}" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-                @csrf
-                <h2 class="text-sm font-bold text-[#141620]">Quản lý cụm rạp ({{ $activeCinema->ma_rap }})</h2>
-                <input type="hidden" name="ma_rap" value="{{ $activeCinema->ma_rap }}" />
-                <input name="ten_rap" value="{{ $activeCinema->ten_rap }}" placeholder="Tên rạp CGV..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input name="thanh_pho" value="{{ $activeCinema->thanh_pho }}" placeholder="Thành phố" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                    <input name="phu_thu_rap" type="number" value="{{ (int) $activeCinema->phu_thu_rap }}" placeholder="Phụ thu rạp (đ)" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                </div>
-                <input name="dia_chi" value="{{ $activeCinema->dia_chi }}" placeholder="Địa chỉ rạp..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    <button type="submit" name="action" value="save_cinema" class="h-9 rounded-xl bg-[#141620] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Lưu rạp</button>
-                    <button type="submit" name="action" value="add_cinema" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Tạo rạp mới</button>
-                </div>
-            </form>
-            @endif
-
             @if ($room)
             <form method="POST" action="{{ route('admin.rooms.post') }}" class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 @csrf
@@ -200,16 +182,7 @@
                 @endforeach
             </form>
 
-            <p class="text-[11px] text-slate-400">Chọn cọ loại ghế phía trên rồi nhấp vào từng ghế để cập nhật ngay vào CSDL.</p>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <a href="{{ route('admin.rooms', ['room' => $room->ma_phong, 'cinema' => $cinemaFilter]) }}" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold inline-flex items-center justify-center">
-                    Đồng bộ &amp; kiểm tra sơ đồ
-                </a>
-                <button type="button" id="quick-maint-brush-btn" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
-                    Khóa ghế bảo trì
-                </button>
-            </div>
+            <p class="text-[11px] text-slate-400">Chọn cọ loại ghế phía trên rồi nhấp vào từng ghế (hoặc chữ cái hàng) để cập nhật ngay vào CSDL.</p>
 
             <form method="POST" action="{{ route('admin.rooms.post') }}" class="pt-2 space-y-2">
                 @csrf
@@ -262,9 +235,10 @@
                         <input name="ten_rap" value="{{ $cn->ten_rap }}" class="h-9 px-2.5 bg-white rounded-lg text-xs font-semibold outline-none" />
                         <input name="thanh_pho" value="{{ $cn->thanh_pho }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[1.4fr_0.7fr_auto_auto] gap-2 items-center">
-                        <input name="dia_chi" value="{{ $cn->dia_chi }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
-                        <input name="so_dien_thoai" value="{{ $cn->so_dien_thoai }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                    <div class="grid grid-cols-1 sm:grid-cols-[1.25fr_0.65fr_0.6fr_auto_auto] gap-2 items-center">
+                        <input name="dia_chi" value="{{ $cn->dia_chi }}" placeholder="Địa chỉ rạp" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                        <input name="so_dien_thoai" value="{{ $cn->so_dien_thoai }}" placeholder="Hotline" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                        <input name="phu_thu_rap" type="number" value="{{ (int) $cn->phu_thu_rap }}" placeholder="Phụ thu (đ)" title="Phụ thu rạp (đ)" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none tabular-nums" />
                         <button type="submit" name="action" value="save_cinema" class="h-9 px-3.5 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu</button>
                         <button type="submit" name="action" value="delete_cinema" class="h-9 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>
                     </div>
@@ -296,10 +270,6 @@
         });
     }
     brushBtns.forEach((b) => b.addEventListener('click', () => selectBrush(b.dataset.brushBtn)));
-    document.getElementById('quick-maint-brush-btn')?.addEventListener('click', () => {
-        selectBrush('maintenance');
-        window.cgvToast('Đã bật chế độ Khóa ghế bảo trì — click ghế để khóa/mở.', 'info');
-    });
     window.cgvPaintRow = function (rowLetter) {
         document.getElementById('paint-seat-code-input').value = rowLetter;
         document.getElementById('paint-seat-form').submit();

@@ -97,23 +97,14 @@
                     <p class="text-xs font-semibold text-[#1B2030]">{{ $titleText }}</p>
                     @if ($hasManagerPerm)
                         <span class="hidden sm:inline text-slate-300">·</span>
-                        <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
-                            {{ $mode === 'ops' ? 'Không gian quản trị ↗' : 'Không gian vận hành ↗' }}
-                        </a>
-                        <span class="hidden sm:inline text-slate-300">·</span>
                         <a href="{{ route('home') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
                             Trang khách hàng ↗
-                        </a>
-                    @elseif ($hasReportPerm)
-                        <span class="hidden sm:inline text-slate-300">·</span>
-                        <a href="{{ $mode === 'ops' ? route('admin.reports') : route('ops.overview') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
-                            {{ $mode === 'ops' ? 'Báo cáo đối soát ↗' : 'Không gian vận hành ↗' }}
                         </a>
                     @endif
                 </div>
 
                 <div class="flex items-center gap-3 sm:gap-5 shrink-0">
-                    <span class="hidden sm:inline text-xs font-medium text-slate-500">30 / 11 / 2026</span>
+                    <span class="hidden sm:inline text-xs font-medium text-slate-500">{{ now('Asia/Ho_Chi_Minh')->format('d / m / Y') }}</span>
                     @if ($hasManagerPerm)
                         <a href="{{ route('admin.notifications') }}" title="Xem thông báo & trạng thái hệ thống" class="relative p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 {{ request()->routeIs('admin.notifications') ? 'bg-[#FFF1F3] text-[#D92D43]' : '' }}">
                             <x-icon name="bell" class="size-4" />
@@ -125,22 +116,7 @@
                             <p class="text-xs font-bold text-[#141620]">{{ $staffName ?? 'Nhân viên CGV' }}</p>
                             <p class="text-[10px] text-slate-400">{{ $staffSub ?? 'Vận hành rạp' }}</p>
                         </button>
-                        <div id="cgv-staff-dropdown" data-cgv-dropdown-menu class="hidden absolute right-0 mt-1.5 w-48 rounded-xl bg-white p-1.5 shadow-xl z-50 text-xs">
-                            @if ($hasManagerPerm)
-                                <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
-                                    <span>{{ $mode === 'ops' ? 'Chuyển Quản trị' : 'Chuyển Vận hành' }}</span>
-                                    <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                                </a>
-                                <a href="{{ route('home') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
-                                    <span>Trang khách hàng</span>
-                                    <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                                </a>
-                            @elseif ($hasReportPerm)
-                                <a href="{{ $mode === 'ops' ? route('admin.reports') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
-                                    <span>{{ $mode === 'ops' ? 'Xem Báo cáo' : 'Chuyển Vận hành' }}</span>
-                                    <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                                </a>
-                            @endif
+                        <div id="cgv-staff-dropdown" data-cgv-dropdown-menu class="hidden absolute right-0 mt-1.5 w-40 rounded-xl bg-white p-1.5 shadow-xl z-50 text-xs">
                             <form method="POST" action="{{ route('auth.logout') }}">
                                 @csrf
                                 <button type="submit" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-[#D92D43] hover:bg-rose-50 cursor-pointer">
