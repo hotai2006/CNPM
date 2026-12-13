@@ -141,7 +141,7 @@
                             </a>
                         @endif
 
-                        <div id="explore-filter-popover" data-cgv-popover-panel role="dialog" aria-label="Bộ lọc phim" class="hidden fixed inset-x-4 top-28 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80 rounded-2xl bg-[#1B1D27] p-4 text-white shadow-2xl space-y-4 z-40">
+                        <div id="explore-filter-popover" data-cgv-popover-panel role="dialog" aria-label="Bộ lọc phim" class="hidden fixed inset-x-4 top-24 max-h-[75vh] overflow-y-auto sm:max-h-none sm:overflow-visible sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80 rounded-2xl bg-[#1B1D27] p-4 text-white shadow-2xl space-y-4 z-40">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-xs font-bold text-white">Bộ lọc phim</span>
                                 <div class="flex items-center gap-3">

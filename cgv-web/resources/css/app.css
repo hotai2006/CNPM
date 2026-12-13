@@ -88,6 +88,8 @@
     background-color: var(--background);
     color: var(--foreground);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    max-width: 100%;
+    overflow-x: clip;
   }
 }
 

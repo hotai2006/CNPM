@@ -39,19 +39,19 @@
         </div>
 
         <form method="GET" action="{{ route('ops.pos') }}" class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            <select name="cinema" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <select name="cinema" onchange="this.form.submit()" class="h-10 w-full sm:w-auto max-w-full min-w-0 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
                 <option value="ALL" @selected(($cinemaFilter ?? 'ALL') === 'ALL')>Tất cả rạp</option>
                 @foreach ($cinemas ?? [] as $rap)
                     <option value="{{ $rap->ma_rap }}" @selected(($cinemaFilter ?? 'ALL') === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
                 @endforeach
             </select>
-            <select name="date" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+            <select name="date" onchange="this.form.submit()" class="h-10 w-full sm:w-auto max-w-full min-w-0 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
                 <option value="ALL" @selected(($selectedDate ?? 'ALL') === 'ALL')>Tất cả ngày chiếu</option>
                 @foreach ($dateOptions ?? [] as $dYmd)
                     <option value="{{ $dYmd }}" @selected(($selectedDate ?? 'ALL') === $dYmd)>Ngày: {{ \Carbon\Carbon::parse($dYmd)->format('d/m/Y') }}</option>
                 @endforeach
             </select>
-            <div class="relative flex-1 sm:w-56">
+            <div class="relative w-full sm:w-56">
                 <input name="q" value="{{ $search }}" placeholder="Tìm tên phim / mã suất" class="w-full h-10 px-3 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
                 <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#141620] cursor-pointer">
                     <x-icon name="search" class="size-3.5" />
@@ -237,8 +237,8 @@
             <div class="space-y-1.5">
                 <span class="text-[11px] font-medium text-slate-500">Mã voucher (tùy chọn)</span>
                 <div class="flex gap-2">
-                    <input id="pos-voucher-input" name="voucher_code" placeholder="Nhập mã" class="flex-1 h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                    <button type="button" id="pos-apply-voucher" class="h-9 px-3 rounded-lg bg-[#F2F4F8] hover:bg-[#e4e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                    <input id="pos-voucher-input" name="voucher_code" placeholder="Nhập mã" class="flex-1 min-w-0 h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <button type="button" id="pos-apply-voucher" class="h-9 px-3 shrink-0 rounded-lg bg-[#F2F4F8] hover:bg-[#e4e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                         Áp dụng
                     </button>
                 </div>
@@ -264,7 +264,7 @@
                 <span id="pos-grand-total" class="text-2xl font-extrabold tracking-tight text-[#141620] tabular-nums">89.000 đ</span>
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div class="space-y-1">
                     <span class="text-[10px] font-medium text-slate-500">Khách đưa</span>
                     <input id="pos-cash-received" type="number" value="500000" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs font-semibold outline-none" />

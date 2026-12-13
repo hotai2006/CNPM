@@ -563,3 +563,22 @@ window.cgvBindPayosWorkspace = function ({
     }
   });
 };
+
+// Toggle hiện / ẩn mật khẩu cho tất cả nút [data-password-toggle]
+document.addEventListener('click', (e) => {
+  const btn = e.target?.closest?.('[data-password-toggle]');
+  if (!btn) return;
+
+  const targetId = btn.getAttribute('data-password-toggle');
+  const input = targetId
+    ? document.getElementById(targetId)
+    : btn.parentElement?.querySelector('input');
+  if (!input) return;
+
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+  btn.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+  btn.querySelector('[data-eye-open]')?.classList.toggle('hidden', show);
+  btn.querySelector('[data-eye-closed]')?.classList.toggle('hidden', !show);
+});

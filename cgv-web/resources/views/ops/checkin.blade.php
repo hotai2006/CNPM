@@ -28,7 +28,7 @@
                 <input name="scan_code" value="{{ $lastResult['code'] ?? '' }}" placeholder="Quét hoặc nhập mã QR từng ghế... (VD: VE-88412, VE-88412-D5)" class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
                 <x-icon name="search" class="size-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
             </div>
-            <select name="showtime_id" aria-label="Suất kiểm soát" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer sm:w-64">
+            <select name="showtime_id" aria-label="Suất kiểm soát" class="h-10 w-full sm:w-64 max-w-full min-w-0 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
                 <option value="ALL" {{ ($expectedShowtimeId ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Suất kiểm soát: Tất cả suất</option>
                 @foreach ($showtimesList ?? [] as $scOpt)
                     <option value="{{ $scOpt->ma_suat }}" {{ ($expectedShowtimeId ?? 'ALL') === $scOpt->ma_suat ? 'selected' : '' }}>
@@ -135,14 +135,15 @@
         @endif
     </div>
 
-    <div class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
-        <div class="flex items-center justify-between gap-3">
+    <div class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <h2 class="text-base font-bold text-[#141620]">Lịch sử soát vé gần đây</h2>
             <button type="button" onclick="window.cgvOpenModal('cgv-age-rule-modal')" class="text-xs font-medium text-[#141620] hover:text-[#D92D43] cursor-pointer">
                 Quy định nhãn độ tuổi
             </button>
         </div>
 
+        <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[600px]">
             <thead>
                 <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -169,16 +170,17 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 
-    <a href="{{ route('ops.checkin', ['stage' => 'pending']) }}" class="w-48 h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs inline-flex items-center justify-center">
+    <a href="{{ route('ops.checkin', ['stage' => 'pending']) }}" class="w-full sm:w-48 h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs inline-flex items-center justify-center">
         Làm mới
     </a>
 </div>
 
 <div id="cgv-age-rule-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/45">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
+    <div class="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
         <div class="flex items-start justify-between">
             <div>
                 <h3 class="text-base font-bold">Quy định nhãn độ tuổi rạp chiếu phim</h3>

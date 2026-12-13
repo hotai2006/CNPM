@@ -40,21 +40,14 @@
 
         <div class="space-y-1.5">
             <label for="login-password-input" class="text-xs font-medium text-slate-300 block">Mật khẩu</label>
-            <div class="relative">
-                <input
-                    id="login-password-input"
-                    type="password"
-                    name="password"
-                    autocomplete="current-password"
-                    value=""
-                    placeholder="Nhập mật khẩu"
-                    class="w-full h-11 px-3.5 pr-10 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/50"
-                />
-                <button type="button" id="toggle-login-pw" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer">
-                    <span id="icon-eye"><x-icon name="eye" class="size-4" /></span>
-                    <span id="icon-eye-off" class="hidden"><x-icon name="eye-off" class="size-4" /></span>
-                </button>
-            </div>
+            <x-password-input
+                id="login-password-input"
+                name="password"
+                buttonId="toggle-login-pw"
+                autocomplete="current-password"
+                placeholder="Nhập mật khẩu"
+                inputClass="w-full h-11 px-3.5 pr-10 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/50"
+            />
             @error('password')
                 <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
             @enderror
@@ -99,17 +92,3 @@
     </p>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.getElementById('toggle-login-pw')?.addEventListener('click', () => {
-        const inp = document.getElementById('login-password-input');
-        const eye = document.getElementById('icon-eye');
-        const eyeOff = document.getElementById('icon-eye-off');
-        const show = inp.type === 'password';
-        inp.type = show ? 'text' : 'password';
-        eye.classList.toggle('hidden', show);
-        eyeOff.classList.toggle('hidden', !show);
-    });
-</script>
-@endpush

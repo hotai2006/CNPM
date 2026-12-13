@@ -18,7 +18,7 @@
                 <p class="text-xs text-slate-500 mt-0.5">Điều chỉnh giao diện trang chủ, trang ưu đãi, cổng thanh toán và toàn bộ tham số vận hành.</p>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <button type="submit" name="action" value="reset_settings" class="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 shadow-xs text-[#141620] font-semibold text-xs cursor-pointer">
                     Khôi phục mặc định
                 </button>
@@ -33,7 +33,7 @@
             <div class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h2 class="text-base font-bold text-[#141620]">Trang chủ &amp; Thương hiệu</h2>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Nhãn phụ logo</label>
                         <input name="settings[BRAND_SUBTITLE]" value="{{ $p('BRAND_SUBTITLE', 'CINEMAS') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -82,7 +82,7 @@
                     <input name="settings[FOOTER_TAGLINE]" value="{{ $p('FOOTER_TAGLINE', 'Điện ảnh kết nối mọi cảm xúc.') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Tổng đài Hotline</label>
                         <input name="settings[HOTLINE]" value="{{ $p('HOTLINE', '1900 6017') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -98,7 +98,7 @@
             <div class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h2 class="text-base font-bold text-[#141620]">Trang Ưu đãi &amp; Tích điểm</h2>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Dòng dẫn banner (/promotions)</label>
                         <input name="settings[PROMO_BANNER_EYEBROW]" value="{{ $p('PROMO_BANNER_EYEBROW', 'THÊM ƯU ĐÃI. THÊM TRẢI NGHIỆM.') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -109,7 +109,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Tiêu đề banner Ưu đãi</label>
                         <input name="settings[PROMO_BANNER_TITLE]" value="{{ $p('PROMO_BANNER_TITLE', 'Một tấm vé. Nhiều đặc quyền.') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -120,7 +120,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">VNĐ = 1 điểm</label>
                         <input name="settings[LOYALTY_VND_PER_POINT]" value="{{ $p('LOYALTY_VND_PER_POINT', '10000') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
@@ -135,7 +135,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Ngưỡng chi tiêu Gold (VNĐ)</label>
                         <input name="settings[NGUONG_GOLD]" value="{{ $p('NGUONG_GOLD', '4000000') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
@@ -151,7 +151,7 @@
             <div class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h2 class="text-base font-bold text-[#141620]">Quy định đặt vé, lịch chiếu &amp; hoàn vé</h2>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Thời gian giữ ghế (phút)</label>
                         <input name="settings[THOI_GIAN_GIU_GHE]" value="{{ $p('THOI_GIAN_GIU_GHE', '10') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
@@ -162,7 +162,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Khoảng dọn phòng RB1 (phút)</label>
                         <input name="settings[KHOANG_DON_PHONG]" value="{{ $p('KHOANG_DON_PHONG', '15') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
@@ -173,7 +173,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Hoàn vé tối thiểu trước (giờ)</label>
                         <input name="settings[GIO_HOAN_TOI_THIEU]" value="{{ $p('GIO_HOAN_TOI_THIEU', '2') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
@@ -187,7 +187,7 @@
 
             {{-- Card 4: Kênh bán & Cổng thanh toán --}}
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-bold text-[#141620]">Cổng thanh toán &amp; Kênh bán vé</h2>
                     <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ !empty($payosStatus['configured']) ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF4E4] text-[#A86512]' }}">
                         {{ !empty($payosStatus['configured']) ? 'payOS Đã kết nối' : 'payOS Demo' }}

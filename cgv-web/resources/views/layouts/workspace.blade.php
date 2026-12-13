@@ -37,14 +37,18 @@
 @endphp
 
 @section('shell')
-<div class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#F5F6F9] text-[#141620] flex flex-col lg:flex-row">
+<div class="min-h-screen lg:h-screen lg:overflow-hidden overflow-x-clip bg-[#F5F6F9] text-[#141620] flex flex-col lg:flex-row">
     {{-- Dark Left Sidebar --}}
     <aside class="lg:w-[236px] lg:h-full lg:shrink-0 lg:overflow-hidden bg-[#101117] text-white flex flex-col justify-between p-4">
         <div class="flex flex-col gap-3.5 lg:flex-1 lg:min-h-0">
-            <div class="px-1 pt-1 shrink-0">
+            <div class="px-1 pt-1 shrink-0 flex items-center justify-between gap-2">
                 <a href="{{ $workspaceHomeRoute }}">
                     <x-brand-logo :subtitle="$mode === 'ops' ? 'WORKSPACE' : 'MANAGEMENT'" />
                 </a>
+                <button type="button" onclick="window.cgvOpenModal('cgv-workspace-help-modal')" aria-label="Hướng dẫn thao tác" class="lg:hidden inline-flex items-center gap-1 rounded-lg bg-[#1A1D28] hover:bg-[#222634] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 cursor-pointer">
+                    <x-icon name="help-circle" class="size-3.5" />
+                    <span>Trợ giúp</span>
+                </button>
             </div>
 
             <div class="rounded-xl bg-[#1A1D28] p-3 space-y-0.5 shrink-0">
@@ -89,8 +93,8 @@
     {{-- Main Content Shell --}}
     <div class="flex-1 min-w-0 flex flex-col lg:h-full lg:overflow-hidden">
         <header class="shrink-0 bg-white">
-            <div class="h-14 px-5 sm:px-7 flex items-center justify-between gap-4">
-                <div class="flex items-center gap-4 sm:gap-5">
+            <div class="min-h-14 py-2 px-4 sm:px-7 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-5 min-w-0">
                     <p class="text-xs font-semibold text-[#1B2030]">{{ $titleText }}</p>
                     @if ($hasManagerPerm)
                         <span class="hidden sm:inline text-slate-300">·</span>
@@ -105,7 +109,7 @@
                     @endif
                 </div>
 
-                <div class="flex items-center gap-5">
+                <div class="flex items-center gap-3 sm:gap-5 shrink-0">
                     <span class="hidden sm:inline text-xs font-medium text-slate-500">30 / 11 / 2026</span>
                     @if ($hasManagerPerm)
                         <a href="{{ route('admin.notifications') }}" title="Xem thông báo & trạng thái hệ thống" class="relative p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 {{ request()->routeIs('admin.notifications') ? 'bg-[#FFF1F3] text-[#D92D43]' : '' }}">
@@ -144,7 +148,7 @@
         </header>
 
         <div class="cgv-main-scroll flex-1 lg:min-h-0 lg:overflow-y-auto">
-            <main class="p-5 sm:p-7 pb-24 max-w-[1320px] w-full mx-auto">
+            <main class="p-4 sm:p-7 pb-20 sm:pb-24 max-w-[1320px] w-full mx-auto">
                 @yield('content')
             </main>
         </div>
@@ -154,7 +158,7 @@
 {{-- Help Dialog --}}
 <div id="cgv-workspace-help-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/45">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
+    <div class="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
         <div class="flex items-start justify-between">
             <div>
                 <h3 class="text-base font-bold">Hướng dẫn thao tác &amp; quy định nghiệp vụ</h3>

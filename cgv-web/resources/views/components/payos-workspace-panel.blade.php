@@ -12,9 +12,9 @@
             Tạo mã QR
         </button>
     </div>
-    <div id="{{ $prefix }}-payos-result" class="hidden flex items-center gap-3">
+    <div id="{{ $prefix }}-payos-result" class="hidden flex flex-col sm:flex-row sm:items-center gap-3">
         <div id="{{ $prefix }}-payos-qr-svg" class="bg-white rounded-lg p-1.5 w-[108px] h-[108px] shrink-0 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full"></div>
-        <div class="space-y-1 text-[11px] min-w-0">
+        <div class="space-y-1 text-[11px] min-w-0 flex-1 break-words">
             <p id="{{ $prefix }}-payos-bank" class="font-bold text-[#141620] truncate"></p>
             <p id="{{ $prefix }}-payos-account" class="text-slate-600 tabular-nums"></p>
             <p id="{{ $prefix }}-payos-desc" class="text-[#D92D43] font-bold"></p>

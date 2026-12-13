@@ -12,7 +12,7 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
             <button type="button" onclick="window.cgvToast('Đã đối chiếu {{ $kpis['showtimeCount'] ?? 0 }} suất chiếu &amp; {{ ($reconciliations ?? collect())->count() }} biên bản ca.', 'info')" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 shadow-xs text-xs font-semibold cursor-pointer">
                 Đối chiếu số liệu
             </button>
@@ -27,7 +27,7 @@
         </div>
     </div>
 
-    <form method="GET" action="{{ route('admin.reports') }}" class="grid grid-cols-1 md:grid-cols-6 gap-2.5">
+    <form method="GET" action="{{ route('admin.reports') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
         <select name="cinema" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
             <option value="ALL" @selected($cinemaFilter === 'ALL')>Tất cả rạp</option>
             @foreach ($cinemas ?? [] as $rap)
@@ -52,7 +52,7 @@
     </form>
 
     {{-- 4 KPI Cards từ CSDL thực --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <p class="text-[11px] text-slate-400">Doanh thu thuần (Gross − Hoàn)</p>
             <p id="report-net-revenue" class="text-2xl font-extrabold text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($kpis['netRevenue']) }}</p>
@@ -84,7 +84,7 @@
             </div>
 
             @php $maxChart = max(1, collect($chartBars)->max('value') ?? 1); @endphp
-            <div class="grid grid-cols-4 gap-4 sm:gap-6 items-end h-[210px] pt-6 px-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 items-end auto-rows-[130px] sm:auto-rows-auto sm:h-[210px] pt-6 px-2">
                 @foreach ($chartBars as $bar)
                     @php $heightPct = max(8, round(($bar['value'] / $maxChart) * 100)); @endphp
                     <div class="flex flex-col items-center justify-end h-full gap-2 group">
@@ -119,14 +119,15 @@
 
     {{-- Reconciliation Row --}}
     <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-5 items-start">
-        <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
-            <div class="flex items-center justify-between">
+        <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-bold text-[#141620]">Đối soát doanh thu ca</h2>
                 <span class="rounded-full bg-[#FFF4E4] px-3 py-1 text-[10px] font-bold text-[#A86512]">
                     {{ $reconciliations->where('trang_thai', '!=', 'Đã phê duyệt')->count() }} ca cần kiểm tra
                 </span>
             </div>
 
+            <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[540px]">
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -223,8 +224,9 @@
 
     {{-- Tra cứu đơn chờ thanh toán / chờ đối soát cổng + Chi tiết giao dịch thực tế (VH04) --}}
     <div class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
-        <div id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+        <div id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <h2 class="text-base font-bold text-[#141620]">Chi tiết giao dịch khớp báo cáo ({{ $transactions->count() }} đơn)</h2>
+            <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[600px]">
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -250,20 +252,21 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </div>
 
         <div id="pending-order-lookup" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <h2 class="text-base font-bold text-[#141620]">Tra mã đơn chờ thanh toán / đối soát cổng</h2>
-            <form method="GET" action="{{ route('admin.reports') }}" class="flex gap-2">
+            <form method="GET" action="{{ route('admin.reports') }}" class="flex flex-col sm:flex-row gap-2">
                 <input type="hidden" name="cinema" value="{{ $cinemaFilter }}" />
                 <input type="hidden" name="shift" value="{{ $shiftFilter }}" />
                 <input type="hidden" name="channel" value="{{ $channelFilter }}" />
-                <input name="pending_q" value="{{ $pendingQuery ?? '' }}" placeholder="Nhập mã đơn (DH...) hoặc mã tra cứu cổng..." class="flex-1 h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <button type="submit" class="h-9 px-3.5 rounded-lg bg-[#141620] text-white text-xs font-semibold cursor-pointer">Tra cứu</button>
+                <input name="pending_q" value="{{ $pendingQuery ?? '' }}" placeholder="Nhập mã đơn (DH...) hoặc mã tra cứu cổng..." class="flex-1 min-w-0 h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                <button type="submit" class="h-9 px-3.5 shrink-0 rounded-lg bg-[#141620] text-white text-xs font-semibold cursor-pointer">Tra cứu</button>
             </form>
             <div class="divide-y divide-slate-100 max-h-[260px] overflow-y-auto text-xs">
                 @forelse ($pendingOrders ?? [] as $po)
-                    <div class="py-2.5 flex items-center justify-between gap-2">
+                    <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <p class="font-bold text-[#141620]">{{ $po->ma_don }} · {{ $po->ten_nguoi_giu }}</p>
                             <p class="text-[11px] text-slate-500">
@@ -282,8 +285,9 @@
         </div>
     </div>
 
-    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
         <h2 class="text-base font-bold text-[#141620]">Doanh thu &amp; tỷ lệ lấp đầy theo phòng chiếu</h2>
+        <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[540px]">
             <thead>
                 <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -313,18 +317,19 @@
                 </tr>
             </tbody>
         </table>
+        </div>
     </div>
 
     {{-- Live Orders & Refunds Management --}}
-    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-base font-bold text-[#141620]">Đơn hàng &amp; giao dịch trên web</h2>
-            <form method="GET" action="{{ route('admin.reports') }}" class="flex items-center gap-2">
+            <form method="GET" action="{{ route('admin.reports') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <input type="hidden" name="range" value="{{ $dateRange }}" />
                 <input type="hidden" name="shift" value="{{ $shiftFilter }}" />
                 <input type="hidden" name="cinema" value="{{ $cinemaFilter }}" />
-                <input name="oq" value="{{ $orderQuery ?? '' }}" placeholder="Tìm mã đơn / mã vé..." class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <select name="ostatus" onchange="this.form.submit()" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                <input name="oq" value="{{ $orderQuery ?? '' }}" placeholder="Tìm mã đơn / mã vé..." class="h-9 w-full sm:w-44 min-w-0 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                <select name="ostatus" onchange="this.form.submit()" class="h-9 w-full sm:w-auto px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                     <option value="ALL" {{ ($orderStatus ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Tất cả trạng thái</option>
                     <option value="Sắp chiếu" {{ ($orderStatus ?? '') === 'Sắp chiếu' ? 'selected' : '' }}>Sắp chiếu</option>
                     <option value="Đã sử dụng" {{ ($orderStatus ?? '') === 'Đã sử dụng' ? 'selected' : '' }}>Đã sử dụng</option>
@@ -333,6 +338,7 @@
             </form>
         </div>
 
+        <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[680px]">
             <thead>
                 <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -382,6 +388,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 @endsection

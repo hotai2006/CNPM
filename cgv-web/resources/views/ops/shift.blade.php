@@ -31,8 +31,8 @@
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <form method="GET" action="{{ route('ops.shift') }}">
-            <select name="shift" onchange="this.form.submit()" class="h-9 w-52 px-3 bg-white rounded-lg text-xs shadow-xs outline-none cursor-pointer">
+        <form method="GET" action="{{ route('ops.shift') }}" class="w-full sm:w-auto">
+            <select name="shift" onchange="this.form.submit()" class="h-9 w-full sm:w-52 px-3 bg-white rounded-lg text-xs shadow-xs outline-none cursor-pointer">
                 <option value="Tất cả ca hôm nay" @selected($shiftSelect === 'Tất cả ca hôm nay')>Tất cả ca hôm nay</option>
                 <option value="Ca tối" @selected(str_contains($shiftSelect, 'Ca tối'))>Ca tối (Từ 14:00)</option>
                 <option value="Ca sáng" @selected(str_contains($shiftSelect, 'Ca sáng'))>Ca sáng (Trước 14:00)</option>
@@ -48,7 +48,7 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div class="rounded-2xl bg-white p-4 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <p class="text-[11px] text-slate-400">Doanh thu hệ thống</p>
             <p class="text-xl font-extrabold text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($metrics['systemRevenue']) }}</p>
@@ -77,7 +77,8 @@
                     </p>
                 </div>
 
-                <table id="shift-method-breakdown" class="w-full text-left border-collapse">
+                <div class="overflow-x-auto">
+                <table id="shift-method-breakdown" class="w-full min-w-[520px] text-left border-collapse">
                     <thead>
                         <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
                             <th class="py-2 px-3 font-medium">Khoản mục</th>
@@ -101,6 +102,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
 
                 <div class="flex items-center justify-between pt-2 text-xs">
                     <span class="text-slate-500">Quỹ tiền lẻ đầu ca (tiền mặt cộng thêm)</span>
@@ -123,7 +125,8 @@
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h2 class="text-base font-bold text-[#141620]">Kiểm đếm tiền mặt</h2>
 
-                <table class="w-full text-left border-collapse">
+                <div class="overflow-x-auto">
+                <table class="w-full min-w-[300px] text-left border-collapse">
                     <thead>
                         <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
                             <th class="py-2 px-3 font-medium">Mệnh giá</th>
@@ -149,6 +152,7 @@
                         </tr>
                     </tbody>
                 </table>
+                </div>
 
                 <div class="flex items-center justify-between text-xs pt-1">
                     <span class="font-medium text-slate-500">Thực đếm</span>
@@ -192,7 +196,7 @@
 
 <div id="cgv-shift-detail-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/45">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
+    <div class="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
         <div class="flex items-start justify-between">
             <div>
                 <h3 class="text-base font-bold">Chi tiết hóa đơn {{ $isMorning ? 'ca sáng' : 'ca tối' }} ({{ $metrics['maBb'] }})</h3>

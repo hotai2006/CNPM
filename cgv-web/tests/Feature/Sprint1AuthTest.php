@@ -31,8 +31,11 @@ class Sprint1AuthTest extends TestCase
         $loginHtml = $this->get('/auth/login')->assertStatus(200)->getContent();
         $this->assertStringNotContainsString('value="0909123456"', $loginHtml);
         $this->assertStringNotContainsString('value="cgv2026demo"', $loginHtml);
+        $this->assertStringContainsString('data-password-toggle="login-password-input"', $loginHtml);
 
-        $this->get('/auth/register')->assertStatus(200);
+        $registerHtml = $this->get('/auth/register')->assertStatus(200)->getContent();
+        $this->assertStringContainsString('data-password-toggle="reg-password-input"', $registerHtml);
+        $this->assertStringContainsString('data-password-toggle="reg-password-confirm-input"', $registerHtml);
         $this->get('/auth/forgot-password')->assertStatus(200);
     }
 

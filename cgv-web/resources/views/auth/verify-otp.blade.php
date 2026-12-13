@@ -36,9 +36,9 @@
     <form method="POST" action="{{ route('auth.verify.change_email') }}" id="edit-email-form" class="{{ ($editEmailMode || $errors->has('new_email')) ? '' : 'hidden ' }}rounded-xl bg-[#1B1D27] p-3.5 space-y-2.5 border border-white/10">
         @csrf
         <label for="new-email-input" class="text-xs font-medium text-slate-300 block">Nhập email chính xác để nhận mã mới</label>
-        <div class="flex gap-2">
-            <input id="new-email-input" type="email" name="new_email" value="{{ old('new_email', '') }}" placeholder="emailmoi@domain.com" class="flex-1 h-9 px-3 bg-[#141620] text-white rounded-lg text-xs outline-none" />
-            <button type="submit" class="h-9 px-3.5 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
+        <div class="flex flex-col sm:flex-row gap-2">
+            <input id="new-email-input" type="email" name="new_email" value="{{ old('new_email', '') }}" placeholder="emailmoi@domain.com" class="flex-1 min-w-0 h-9 px-3 bg-[#141620] text-white rounded-lg text-xs outline-none" />
+            <button type="submit" class="h-9 px-3.5 shrink-0 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
                 Cập nhật
             </button>
         </div>
@@ -59,7 +59,7 @@
         @csrf
         <input type="hidden" name="otp" id="otp-hidden-value" value="" />
 
-        <div class="grid grid-cols-6 gap-2.5">
+        <div class="grid grid-cols-6 gap-1.5 sm:gap-2.5">
             @for ($idx = 0; $idx < 6; $idx++)
                 <input
                     type="text"
@@ -68,7 +68,7 @@
                     value=""
                     data-otp-slot="{{ $idx }}"
                     aria-label="Chữ số OTP {{ $idx + 1 }}"
-                    class="h-12 text-center rounded-xl bg-[#1B1D27] text-white font-bold text-base outline-none focus:ring-2 focus:ring-[#D92D43]"
+                    class="h-11 sm:h-12 w-full min-w-0 text-center rounded-xl bg-[#1B1D27] text-white font-bold text-base outline-none focus:ring-2 focus:ring-[#D92D43]"
                 />
             @endfor
         </div>

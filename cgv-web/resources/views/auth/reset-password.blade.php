@@ -34,7 +34,12 @@
 
             <div class="space-y-1.5">
                 <label for="reset-password" class="text-xs font-medium text-slate-300 block">Mật khẩu mới</label>
-                <input id="reset-password" type="password" name="password" value="" placeholder="Ít nhất 8 ký tự" class="w-full h-11 px-3.5 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                <x-password-input
+                    id="reset-password"
+                    name="password"
+                    autocomplete="new-password"
+                    placeholder="Ít nhất 8 ký tự"
+                />
                 @error('password')
                     <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
                 @enderror
@@ -42,7 +47,12 @@
 
             <div class="space-y-1.5">
                 <label for="reset-password-confirm" class="text-xs font-medium text-slate-300 block">Nhập lại mật khẩu mới</label>
-                <input id="reset-password-confirm" type="password" name="password_confirmation" value="" placeholder="Nhập lại mật khẩu mới" class="w-full h-11 px-3.5 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                <x-password-input
+                    id="reset-password-confirm"
+                    name="password_confirmation"
+                    autocomplete="new-password"
+                    placeholder="Nhập lại mật khẩu mới"
+                />
             </div>
 
             <button type="submit" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-sm inline-flex items-center justify-center cursor-pointer">

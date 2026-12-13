@@ -47,7 +47,7 @@
                     <h3 class="text-sm font-bold text-[#1F7A47]">Khách đã thanh toán trực tuyến?</h3>
                     <p class="text-xs text-[#2E6F4B] mt-0.5">Quét mã phiếu F&amp;B, kiểm tra trạng thái rồi xác nhận giao bắp.</p>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                     <button type="submit" name="action" value="check_pickup" class="h-9 rounded-xl bg-white hover:bg-emerald-50/70 text-xs font-semibold text-[#141620] shadow-2xs cursor-pointer">
                         Kiểm tra phiếu
                     </button>
@@ -97,7 +97,7 @@
                 Lập hóa đơn &amp; thu tiền
             </button>
 
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button type="button" onclick="window.cgvToast(@js('Đang in phiếu F&B '.($lastFbOrder ?? 'HD-FB-2091').'...'), 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                     In phiếu F&amp;B
                 </button>
@@ -117,8 +117,9 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
-            <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+            <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h3 class="text-sm font-bold text-[#141620]">Bảng tồn kho theo ca</h3>
+                <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse min-w-[520px]">
                     <thead>
                         <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -141,6 +142,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
 
                 <div class="pt-2 space-y-2">
                     <h4 class="text-xs font-bold text-[#141620]">Biên bản kiểm kê cuối ca gần nhất</h4>
@@ -164,8 +166,8 @@
                 <form method="POST" action="{{ route('ops.concessions.stock_in') }}" class="rounded-2xl bg-white p-4 space-y-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                     @csrf
                     <h3 class="text-xs font-bold text-[#141620]">1. Nhập kho nguyên liệu trong ca</h3>
-                    <div class="grid grid-cols-2 gap-2">
-                        <select name="ma_nl" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <select name="ma_nl" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none w-full min-w-0">
                             @foreach ($inventory['materials'] as $nl)
                                 <option value="{{ $nl->ma_nl }}">{{ $nl->ma_nl }} · {{ $nl->ten_nl }}</option>
                             @endforeach
@@ -182,13 +184,13 @@
                 <form method="POST" action="{{ route('ops.concessions.recipe') }}" class="rounded-2xl bg-white p-4 space-y-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                     @csrf
                     <h3 class="text-xs font-bold text-[#141620]">2. Định lượng nguyên liệu theo combo</h3>
-                    <div class="grid grid-cols-3 gap-2">
-                        <select name="ma_combo" class="h-9 px-2 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select name="ma_combo" class="h-9 px-2 bg-[#F3F5F9] rounded-lg text-xs outline-none w-full min-w-0">
                             @foreach ($inventory['combos'] as $cb)
                                 <option value="{{ $cb->ma_combo }}">{{ $cb->ten_combo }}</option>
                             @endforeach
                         </select>
-                        <select name="ma_nl" class="h-9 px-2 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                        <select name="ma_nl" class="h-9 px-2 bg-[#F3F5F9] rounded-lg text-xs outline-none w-full min-w-0">
                             @foreach ($inventory['materials'] as $nl)
                                 <option value="{{ $nl->ma_nl }}">{{ $nl->ma_nl }} ({{ $nl->don_vi }})</option>
                             @endforeach
@@ -204,8 +206,8 @@
                 <form method="POST" action="{{ route('ops.concessions.audit') }}" class="rounded-2xl bg-white p-4 space-y-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                     @csrf
                     <h3 class="text-xs font-bold text-[#141620]">3. Kiểm kê thực tế cuối ca</h3>
-                    <div class="grid grid-cols-2 gap-2">
-                        <select name="ma_nl" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <select name="ma_nl" class="h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none w-full min-w-0">
                             @foreach ($inventory['materials'] as $nl)
                                 <option value="{{ $nl->ma_nl }}">{{ $nl->ma_nl }} · Tồn sổ {{ $nl->ton_so_cuoi_ca }}</option>
                             @endforeach

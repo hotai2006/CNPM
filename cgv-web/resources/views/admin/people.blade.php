@@ -75,7 +75,7 @@
                 <input type="hidden" name="ma_kh" value="{{ $activeMember->ma_kh }}" />
                 <h3 class="text-sm font-bold text-[#141620]">Hồ sơ hội viên đang chọn</h3>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Họ tên</label>
                         <input name="ho_ten" value="{{ $activeMember->ho_ten }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -86,7 +86,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Email</label>
                         <input name="email" value="{{ $activeMember->email }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -97,7 +97,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Hạng thẻ</label>
                         <select name="hang_the" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -122,7 +122,7 @@
                     </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <button type="submit" name="action" value="save_member" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu hồ sơ</button>
                     <button type="submit" name="action" value="recalculate_tier" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xét hạng thẻ</button>
                 </div>
@@ -172,7 +172,7 @@
                 <input type="hidden" name="ma_nv" value="{{ $activeStaff->ma_nv }}" />
                 <h3 class="text-sm font-bold text-[#141620]">Phân quyền cho {{ $activeStaff->ho_ten }}</h3>
 
-                <div class="grid grid-cols-[0.45fr_1fr] gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-[0.45fr_1fr] gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Mã NV</label>
                         <input value="{{ $activeStaff->ma_nv }}" readonly class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs font-semibold text-slate-500 outline-none" />
@@ -183,7 +183,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Nhóm chức vụ</label>
                         <select name="chuc_vu" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -202,7 +202,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Ca làm việc</label>
                         <select name="ca_lam_viec" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -249,7 +249,7 @@
                     </label>
                 </div>
 
-                <div class="grid grid-cols-[1.35fr_0.75fr_0.6fr] gap-2 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-[1.35fr_0.75fr_0.6fr] gap-2 pt-1">
                     <button type="submit" name="action" value="save_staff" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
                         Lưu nhân viên
                     </button>

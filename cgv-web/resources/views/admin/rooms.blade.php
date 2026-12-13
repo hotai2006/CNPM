@@ -75,12 +75,12 @@
                 <h2 class="text-sm font-bold text-[#141620]">Quản lý cụm rạp ({{ $activeCinema->ma_rap }})</h2>
                 <input type="hidden" name="ma_rap" value="{{ $activeCinema->ma_rap }}" />
                 <input name="ten_rap" value="{{ $activeCinema->ten_rap }}" placeholder="Tên rạp CGV..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input name="thanh_pho" value="{{ $activeCinema->thanh_pho }}" placeholder="Thành phố" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                     <input name="phu_thu_rap" type="number" value="{{ (int) $activeCinema->phu_thu_rap }}" placeholder="Phụ thu rạp (đ)" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                 </div>
                 <input name="dia_chi" value="{{ $activeCinema->dia_chi }}" placeholder="Địa chỉ rạp..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     <button type="submit" name="action" value="save_cinema" class="h-9 rounded-xl bg-[#141620] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Lưu rạp</button>
                     <button type="submit" name="action" value="add_cinema" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Tạo rạp mới</button>
                 </div>
@@ -129,7 +129,7 @@
                 </div>
                 <p class="text-[11px] text-slate-400">{{ $room->so_ghe }} ghế / {{ $room->so_hang }} hàng × {{ $room->so_cot }} cột</p>
 
-                <div class="grid grid-cols-[1.5fr_0.75fr] gap-2.5 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-[1.5fr_0.75fr] gap-2.5 pt-1">
                     <button type="submit" name="action" value="save_room" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu phòng</button>
                     <button type="button" onclick="window.cgvOpenSystemModal('delete-room', () => document.getElementById('admin-delete-room-form')?.submit())" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
                 </div>

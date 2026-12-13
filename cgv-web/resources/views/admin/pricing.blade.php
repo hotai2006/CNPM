@@ -37,7 +37,8 @@
                 </select>
             </form>
 
-            <table class="w-full text-left border-collapse">
+            <div class="overflow-x-auto">
+            <table class="w-full min-w-[560px] text-left border-collapse">
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
                         <th class="py-2 px-3 font-medium">Mã</th>
@@ -70,6 +71,7 @@
                     @endforelse
                 </tbody>
             </table>
+            </div>
         </div>
 
         @if ($activeRule)
@@ -79,7 +81,7 @@
             <p class="text-[11px] text-slate-400">Thay đổi chỉ tác động đơn mới, không làm sai lệch đơn đã thanh toán.</p>
             <input name="ma_bang_gia" value="{{ $activeRule->ma_bang_gia }}" readonly class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs font-semibold text-slate-700 outline-none" />
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Loại ghế</label>
                     <select name="loai_ghe" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -114,7 +116,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Áp dụng từ ngày</label>
                     <input type="date" name="hieu_luc_tu" value="{{ $activeRule->hieu_luc_tu?->format('Y-m-d') ?? '' }}" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -125,7 +127,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Giá cơ bản (VNĐ)</label>
                     <input name="gia_co_ban" value="{{ (int) $activeRule->gia_co_ban }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs font-semibold outline-none" />
@@ -139,7 +141,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-[1.2fr_0.8fr_0.6fr] gap-2 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_0.8fr_0.6fr] gap-2 pt-1">
                 <button type="submit" name="action" value="save_rule" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu giá vé</button>
                 <button type="submit" name="action" value="add_rule" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Thêm</button>
                 <button type="submit" name="action" value="delete_rule" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
@@ -155,7 +157,8 @@
             <input type="hidden" name="ma_combo" value="{{ $activeCombo?->ma_combo }}" />
             <h2 class="text-base font-bold text-[#141620]">Combo bắp nước</h2>
 
-            <table class="w-full text-left border-collapse">
+            <div class="overflow-x-auto">
+            <table class="w-full min-w-[420px] text-left border-collapse">
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
                         <th class="py-2 px-3 font-medium">Mã</th>
@@ -173,9 +176,10 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             @if ($activeCombo)
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Tên combo</label>
                     <input name="ten_combo" value="{{ $activeCombo->ten_combo }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -202,7 +206,7 @@
                 </div>
             </div>
 
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 @php $comboOn = $activeCombo->trang_thai === 'Đang bán'; @endphp
                 <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold {{ $comboOn ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-slate-100 text-slate-500' }}">
                     <span class="size-1.5 rounded-full bg-current"></span>
@@ -214,7 +218,7 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-[1.2fr_0.8fr_0.6fr] gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_0.8fr_0.6fr] gap-2">
                 <button type="submit" name="action" value="save_combo" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu combo</button>
                 <button type="submit" name="action" value="add_combo" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Thêm</button>
                 <button type="submit" name="action" value="delete_combo" class="h-10 rounded-xl bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>
@@ -226,7 +230,8 @@
             @csrf
             <h2 class="text-base font-bold text-[#141620]">Mã giảm giá</h2>
 
-            <table class="w-full text-left border-collapse">
+            <div class="overflow-x-auto">
+            <table class="w-full min-w-[420px] text-left border-collapse">
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
                         <th class="py-2 px-3 font-medium">Mã voucher</th>
@@ -244,9 +249,10 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             @if ($activeVoucher)
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Mã voucher</label>
                     <input name="ma_voucher" value="{{ $activeVoucher->ma_voucher }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs font-semibold outline-none" />
@@ -257,7 +263,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Tiêu đề hiển thị</label>
                     <input name="tieu_de" value="{{ $activeVoucher->tieu_de }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -268,7 +274,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Loại giảm</label>
                     <select name="loai_giam" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -282,7 +288,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Đơn vé tối thiểu (VNĐ)</label>
                     <input name="don_toi_thieu" value="{{ (int) $activeVoucher->don_toi_thieu }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
@@ -298,7 +304,7 @@
                 <textarea name="quy_tac_text" rows="2" class="w-full px-3 py-2 bg-[#F3F5F9] rounded-lg text-xs outline-none resize-none">{{ implode("\n", $activeVoucher->quy_tac ?? []) }}</textarea>
             </div>
 
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 @php $vOn = $activeVoucher->trang_thai === 'Còn hiệu lực'; @endphp
                 <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold {{ $vOn ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
                     <span class="size-1.5 rounded-full bg-current"></span>
@@ -310,7 +316,7 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-[1.2fr_0.8fr_0.6fr] gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_0.8fr_0.6fr] gap-2">
                 <button type="submit" name="action" value="save_voucher" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu voucher</button>
                 <button type="submit" name="action" value="add_voucher" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Tạo mới</button>
                 <button type="submit" name="action" value="delete_voucher" class="h-10 rounded-xl bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>

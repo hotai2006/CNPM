@@ -19,7 +19,7 @@
         </form>
     </div>
 
-    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
         <form method="GET" action="{{ route('admin.movies') }}" class="grid grid-cols-1 md:grid-cols-[1.6fr_0.7fr_0.7fr] gap-3">
             <div class="relative">
                 <input name="q" value="{{ $search }}" placeholder="Tìm tên phim hoặc mã phim..." class="w-full h-10 px-3.5 pr-9 bg-[#F3F5F9] rounded-xl text-xs outline-none" />
@@ -39,6 +39,7 @@
             </select>
         </form>
 
+        <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[650px]">
             <thead>
                 <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
@@ -78,6 +79,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-5 items-start">
@@ -85,9 +87,9 @@
         <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-bold text-[#141620]">Lập lịch chiếu</h2>
-                <form method="GET" action="{{ route('admin.movies') }}" class="flex items-center gap-2">
+                <form method="GET" action="{{ route('admin.movies') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <input type="hidden" name="movie" value="{{ $selectedMovie?->ma_phim }}" />
-                    <select name="cinema" onchange="this.form.submit()" class="h-8 px-2.5 bg-[#F3F5F9] rounded-lg text-[11px] outline-none cursor-pointer">
+                    <select name="cinema" onchange="this.form.submit()" class="h-8 max-w-full min-w-0 px-2.5 bg-[#F3F5F9] rounded-lg text-[11px] outline-none cursor-pointer">
                         <option value="ALL" @selected(($cinemaFilter ?? 'ALL') === 'ALL')>Tất cả rạp</option>
                         @foreach ($cinemas ?? [] as $rap)
                             <option value="{{ $rap->ma_rap }}" @selected(($cinemaFilter ?? 'ALL') === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
@@ -137,7 +139,7 @@
                     <input type="hidden" name="ma_suat" value="{{ $selectedSchedule->ma_suat }}" />
                 @endif
 
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Phòng chiếu (Rạp)</label>
                         <select name="sched_room" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -158,7 +160,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Định dạng suất chiếu</label>
                         <select name="sched_format" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
@@ -246,7 +248,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Thời lượng</label>
                     <input name="thoi_luong" value="{{ $selectedMovie->thoi_luong }} phút" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -261,7 +263,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Đạo diễn</label>
                     <input name="dao_dien" value="{{ $selectedMovie->dao_dien }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -349,7 +351,7 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-[1.2fr_1fr_0.6fr] gap-2 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_0.6fr] gap-2 pt-1">
                 <button type="submit" name="action" value="save_movie" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
                     Lưu phim
                 </button>

@@ -51,6 +51,10 @@
                     </button>
 
                     <div id="cgv-account-dropdown" data-cgv-dropdown-menu class="hidden absolute right-0 mt-2 w-52 rounded-xl bg-[#141620] p-1.5 shadow-2xl z-50">
+                        <button type="button" onclick="document.getElementById('cgv-account-dropdown').classList.add('hidden'); window.cgvOpenModal('cgv-city-modal')" class="sm:hidden w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors cursor-pointer">
+                            <x-icon name="map-pin" class="size-3.5 text-slate-400" />
+                            <span class="truncate">Khu vực: {{ $selectedCity }}</span>
+                        </button>
                         <button type="button" onclick="document.getElementById('cgv-account-dropdown').classList.add('hidden'); window.cgvOpenModal('cgv-member-profile-modal')" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors cursor-pointer">
                             <x-icon name="user" class="size-3.5 text-slate-400" />
                             Hồ sơ hội viên
@@ -98,12 +102,12 @@
     </main>
 
     <footer class="bg-[#101117]/80 py-5 px-4 sm:px-6">
-        <div class="mx-auto max-w-[1200px] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-            <div class="flex items-center gap-3">
+        <div class="mx-auto max-w-[1200px] flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left text-xs text-slate-400">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
                 <span class="font-extrabold tracking-tight text-white">CGV <span class="font-semibold text-slate-400">{{ $siteSettings['brandSubtitle'] ?? 'CINEMAS' }}</span></span>
                 <span>{{ $siteSettings['footerTagline'] ?? 'Điện ảnh kết nối mọi cảm xúc.' }}</span>
             </div>
-            <div class="flex items-center gap-4 text-slate-500">
+            <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1 text-slate-500">
                 <span>Ảnh phim mang tính minh họa · Hỗ trợ {{ $siteSettings['hotline'] ?? '1900 6017' }}</span>
                 <button type="button" onclick="window.cgvToast(@js('Tổng đài hỗ trợ khách hàng CGV: '.($siteSettings['hotline'] ?? '1900 6017').' ('.($siteSettings['supportHours'] ?? '08:00 – 22:00').')'), 'info')" class="inline-flex items-center gap-1 text-slate-300 hover:text-white transition-colors cursor-pointer">
                     <x-icon name="help-circle" class="size-3.5" />
@@ -117,7 +121,7 @@
 {{-- City Modal --}}
 <div id="cgv-city-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-xs rounded-2xl bg-[#141620] text-white p-6 shadow-2xl">
+    <div class="relative z-10 w-full max-w-xs max-h-[90vh] overflow-y-auto rounded-2xl bg-[#141620] text-white p-6 shadow-2xl">
         <div class="flex items-start justify-between gap-2">
             <h3 class="text-base font-bold">Chọn khu vực rạp</h3>
             <button type="button" onclick="window.cgvCloseModal('cgv-city-modal')" class="text-slate-400 hover:text-white text-sm px-1 cursor-pointer" aria-label="Đóng">✕</button>
@@ -137,7 +141,7 @@
 {{-- Member Profile Modal --}}
 <div id="cgv-member-profile-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-md rounded-2xl bg-[#141620] text-white p-6 shadow-2xl">
+    <div class="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-[#141620] text-white p-6 shadow-2xl">
         <div class="flex items-start justify-between gap-2">
             <h3 class="text-lg font-bold">Hồ sơ hội viên</h3>
             <button type="button" onclick="window.cgvCloseModal('cgv-member-profile-modal')" class="text-slate-400 hover:text-white text-sm px-1 cursor-pointer" aria-label="Đóng">✕</button>
@@ -159,7 +163,7 @@
                 <label class="text-xs font-medium text-slate-300 block">Email (thay đổi cần xác thực OTP địa chỉ mới)</label>
                 <input name="email" value="{{ $currentMember?->email ?? '' }}" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-sm outline-none" />
             </div>
-            <div class="flex gap-2.5 pt-2">
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
                 <button type="submit" class="flex-1 h-10 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
                     Lưu thay đổi
                 </button>
@@ -174,10 +178,10 @@
                 <p class="text-xs font-semibold text-amber-300">
                     Đang chờ xác thực email mới: {{ $currentMember->pending_email }}
                 </p>
-                <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex gap-2">
+                <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex flex-col sm:flex-row gap-2">
                     @csrf
-                    <input name="otp" placeholder="Nhập OTP 6 số..." maxlength="6" class="flex-1 h-9 px-3 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
-                    <button type="submit" class="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Xác nhận</button>
+                    <input name="otp" placeholder="Nhập OTP 6 số..." maxlength="6" class="flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
+                    <button type="submit" class="h-9 px-3 shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Xác nhận</button>
                 </form>
                 <div class="flex items-center justify-between text-[11px]">
                     <form method="POST" action="{{ route('tickets.profile.resend_email_otp') }}">

@@ -68,7 +68,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 shrink-0">
             <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
                 <span class="block text-[10px] text-slate-400">Ngày chiếu</span>
                 <span class="text-xs font-bold text-white tabular-nums">{{ $showtime->ngay_chieu->format('d/m/Y') }}</span>
@@ -79,7 +79,7 @@
             </div>
             <div class="rounded-xl bg-[#1B1D27] px-3 py-2">
                 <span class="block text-[10px] text-slate-400">Phòng chiếu</span>
-                <span class="text-xs font-bold text-[#E6B85C] truncate block max-w-[140px]">{{ $room?->ten_phong }}</span>
+                <span class="text-xs font-bold text-[#E6B85C] truncate block sm:max-w-[140px]">{{ $room?->ten_phong }}</span>
             </div>
         </div>
     </div>

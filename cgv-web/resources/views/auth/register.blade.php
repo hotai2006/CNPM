@@ -55,7 +55,13 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1">
                 <label for="reg-password-input" class="text-xs font-medium text-slate-300 block">Mật khẩu <span class="text-[#D92D43]">*</span></label>
-                <input id="reg-password-input" type="password" name="password" value="" placeholder="Ít nhất 8 ký tự" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                <x-password-input
+                    id="reg-password-input"
+                    name="password"
+                    autocomplete="new-password"
+                    placeholder="Ít nhất 8 ký tự"
+                    inputClass="w-full h-10 px-3 pr-10 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40"
+                />
                 @error('password')
                     <p class="text-[11px] text-[#E6495E]">{{ $message }}</p>
                 @enderror
@@ -63,7 +69,13 @@
 
             <div class="space-y-1">
                 <label for="reg-password-confirm-input" class="text-xs font-medium text-slate-300 block">Xác nhận mật khẩu <span class="text-[#D92D43]">*</span></label>
-                <input id="reg-password-confirm-input" type="password" name="password_confirmation" value="" placeholder="Nhập lại mật khẩu" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40" />
+                <x-password-input
+                    id="reg-password-confirm-input"
+                    name="password_confirmation"
+                    autocomplete="new-password"
+                    placeholder="Nhập lại mật khẩu"
+                    inputClass="w-full h-10 px-3 pr-10 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/40"
+                />
                 <p id="reg-confirm-live-error" class="hidden text-[11px] text-[#E6495E]">Mật khẩu xác nhận chưa khớp.</p>
             </div>
         </div>

@@ -203,6 +203,8 @@
             </div>
         </div>
 
+        <div class="overflow-x-auto pb-1">
+        <div class="min-w-[560px] space-y-3">
         <div class="grid grid-cols-4 gap-3 text-xs pb-1 text-slate-400 font-semibold">
             <span>Hạng thẻ</span>
             <span>Điều kiện chi tiêu năm</span>
@@ -249,6 +251,8 @@
                 <span>10% giá vé</span>
                 <span>Ưu tiên quầy VIP &amp; 4 vé</span>
             </div>
+        </div>
+        </div>
         </div>
     </div>
 

@@ -117,7 +117,7 @@
                                 </p>
                             </div>
 
-                            <div class="grid grid-cols-2 gap-4 pt-1">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-1">
                                 <div>
                                     <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                                         {{ $suat?->ngay_chieu?->format('d \\T\\H\\Á\\N\\G m') ?? '30 THÁNG 11' }}
@@ -297,8 +297,8 @@
                                             <option value="{{ $reasonOpt }}">{{ $reasonOpt }}</option>
                                         @endforeach
                                     </select>
-                                    <div class="flex gap-2">
-                                        <input name="support_note" placeholder="Mô tả chi tiết (không bắt buộc)..." class="flex-1 h-8 px-2.5 rounded-lg bg-slate-100 text-[11px] text-[#141620] outline-none" />
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <input name="support_note" placeholder="Mô tả chi tiết (không bắt buộc)..." class="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-slate-100 text-[11px] text-[#141620] outline-none" />
                                         <button type="submit" class="h-8 px-3 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-[11px] font-semibold shrink-0 cursor-pointer">
                                             Gửi yêu cầu
                                         </button>
@@ -309,7 +309,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                     <button type="button" {{ $isNoQr ? 'disabled' : '' }} onclick="window.print(); window.cgvToast(@js('Đang xuất vé PDF '.($activeTicket->ma_ve_hien_thi ?? $activeTicket->ma_don)), 'success')" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] disabled:opacity-45 text-white text-xs font-semibold inline-flex items-center justify-center cursor-pointer">
                         Tải vé PDF
                         <x-icon name="download" class="size-3.5 ml-1.5" />
@@ -526,7 +526,7 @@
 @if ($activeTicket && ! ($isNoQr ?? false) && ! empty($activeQrItem))
 <div id="cgv-qr-zoom-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70 backdrop-blur-[2px]">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-sm rounded-2xl bg-[#141620] text-white p-6 text-center shadow-2xl space-y-3">
+    <div class="relative z-10 w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-[#141620] text-white p-6 text-center shadow-2xl space-y-3">
         <button type="button" onclick="window.cgvCloseModal('cgv-qr-zoom-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white px-1 cursor-pointer" aria-label="Đóng">✕</button>
         <div>
             <h3 class="text-base font-bold">{{ $activeTicket->suatChieu?->phim?->ten_phim ?? 'Đơn bắp nước F&B' }}</h3>

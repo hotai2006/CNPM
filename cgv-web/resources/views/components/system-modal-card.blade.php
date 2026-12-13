@@ -24,7 +24,7 @@
         @endforeach
     </div>
 
-    <div class="mt-4 flex items-center gap-2.5">
+    <div class="mt-4 flex flex-wrap items-center gap-2.5">
         @if (!empty($spec['primaryUrl']))
             <a href="{{ $spec['primaryUrl'] }}" class="flex-1 h-10 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center">
                 {{ $spec['primaryLabel'] }}
