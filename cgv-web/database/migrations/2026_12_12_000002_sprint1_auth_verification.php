@@ -32,11 +32,11 @@ return new class extends Migration
             $table->string('email', 120)->index();
             $table->string('purpose', 30)->default('register');
             $table->string('otp_hash', 255);
-            $table->timestamp('expires_at');
+            $table->dateTime('expires_at');
             $table->unsignedTinyInteger('attempts')->default(0);
             $table->unsignedTinyInteger('max_attempts')->default(5);
             $table->unsignedTinyInteger('resend_count')->default(1);
-            $table->timestamp('last_sent_at');
+            $table->dateTime('last_sent_at');
             $table->timestamp('invalidated_at')->nullable();
             $table->timestamp('used_at')->nullable();
             $table->timestamps();
