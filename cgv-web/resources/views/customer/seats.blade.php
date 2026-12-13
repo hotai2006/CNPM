@@ -12,7 +12,13 @@
 
 @section('content')
 <div class="space-y-6">
-    <x-booking-steps-header title="Chọn chỗ ngồi yêu thích" :initialSeconds="585" :currentStep="2" />
+    <x-booking-steps-header title="Chọn chỗ ngồi yêu thích" :initialSeconds="($siteSettings['holdMinutes'] ?? 10) * 60" :currentStep="2" />
+
+    @if (!($siteSettings['onlineBookingEnabled'] ?? true))
+        <div class="rounded-2xl bg-amber-500/15 px-5 py-3 text-xs text-amber-200 font-medium">
+            Đặt vé trực tuyến hiện đang tạm bảo trì theo cấu hình quản trị. Bạn vẫn có thể xem sơ đồ ghế, hoặc đặt vé trực tiếp tại quầy rạp.
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
         <div class="space-y-5">
@@ -72,7 +78,7 @@
                     <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#311B27]"></span>Sweetbox</span>
                     <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#D92D43]"></span>Đang chọn</span>
                     <span class="inline-flex items-center gap-1.5">
-                        <span class="size-3 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-500">×</span>Đã bán / Bảo trì
+                        <span class="size-3 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-500">×</span>Đã bán
                     </span>
                 </div>
             </div>
@@ -84,13 +90,13 @@
                     <p class="text-xs text-slate-400 mt-0.5">Thêm combo để nhận tại quầy trước giờ chiếu.</p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:divide-x sm:divide-white/[0.06] pt-1">
-                    @foreach ($combos->take(2) as $idx => $combo)
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+                    @foreach ($combos as $idx => $combo)
                         @php
                             $qty = (int) ($draft['comboQuantities'][$combo->ma_combo] ?? 0);
                             $displayTitle = $combo->ma_combo === 'CB02' ? 'CGV Couple Combo' : $combo->ten_combo;
                         @endphp
-                        <div class="flex flex-col justify-between gap-4 {{ $idx > 0 ? 'sm:pl-5' : '' }}">
+                        <div class="flex flex-col justify-between gap-4 rounded-xl bg-[#181B26] p-4">
                             <div>
                                 <h3 class="text-sm font-bold text-white">{{ $displayTitle }}</h3>
                                 <p class="text-[11px] text-slate-400 mt-0.5">{{ $combo->mo_ta }}</p>
@@ -139,7 +145,7 @@
     function updateSummaryUi(summary) {
         document.getElementById('summary-seat-tier').textContent = summary.seatTierLabel;
         document.getElementById('summary-seats-list').textContent = summary.seats.length ? summary.seats.join(', ') : 'Chưa chọn ghế';
-        document.getElementById('summary-ticket-label').textContent = `${summary.seats.length} vé`;
+        document.getElementById('summary-ticket-label').textContent = summary.unitPriceLabel || `${summary.seats.length} vé`;
         document.getElementById('summary-ticket-subtotal').textContent = window.cgvFormatVnd(summary.ticketSubtotal);
         document.getElementById('summary-combo-subtotal').textContent = window.cgvFormatVnd(summary.comboSubtotal);
         document.getElementById('summary-discount').textContent = summary.discount > 0 ? '-' + window.cgvFormatVnd(summary.discount) : '0 đ';
@@ -157,7 +163,7 @@
         if (badge && badgeText) {
             if (summary.appliedVoucher) {
                 badge.classList.remove('hidden');
-                badgeText.textContent = `Đã giảm ${summary.appliedVoucher.hien_thi_giam} cho hội viên`;
+                badgeText.textContent = `Đã giảm ${summary.appliedVoucher.hien_thi_giam} cho hội viên Gold`;
             } else {
                 badge.classList.add('hidden');
             }
@@ -234,12 +240,14 @@
 
     document.getElementById('summary-apply-voucher')?.addEventListener('click', () => syncDraft(true));
     document.getElementById('summary-redeem-checkbox')?.addEventListener('change', () => syncDraft());
-    document.getElementById('summary-cta-btn')?.addEventListener('click', (e) => {
+    document.getElementById('summary-cta-btn')?.addEventListener('click', async (e) => {
         if (selectedSeats.length === 0) {
             window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi thanh toán.', 'error');
             return;
         }
-        window.location.href = e.currentTarget.dataset.href;
+        const href = e.currentTarget.dataset.href;
+        await syncDraft(false);
+        window.location.href = href;
     });
 </script>
 @endpush

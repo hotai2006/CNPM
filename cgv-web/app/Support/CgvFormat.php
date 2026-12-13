@@ -6,9 +6,11 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Carbon\Carbon;
+use Throwable;
 
 /**
- * Helpers dùng chung cho định dạng tiền tệ, nhãn phân loại tuổi, QR SVG và đặc tả hộp thoại hệ thống.
+ * Helpers dùng chung cho định dạng tiền tệ, nhãn phân loại tuổi, ngày tháng, QR SVG và đặc tả hộp thoại hệ thống.
  */
 class CgvFormat
 {
@@ -17,16 +19,52 @@ class CgvFormat
         return number_format((float) $amount, 0, ',', '.').' đ';
     }
 
+    public static function parseDate(?string $input, ?string $fallback = null): ?string
+    {
+        $clean = trim((string) $input);
+        if ($clean === '') {
+            return $fallback;
+        }
+
+        try {
+            if (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $clean)) {
+                return Carbon::createFromFormat('d/m/Y', $clean)->format('Y-m-d');
+            }
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $clean)) {
+                return Carbon::createFromFormat('Y-m-d', $clean)->format('Y-m-d');
+            }
+
+            return Carbon::parse($clean)->format('Y-m-d');
+        } catch (Throwable) {
+            return $fallback;
+        }
+    }
+
+    public static function tierShortLabel(?string $tier): string
+    {
+        $clean = trim((string) $tier);
+        if (strcasecmp($clean, 'Gold Member') === 0) {
+            return 'Gold';
+        }
+
+        return $clean !== '' ? $clean : 'Member';
+    }
+
+    public static function tierBadge(?string $tier): string
+    {
+        return strtoupper(self::tierShortLabel($tier));
+    }
+
     public static function ageBadgeClass(string $rating): string
     {
         return match (strtoupper(trim($rating))) {
-            'T18', 'C18' => 'bg-rose-500/25 text-rose-300 border-rose-400/40',
-            'T16', 'C16' => 'bg-amber-500/20 text-amber-400 border-amber-500/30',
-            'T13', 'C13' => 'bg-sky-500/25 text-sky-300 border-sky-400/40',
-            'K' => 'bg-teal-500/20 text-teal-300 border-teal-400/35',
-            'C' => 'bg-red-700/30 text-red-300 border-red-500/40',
-            'P' => 'bg-emerald-500/25 text-emerald-300 border-emerald-400/45 shadow-sm',
-            default => 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+            'T18', 'C18' => 'bg-rose-500/20 text-rose-300',
+            'T16', 'C16' => 'bg-amber-500/20 text-amber-300',
+            'T13', 'C13' => 'bg-sky-500/20 text-sky-300',
+            'K' => 'bg-teal-500/20 text-teal-300',
+            'C' => 'bg-red-700/25 text-red-300',
+            'P' => 'bg-emerald-500/20 text-emerald-300',
+            default => 'bg-amber-500/20 text-amber-300',
         };
     }
 
@@ -42,6 +80,18 @@ class CgvFormat
         };
     }
 
+    public static function ageAudienceSentence(string $rating): string
+    {
+        return match (strtoupper(trim($rating))) {
+            'T18', 'C18' => 'Dành cho khán giả từ đủ 18 tuổi',
+            'T16', 'C16' => 'Dành cho khán giả từ đủ 16 tuổi',
+            'T13', 'C13' => 'Dành cho khán giả từ đủ 13 tuổi',
+            'K' => 'Dành cho khán giả dưới 13 tuổi có người bảo hộ',
+            'C' => 'Phim không được phép phổ biến',
+            default => 'Phim dành cho mọi lứa tuổi',
+        };
+    }
+
     public static function requiredMinAge(string $rating): int
     {
         return match (strtoupper(trim($rating))) {
@@ -50,6 +100,33 @@ class CgvFormat
             'T13', 'C13' => 13,
             default => 0,
         };
+    }
+
+    /**
+     * Kiểm tra đường dẫn video nền gốc (.mp4 / .webm / .ogg) và tìm ảnh thumbnail first-frame đi kèm.
+     *
+     * @return array{kind: string, videoUrl: ?string, posterUrl: ?string}
+     */
+    public static function trailerEmbed(?string $url): array
+    {
+        $clean = trim((string) $url);
+        if ($clean !== '' && preg_match('/\.(mp4|webm|ogg)(\?.*)?$/i', $clean)) {
+            $poster = null;
+            if (str_starts_with($clean, '/videos/')) {
+                $candidate = preg_replace('/\.(mp4|webm|ogg)(\?.*)?$/i', '-poster.jpg', $clean);
+                if ($candidate && is_file(public_path(ltrim($candidate, '/')))) {
+                    $poster = $candidate;
+                }
+            }
+
+            return [
+                'kind' => 'video',
+                'videoUrl' => $clean,
+                'posterUrl' => $poster,
+            ];
+        }
+
+        return ['kind' => 'none', 'videoUrl' => null, 'posterUrl' => null];
     }
 
     public static function qrSvg(string $value, int $size = 104, int $margin = 0): string
@@ -98,6 +175,9 @@ class CgvFormat
                 ],
                 'primaryLabel' => 'Kiểm tra lại',
                 'primaryUrl' => null,
+                'primaryOpensModal' => 'payment-success',
+                'primaryToast' => 'Giao dịch GD-20261130-9012 đã được xác nhận!',
+                'primaryToastType' => 'success',
                 'secondaryLabel' => 'Hủy giữ ghế',
                 'tertiaryLabel' => null,
             ],
@@ -113,6 +193,8 @@ class CgvFormat
                 ],
                 'primaryLabel' => 'Thử thanh toán lại',
                 'primaryUrl' => null,
+                'primaryToast' => 'Đang kết nối lại cổng thanh toán...',
+                'primaryToastType' => 'info',
                 'secondaryLabel' => 'Chọn lại ghế',
                 'tertiaryLabel' => null,
             ],
@@ -127,7 +209,9 @@ class CgvFormat
                     'Hoàn 309.000 đ về ví thanh toán trong 24 giờ.',
                 ],
                 'primaryLabel' => 'Xác nhận hủy',
-                'primaryUrl' => route('ops.refund'),
+                'primaryUrl' => null,
+                'primaryToast' => 'Đã hủy đơn DH20261130-01 và hoàn tiền về ví.',
+                'primaryToastType' => 'success',
                 'secondaryLabel' => 'Giữ lại vé',
                 'tertiaryLabel' => null,
             ],
@@ -137,7 +221,7 @@ class CgvFormat
                 'badge' => '! KIỂM TRA ĐỘ TUỔI',
                 'tone' => 'error',
                 'lines' => [
-                    'Vé VE-88410 · Lật Mặt 8 · Nhãn T16.',
+                    'Vé VE-88410 · Lật Mặt 8 · Nhãn C16.',
                     'Khách chưa đủ 16 tuổi theo quy định.',
                     'Vui lòng hướng dẫn khách đến quầy hỗ trợ.',
                 ],
@@ -158,6 +242,8 @@ class CgvFormat
                 ],
                 'primaryLabel' => 'Đổi phòng / giờ',
                 'primaryUrl' => null,
+                'primaryToast' => 'Vui lòng chọn khung giờ sau 22:00 hoặc phòng khác.',
+                'primaryToastType' => 'info',
                 'secondaryLabel' => 'Hủy thao tác',
                 'tertiaryLabel' => null,
             ],
@@ -173,6 +259,8 @@ class CgvFormat
                 ],
                 'primaryLabel' => 'Lưu thay đổi',
                 'primaryUrl' => null,
+                'primaryToast' => 'Đã lưu thay đổi hồ sơ phim.',
+                'primaryToastType' => 'success',
                 'secondaryLabel' => 'Không lưu',
                 'tertiaryLabel' => 'Hủy',
             ],
@@ -188,6 +276,8 @@ class CgvFormat
                 ],
                 'primaryLabel' => 'Xóa phòng',
                 'primaryUrl' => null,
+                'primaryToast' => 'Đã gửi yêu cầu xóa Phòng 04 (4DX).',
+                'primaryToastType' => 'success',
                 'secondaryLabel' => 'Hủy',
                 'tertiaryLabel' => null,
             ],

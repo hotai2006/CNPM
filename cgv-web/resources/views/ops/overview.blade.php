@@ -7,14 +7,14 @@
         ['code' => '01', 'title' => 'POS bán vé', 'desc' => 'Chọn ghế, tra cứu hội viên, thu tiền và in vé.', 'cta' => 'Mở POS bán vé', 'route' => 'ops.pos'],
         ['code' => '02', 'title' => 'Bắp nước & hoàn vé', 'desc' => 'Bán combo, đổi phiếu online và hoàn vé hợp lệ.', 'cta' => 'Mở F&B & hoàn vé', 'route' => 'ops.concessions'],
         ['code' => '03', 'title' => 'Mở / đóng & bàn giao ca', 'desc' => 'Kiểm đếm két và lập biên bản giao ca.', 'cta' => 'Lập biên bản giao ca', 'route' => 'ops.shift'],
-        ['code' => '04', 'title' => 'Soát vé & kiểm tra tuổi', 'desc' => 'Quét QR, kiểm tra nhãn P / T13 / T16 / T18.', 'cta' => 'Mở soát vé QR', 'route' => 'ops.checkin'],
+        ['code' => '04', 'title' => 'Soát vé & kiểm tra tuổi', 'desc' => 'Quét QR, kiểm tra nhãn P / C13 / C16 / C18.', 'cta' => 'Mở soát vé QR', 'route' => 'ops.checkin'],
         ['code' => '05', 'title' => 'Quản lý rạp', 'desc' => 'Phim, lịch chiếu, phòng, giá và nhân sự.', 'cta' => 'Phim / Phòng / Giá / NS', 'route' => 'admin.movies'],
         ['code' => '06', 'title' => 'Báo cáo & đối soát', 'desc' => 'Duyệt biên bản ca, thống kê và xuất báo cáo.', 'cta' => 'Mở báo cáo & đối soát', 'route' => 'admin.reports'],
     ];
     $liveRooms = [
         ['room' => 'P01 · 2D', 'movie' => 'Kung Fu Panda 4 · P', 'time' => '18:45 – 20:19', 'sold' => '84 / 120 · 70,0%', 'checked' => '80 / 84', 'status' => 'Đang chiếu', 'ok' => true, 'action' => 'Soát QR · POS', 'route' => 'ops.checkin'],
-        ['room' => 'P03 · IMAX', 'movie' => 'Lật Mặt 8 · T16', 'time' => '19:45 – 21:57', 'sold' => '98 / 120 · 81,7%', 'checked' => '62 / 98', 'status' => 'Đang mở cửa soát vé', 'ok' => true, 'action' => 'Soát QR · POS', 'route' => 'ops.checkin'],
-        ['room' => 'P04 · 4DX', 'movie' => 'Dune: Phần Hai · T13', 'time' => '21:30 – 00:16', 'sold' => '55 / 80 · 68,8%', 'checked' => '0 / 55', 'status' => 'Mở bán vé · Sắp chiếu', 'ok' => true, 'action' => 'POS · Ghế', 'route' => 'ops.pos'],
+        ['room' => 'P03 · IMAX', 'movie' => 'Lật Mặt 8 · C16', 'time' => '19:45 – 21:57', 'sold' => '98 / 120 · 81,7%', 'checked' => '62 / 98', 'status' => 'Đang mở cửa soát vé', 'ok' => true, 'action' => 'Soát QR · POS', 'route' => 'ops.checkin'],
+        ['room' => 'P04 · 4DX', 'movie' => 'Dune: Phần Hai · C13', 'time' => '21:30 – 00:16', 'sold' => '55 / 80 · 68,8%', 'checked' => '0 / 55', 'status' => 'Mở bán vé · Sắp chiếu', 'ok' => true, 'action' => 'POS · Ghế', 'route' => 'ops.pos'],
         ['room' => 'P02 · 3D', 'movie' => 'Bảo trì thiết bị', 'time' => '20:30 – 21:15', 'sold' => '0 / 90 · 0,0%', 'checked' => '0 / 0', 'status' => 'Đang kiểm tra ghế', 'ok' => false, 'action' => 'Cấu hình phòng', 'route' => 'admin.rooms'],
     ];
     $quickAdmin = [

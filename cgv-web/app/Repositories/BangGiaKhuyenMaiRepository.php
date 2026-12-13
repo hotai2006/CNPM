@@ -4,7 +4,9 @@ namespace App\Repositories;
 
 use App\Models\BangGia;
 use App\Models\BienBanBanGiaoCa;
+use App\Models\ChiTietCombo;
 use App\Models\Combo;
+use App\Models\DonHang;
 use App\Models\ThamSo;
 use App\Models\Voucher;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,6 +19,36 @@ class BangGiaKhuyenMaiRepository
     public function allPricingRules(): Collection
     {
         return BangGia::orderBy('ma_bang_gia')->get();
+    }
+
+    public function filterPricingRules(?string $dayType = null, ?string $format = null, ?string $seatType = null): Collection
+    {
+        return BangGia::query()
+            ->when($dayType && ! in_array($dayType, ['ALL', 'Tất cả ngày'], true), fn ($q) => $q->where('loai_ngay', $dayType))
+            ->when($format && ! in_array($format, ['ALL', 'Tất cả định dạng'], true), fn ($q) => $q->where('dinh_dang', $format))
+            ->when($seatType && ! in_array($seatType, ['ALL', 'Tất cả loại ghế', 'Loại ghế: Tất cả'], true), fn ($q) => $q->where('loai_ghe', $seatType))
+            ->orderBy('ma_bang_gia')
+            ->get();
+    }
+
+    public function findDuplicatePricingRule(
+        string $loaiGhe,
+        string $dinhDang,
+        string $loaiNgay,
+        string $khungGio,
+        ?string $excludeMaBg = null
+    ): ?BangGia {
+        return BangGia::where('loai_ghe', $loaiGhe)
+            ->where('dinh_dang', $dinhDang)
+            ->where('loai_ngay', $loaiNgay)
+            ->where('khung_gio', $khungGio)
+            ->when($excludeMaBg, fn ($q) => $q->where('ma_bang_gia', '!=', $excludeMaBg))
+            ->first();
+    }
+
+    public function deletePricingRule(string $maBangGia): bool
+    {
+        return (bool) BangGia::where('ma_bang_gia', $maBangGia)->delete();
     }
 
     public function resolveSeatPrice(string $seatType, string $format, string $dayType = 'Cuối tuần', string $timeSlot = 'Sau 17:00', int $fallback = 135000): int
@@ -60,6 +92,25 @@ class BangGiaKhuyenMaiRepository
         return Combo::updateOrCreate(['ma_combo' => $data['ma_combo']], $data);
     }
 
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function deleteCombo(string $maCombo): array
+    {
+        $combo = Combo::find($maCombo);
+        if (! $combo) {
+            return ['ok' => false, 'message' => 'Không tìm thấy combo cần xóa.'];
+        }
+        if (ChiTietCombo::where('ma_combo', $maCombo)->exists()) {
+            $combo->update(['trang_thai' => 'Ngừng bán']);
+
+            return ['ok' => true, 'message' => "Combo {$combo->ten_combo} đã có trong hóa đơn nên được chuyển sang Ngừng bán."];
+        }
+        $combo->delete();
+
+        return ['ok' => true, 'message' => "Đã xóa combo {$combo->ten_combo}."];
+    }
+
     public function filterVouchers(?string $search = null, ?string $tier = null, ?string $type = null): Collection
     {
         return Voucher::orderBy('ma_voucher')
@@ -72,7 +123,11 @@ class BangGiaKhuyenMaiRepository
                 }
                 $okTier = true;
                 if ($tier && $tier !== 'ALL') {
-                    $okTier = str_contains(strtoupper($v->badge), strtoupper($tier));
+                    $upperBadge = strtoupper($v->badge);
+                    $upperTier = strtoupper($tier);
+                    $okTier = $upperTier === 'GOLD'
+                        ? (str_contains($upperBadge, 'GOLD') || str_contains($upperBadge, 'VIP'))
+                        : str_contains($upperBadge, $upperTier);
                 }
                 $okType = true;
                 if ($type && $type !== 'ALL') {
@@ -92,6 +147,25 @@ class BangGiaKhuyenMaiRepository
     public function upsertVoucher(array $data): Voucher
     {
         return Voucher::updateOrCreate(['ma_voucher' => $data['ma_voucher']], $data);
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function deleteVoucher(string $maVoucher): array
+    {
+        $voucher = $this->findVoucher($maVoucher);
+        if (! $voucher) {
+            return ['ok' => false, 'message' => 'Không tìm thấy voucher cần xóa.'];
+        }
+        if (DonHang::where('ma_voucher', $voucher->ma_voucher)->exists()) {
+            $voucher->update(['trang_thai' => 'Ngừng áp dụng']);
+
+            return ['ok' => true, 'message' => "Voucher {$voucher->ma_voucher} đã từng được sử dụng nên được chuyển sang Ngừng áp dụng."];
+        }
+        $voucher->delete();
+
+        return ['ok' => true, 'message' => "Đã xóa voucher {$voucher->ma_voucher}."];
     }
 
     public function allParameters(): Collection

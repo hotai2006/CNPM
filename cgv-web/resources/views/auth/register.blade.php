@@ -48,7 +48,7 @@
 
     <div class="space-y-1.5">
         <label class="text-xs font-medium text-slate-300 block">Mật khẩu <span class="text-[#D92D43]">*</span></label>
-        <input type="password" name="password" value="cgv2026demo" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
+        <input type="password" name="password" value="{{ old('password', $draft['password'] ?? 'cgv2026demo') }}" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-sm outline-none" />
     </div>
 
     <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
@@ -104,7 +104,7 @@
 
         <p class="text-center text-xs text-slate-400">
             <span id="otp-timer-wrap">Gửi lại mã sau 00:<span id="otp-countdown">45</span></span>
-            <button type="button" id="otp-resend-btn" onclick="window.cgvToast('Đã gửi lại mã OTP 6 chữ số.', 'success')" class="hidden text-[#E6495E] hover:underline font-semibold cursor-pointer">
+            <button type="button" id="otp-resend-btn" class="hidden text-[#E6495E] hover:underline font-semibold cursor-pointer">
                 Gửi lại mã OTP ngay
             </button>
         </p>
@@ -138,22 +138,53 @@
                 syncOtp();
                 if (slot.value && otpSlots[idx + 1]) otpSlots[idx + 1].focus();
             });
+            slot.addEventListener('paste', (e) => {
+                const text = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, otpSlots.length);
+                if (!text) return;
+                e.preventDefault();
+                text.split('').forEach((ch, offset) => {
+                    if (otpSlots[idx + offset]) otpSlots[idx + offset].value = ch;
+                });
+                syncOtp();
+                const focusIdx = Math.min(otpSlots.length - 1, idx + text.length - 1);
+                otpSlots[focusIdx]?.focus();
+            });
             slot.addEventListener('keydown', (e) => {
                 if (e.key === 'Backspace' && !slot.value && otpSlots[idx - 1]) otpSlots[idx - 1].focus();
+                if (e.key === 'ArrowLeft' && otpSlots[idx - 1]) otpSlots[idx - 1].focus();
+                if (e.key === 'ArrowRight' && otpSlots[idx + 1]) otpSlots[idx + 1].focus();
             });
         });
 
         let c = 45;
+        let timer = null;
         const cdEl = document.getElementById('otp-countdown');
-        const timer = setInterval(() => {
-            c = Math.max(0, c - 1);
-            if (cdEl) cdEl.textContent = String(c).padStart(2, '0');
-            if (c === 0) {
-                clearInterval(timer);
-                document.getElementById('otp-timer-wrap')?.classList.add('hidden');
-                document.getElementById('otp-resend-btn')?.classList.remove('hidden');
-            }
-        }, 1000);
+        const wrapEl = document.getElementById('otp-timer-wrap');
+        const resendBtn = document.getElementById('otp-resend-btn');
+
+        const startCountdown = () => {
+            if (timer) clearInterval(timer);
+            c = 45;
+            if (cdEl) cdEl.textContent = '45';
+            wrapEl?.classList.remove('hidden');
+            resendBtn?.classList.add('hidden');
+            timer = setInterval(() => {
+                c = Math.max(0, c - 1);
+                if (cdEl) cdEl.textContent = String(c).padStart(2, '0');
+                if (c === 0) {
+                    clearInterval(timer);
+                    wrapEl?.classList.add('hidden');
+                    resendBtn?.classList.remove('hidden');
+                }
+            }, 1000);
+        };
+
+        resendBtn?.addEventListener('click', () => {
+            window.cgvToast('Đã gửi lại mã OTP 6 chữ số.', 'success');
+            startCountdown();
+        });
+
+        startCountdown();
     }
 </script>
 @endpush

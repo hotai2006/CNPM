@@ -13,7 +13,7 @@
         {{-- Left Column --}}
         <div class="space-y-4">
             <form method="GET" action="{{ route('ops.concessions') }}" class="relative">
-                <input name="q" value="{{ $search }}" placeholder="Quét phiếu nhận F&B / tìm tên combo..." class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
+                <input id="fb-search-input" name="q" value="{{ $search }}" placeholder="Quét phiếu nhận F&B / tìm tên combo..." class="w-full h-10 px-3.5 pr-9 bg-white rounded-xl text-xs shadow-xs outline-none" />
                 <button type="submit" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#141620] cursor-pointer">
                     <x-icon name="search" class="size-3.5" />
                 </button>
@@ -40,17 +40,18 @@
             </div>
 
             {{-- Online F&B Pickup Card --}}
-            <form method="POST" action="{{ route('ops.concessions.post') }}" class="rounded-2xl bg-[#EAF5EE] p-5 space-y-3">
+            <form method="POST" action="{{ route('ops.concessions.post') }}" id="fb-pickup-form" class="rounded-2xl bg-[#EAF5EE] p-5 space-y-3">
                 @csrf
+                <input type="hidden" name="pickup_code" id="fb-pickup-code" value="{{ $search }}" />
                 <div>
                     <h3 class="text-sm font-bold text-[#1F7A47]">Khách đã thanh toán trực tuyến?</h3>
                     <p class="text-xs text-[#2E6F4B] mt-0.5">Quét mã phiếu F&amp;B, kiểm tra trạng thái rồi xác nhận giao bắp.</p>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <button type="submit" name="action" value="check_pickup" class="h-9 rounded-xl bg-white text-xs font-semibold text-[#141620] border border-emerald-200 cursor-pointer">
+                    <button type="submit" name="action" value="check_pickup" class="h-9 rounded-xl bg-white hover:bg-emerald-50/70 text-xs font-semibold text-[#141620] shadow-2xs cursor-pointer">
                         Kiểm tra phiếu
                     </button>
-                    <button type="submit" name="action" value="deliver_pickup" class="h-9 rounded-xl bg-white text-xs font-semibold text-[#141620] border border-emerald-200 cursor-pointer">
+                    <button type="submit" name="action" value="deliver_pickup" class="h-9 rounded-xl bg-white hover:bg-emerald-50/70 text-xs font-semibold text-[#141620] shadow-2xs cursor-pointer">
                         Xác nhận giao bắp
                     </button>
                 </div>
@@ -97,7 +98,7 @@
             </button>
 
             <div class="grid grid-cols-2 gap-2.5">
-                <button type="button" onclick="window.cgvToast('Đang in phiếu F&B HD-FB-2091...', 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                <button type="button" onclick="window.cgvToast(@js('Đang in phiếu F&B '.($lastFbOrder ?? 'HD-FB-2091').'...'), 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                     In phiếu F&amp;B
                 </button>
                 <button type="button" id="fb-reset-btn" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
@@ -165,6 +166,15 @@
         window.cgvStopPayosPoll();
         document.getElementById('fb-payos-result')?.classList.add('hidden');
         renderFbCart();
+    });
+
+    const fbSearchInput = document.getElementById('fb-search-input');
+    const fbPickupCode = document.getElementById('fb-pickup-code');
+    fbSearchInput?.addEventListener('input', () => {
+        if (fbPickupCode) fbPickupCode.value = fbSearchInput.value.trim();
+    });
+    document.getElementById('fb-pickup-form')?.addEventListener('submit', () => {
+        if (fbPickupCode && fbSearchInput) fbPickupCode.value = fbSearchInput.value.trim();
     });
 
     window.cgvBindPayosWorkspace({

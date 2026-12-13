@@ -38,7 +38,8 @@ class DonHangVeRepository
                 }
                 $okSt = true;
                 if ($status && $status !== 'ALL') {
-                    $okSt = $displayStatus === $status;
+                    $normalized = $status === 'Đã hủy' ? 'Đã hoàn vé' : $status;
+                    $okSt = $displayStatus === $normalized;
                 }
 
                 return $okQ && $okSt;
@@ -49,17 +50,24 @@ class DonHangVeRepository
     public function findOrderByTicketOrOrderCode(string $code): ?DonHang
     {
         $clean = strtoupper(trim($code));
+        if ($clean === '') {
+            return null;
+        }
 
-        return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'khachHang.theHoiVien'])
-            ->whereRaw('UPPER(ma_don) = ?', [$clean])
-            ->orWhereRaw('UPPER(ma_ve_hien_thi) = ?', [$clean])
+        return DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'khachHang.theHoiVien', 'ves'])
+            ->where(function ($q) use ($clean) {
+                $q->whereRaw('UPPER(ma_don) = ?', [$clean])
+                    ->orWhereRaw('UPPER(ma_ve_hien_thi) = ?', [$clean])
+                    ->orWhereRaw('UPPER(ma_fb_hien_thi) = ?', [$clean])
+                    ->orWhereHas('ves', fn ($vq) => $vq->whereRaw('UPPER(ma_qr) = ?', [$clean]));
+            })
             ->first();
     }
 
     public function resolveTicketDisplayStatus(DonHang $don): string
     {
         if ($don->trang_thai === 'Đã hủy') {
-            return 'Đã hủy';
+            return 'Đã hoàn vé';
         }
         if ($don->gio_checkin_cuoi) {
             return 'Đã sử dụng';

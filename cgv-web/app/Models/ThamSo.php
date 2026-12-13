@@ -25,4 +25,44 @@ class ThamSo extends Model
 
         return $row ? (int) $row->gia_tri : $default;
     }
+
+    public static function strValue(string $key, string $default = ''): string
+    {
+        $row = static::find($key);
+        $val = $row ? trim((string) $row->gia_tri) : '';
+
+        return $val !== '' ? $val : $default;
+    }
+
+    public static function boolValue(string $key, bool $default = true): bool
+    {
+        $row = static::find($key);
+        if (! $row) {
+            return $default;
+        }
+
+        return in_array(strtolower(trim((string) $row->gia_tri)), ['1', 'true', 'yes', 'on'], true);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function allAsMap(): array
+    {
+        return static::query()->pluck('gia_tri', 'ma_tham_so')->all();
+    }
+
+    public static function setValue(string $key, string $value, ?string $label = null, ?string $description = null): self
+    {
+        $existing = static::find($key);
+
+        return static::updateOrCreate(
+            ['ma_tham_so' => $key],
+            [
+                'ten_tham_so' => $label ?? $existing?->ten_tham_so ?? $key,
+                'gia_tri' => $value,
+                'mo_ta' => $description ?? $existing?->mo_ta,
+            ]
+        );
+    }
 }

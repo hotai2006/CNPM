@@ -35,7 +35,10 @@ class OperationsService
         }
 
         $displayStatus = $this->orderRepo->resolveTicketDisplayStatus($don);
-        if ($displayStatus === 'Đã hủy') {
+        if ((int) $don->tong_tien_ve <= 0 || ! $don->suatChieu) {
+            return ['ok' => false, 'message' => 'Đơn F&B không có vé xem phim để hoàn trả.', 'order' => $don];
+        }
+        if ($displayStatus === 'Đã hoàn vé' || $displayStatus === 'Đã hủy') {
             return ['ok' => false, 'message' => 'Vé này đã được hoàn trước đó.', 'order' => $don];
         }
         if ($displayStatus === 'Đã sử dụng') {
@@ -111,34 +114,62 @@ class OperationsService
             return [
                 'stage' => 'denied',
                 'ok' => false,
-                'reason' => 'Khách chưa đủ 16 tuổi theo quy định nhãn T16.',
+                'reason' => 'Khách chưa đủ 16 tuổi theo quy định nhãn C16.',
                 'modal' => 'age-denied',
                 'result' => [
                     'code' => 'VE-88410',
                     'movieTitle' => 'Lật Mặt 8',
-                    'ageRating' => 'T16',
+                    'ageRating' => 'C16',
                     'time' => '19:45',
                     'seats' => 'C3',
                     'room' => 'Phòng 03 IMAX',
                     'holder' => 'Khách kiểm tra độ tuổi',
                     'birthYear' => 2012,
-                    'note' => 'Khách chưa đủ 16 tuổi theo quy định nhãn T16.',
+                    'note' => 'Khách chưa đủ 16 tuổi theo quy định nhãn C16.',
                 ],
                 'log' => $log,
             ];
         }
 
-        $don = $this->orderRepo->findOrderByTicketOrOrderCode($clean)
-            ?? $this->orderRepo->findOrderByTicketOrOrderCode('VE-88412');
+        $don = $this->orderRepo->findOrderByTicketOrOrderCode($clean);
+        if (! $don) {
+            $log = $this->orderRepo->appendCheckInLog([
+                'ma_ve' => $clean,
+                'phim_va_suat' => 'Không xác định',
+                'ghe' => '—',
+                'gio_soat' => now()->format('H:i'),
+                'ket_qua' => 'Từ chối · Mã vé không tồn tại',
+                'cho_phep' => false,
+            ]);
 
-        $phim = $don?->suatChieu?->phim;
-        $suat = $don?->suatChieu;
-        $rating = $phim?->nhan_do_tuoi ?? 'T16';
-        $birthYear = (int) ($don?->nam_sinh_nguoi_giu ?? 2004);
+            return [
+                'stage' => 'denied',
+                'ok' => false,
+                'reason' => "Không tìm thấy mã vé {$clean} trong hệ thống.",
+                'modal' => null,
+                'result' => [
+                    'code' => $clean,
+                    'movieTitle' => 'Không tìm thấy vé',
+                    'ageRating' => 'C16',
+                    'time' => '—',
+                    'seats' => '—',
+                    'room' => 'Không xác định',
+                    'holder' => 'Không xác định',
+                    'birthYear' => 2000,
+                    'note' => "Mã QR {$clean} không tồn tại hoặc không thuộc suất chiếu.",
+                ],
+                'log' => $log,
+            ];
+        }
+
+        $phim = $don->suatChieu?->phim;
+        $suat = $don->suatChieu;
+        $rating = $phim?->nhan_do_tuoi ?? 'C16';
+        $birthYear = (int) ($don->nam_sinh_nguoi_giu ?? 2004);
         $minAge = CgvFormat::requiredMinAge($rating);
         $customerAge = 2026 - $birthYear;
 
-        if ($don && $don->trang_thai === 'Đã hủy') {
+        if ($don->trang_thai === 'Đã hủy') {
             $log = $this->orderRepo->appendCheckInLog([
                 'ma_ve' => $don->ma_ve_hien_thi ?? $clean,
                 'phim_va_suat' => ($phim?->ten_phim ?? 'Lật Mặt 8').' / '.($suat?->bat_dau?->format('H:i') ?? '19:45'),
@@ -185,16 +216,42 @@ class OperationsService
     public function admitTicket(string $code, string $maNv = 'NV02'): array
     {
         $clean = strtoupper(trim($code));
+        if ($clean === 'VE-88410') {
+            return $this->inspectTicket('VE-88410');
+        }
+
         $don = $this->orderRepo->findOrderByTicketOrOrderCode($clean);
 
         if (! $don) {
-            return ['stage' => 'denied', 'ok' => false, 'reason' => 'Không tìm thấy vé hợp lệ trong hệ thống.'];
+            return ['stage' => 'denied', 'ok' => false, 'reason' => 'Không tìm thấy vé hợp lệ trong hệ thống.', 'result' => $this->formatCheckInCard(null, 'Không tìm thấy vé hợp lệ trong hệ thống.')];
+        }
+
+        $phim = $don->suatChieu?->phim;
+        $rating = $phim?->nhan_do_tuoi ?? 'C16';
+        $birthYear = (int) ($don->nam_sinh_nguoi_giu ?? 2004);
+        $minAge = CgvFormat::requiredMinAge($rating);
+        if ($minAge > 0 && (2026 - $birthYear) < $minAge) {
+            $this->orderRepo->appendCheckInLog([
+                'ma_ve' => $don->ma_ve_hien_thi ?? $clean,
+                'phim_va_suat' => ($phim?->ten_phim ?? 'Lật Mặt 8').' / '.($don->suatChieu?->bat_dau?->format('H:i') ?? '19:45'),
+                'ghe' => $don->ghe_tom_tat ?? '',
+                'gio_soat' => now()->format('H:i'),
+                'ket_qua' => "Từ chối · Chưa đủ {$minAge} tuổi",
+                'cho_phep' => false,
+            ]);
+
+            return [
+                'stage' => 'denied',
+                'ok' => false,
+                'reason' => "Khách sinh năm {$birthYear} chưa đủ {$minAge} tuổi theo nhãn {$rating}.",
+                'result' => $this->formatCheckInCard($don, "Chưa đủ {$minAge} tuổi theo nhãn {$rating}."),
+            ];
         }
 
         if ($don->trang_thai === 'Đã hủy') {
             $this->orderRepo->appendCheckInLog([
                 'ma_ve' => $don->ma_ve_hien_thi ?? $clean,
-                'phim_va_suat' => ($don->suatChieu?->phim?->ten_phim ?? 'Lật Mặt 8').' / '.($don->suatChieu?->bat_dau?->format('H:i') ?? '19:45'),
+                'phim_va_suat' => ($phim?->ten_phim ?? 'Lật Mặt 8').' / '.($don->suatChieu?->bat_dau?->format('H:i') ?? '19:45'),
                 'ghe' => $don->ghe_tom_tat ?? '',
                 'gio_soat' => now()->format('H:i'),
                 'ket_qua' => 'Từ chối · Vé đã hoàn',
@@ -206,6 +263,25 @@ class OperationsService
                 'ok' => false,
                 'reason' => 'Vé đã được hoàn và vô hiệu hóa.',
                 'result' => $this->formatCheckInCard($don, 'Vé đã được hoàn và vô hiệu hóa.'),
+            ];
+        }
+
+        $unscannedCount = Ve::where('ma_don', $don->ma_don)->where('trang_thai', 'Đã bán')->count();
+        if ($unscannedCount === 0 && $don->gio_checkin_cuoi) {
+            $this->orderRepo->appendCheckInLog([
+                'ma_ve' => $don->ma_ve_hien_thi ?? $clean,
+                'phim_va_suat' => ($phim?->ten_phim ?? 'Lật Mặt 8').' / '.($don->suatChieu?->bat_dau?->format('H:i') ?? '19:45'),
+                'ghe' => $don->ghe_tom_tat ?? '',
+                'gio_soat' => now()->format('H:i'),
+                'ket_qua' => 'Từ chối · Vé đã quét trước đó',
+                'cho_phep' => false,
+            ]);
+
+            return [
+                'stage' => 'denied',
+                'ok' => false,
+                'reason' => "Vé {$don->ma_ve_hien_thi} đã được ghi nhận vào phòng lúc {$don->gio_checkin_cuoi}.",
+                'result' => $this->formatCheckInCard($don, "Vé đã sử dụng lúc {$don->gio_checkin_cuoi} · Không ghi nhận trùng."),
             ];
         }
 
@@ -223,7 +299,7 @@ class OperationsService
 
         $this->orderRepo->appendCheckInLog([
             'ma_ve' => $don->ma_ve_hien_thi ?? $clean,
-            'phim_va_suat' => ($don->suatChieu?->phim?->ten_phim ?? 'Lật Mặt 8').' / '.($don->suatChieu?->bat_dau?->format('H:i') ?? '19:45'),
+            'phim_va_suat' => ($phim?->ten_phim ?? 'Lật Mặt 8').' / '.($don->suatChieu?->bat_dau?->format('H:i') ?? '19:45'),
             'ghe' => $don->ghe_tom_tat ?? 'D4, D5',
             'gio_soat' => $nowTime,
             'ket_qua' => 'Đã vào phòng',
@@ -274,8 +350,9 @@ class OperationsService
      *
      * @return array<string, mixed>
      */
-    public function computeShiftMetrics(): array
+    public function computeShiftMetrics(string $shiftSelect = 'Ca tối · 30/11/2026'): array
     {
+        $isMorning = str_contains($shiftSelect, 'sáng');
         $orders = DonHang::all();
         $extraCash = 0;
         $extraQr = 0;
@@ -283,35 +360,42 @@ class OperationsService
         $extraTickets = 0;
         $extraFb = 0;
 
-        foreach ($orders as $o) {
-            if (in_array($o->ma_don, ['DH20261130-01', 'DH20261015-08', 'DH20260922-03'], true)) {
+        if (! $isMorning) {
+            foreach ($orders as $o) {
+                if (in_array($o->ma_don, ['DH20261130-01', 'DH20261015-08', 'DH20260922-03'], true)) {
+                    if ($o->trang_thai === 'Đã hủy') {
+                        $extraRefund += (int) $o->tong_tien_ve;
+                    }
+                    continue;
+                }
                 if ($o->trang_thai === 'Đã hủy') {
                     $extraRefund += (int) $o->tong_tien_ve;
+                    continue;
                 }
-                continue;
-            }
-            if ($o->trang_thai === 'Đã hủy') {
-                $extraRefund += (int) $o->tong_tien_ve;
-                continue;
-            }
-            $amt = (int) $o->tong_thanh_toan;
-            if (str_contains((string) $o->phuong_thuc, 'Tiền mặt')) {
-                $extraCash += $amt;
-            } else {
-                $extraQr += $amt;
-            }
-            if ($o->ghe_tom_tat) {
-                $extraTickets += count(explode(',', $o->ghe_tom_tat));
-            }
-            if ((int) $o->tong_tien_combo > 0) {
-                $extraFb++;
+                $amt = (int) $o->tong_thanh_toan;
+                if (str_contains((string) $o->phuong_thuc, 'Tiền mặt')) {
+                    $extraCash += $amt;
+                } else {
+                    $extraQr += $amt;
+                }
+                if ($o->ghe_tom_tat) {
+                    $extraTickets += count(explode(',', $o->ghe_tom_tat));
+                }
+                if ((int) $o->tong_tien_combo > 0) {
+                    $extraFb++;
+                }
             }
         }
 
-        $cashExpected = 28300000 + $extraCash - $extraRefund;
-        $qrExpected = 14200000 + $extraQr;
+        $cashExpected = ($isMorning ? 18950000 : 28300000) + $extraCash - $extraRefund;
+        $qrExpected = ($isMorning ? 9200000 : 14200000) + $extraQr;
+        $maBb = $isMorning ? 'BB-3011-C1' : 'BB-3011-C2';
+        $savedReport = BienBanBanGiaoCa::find($maBb);
 
         return [
+            'maBb' => $maBb,
+            'isMorning' => $isMorning,
+            'savedNote' => $savedReport?->ghi_chu ?? 'Không phát sinh chênh lệch',
             'cashExpected' => $cashExpected,
             'qrExpected' => $qrExpected,
             'systemRevenue' => $cashExpected + $qrExpected,
@@ -331,7 +415,7 @@ class OperationsService
             return [
                 'code' => 'VE-88412',
                 'movieTitle' => 'Lật Mặt 8',
-                'ageRating' => 'T16',
+                'ageRating' => 'C16',
                 'time' => '19:45',
                 'seats' => 'D4 · D5',
                 'room' => '2 ghế VIP / Phòng 03 IMAX',
@@ -349,7 +433,7 @@ class OperationsService
         return [
             'code' => $don->ma_ve_hien_thi ?? $don->ma_don,
             'movieTitle' => $phim?->ten_phim ?? 'Lật Mặt 8',
-            'ageRating' => $phim?->nhan_do_tuoi ?? 'T16',
+            'ageRating' => $phim?->nhan_do_tuoi ?? 'C16',
             'time' => $suat?->bat_dau?->format('H:i') ?? '19:45',
             'seats' => $seatsFmt ?: 'D4 · D5',
             'room' => ($phong?->ten_phong ?? 'Phòng 03').' ('.($suat?->dinh_dang_chieu ?? 'IMAX').')',

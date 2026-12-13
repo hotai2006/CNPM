@@ -22,7 +22,7 @@
     </div>
 
     <div class="space-y-2">
-        <label class="text-xs font-medium text-slate-300 block">Số điện thoại / Email (hoặc NV01 / QL01)</label>
+        <label class="text-xs font-medium text-slate-300 block">Số điện thoại / Email</label>
         <input name="identifier" value="{{ old('identifier', '0909123456') }}" placeholder="0909123456" class="w-full h-11 px-3.5 bg-[#1B1D27] text-white rounded-xl text-sm placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-[#D92D43]/50" />
     </div>
 

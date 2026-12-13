@@ -41,6 +41,13 @@ class KhachHangRepository
             ->first();
     }
 
+    public function findConflictForMember(string $phone, string $email, string $excludeMaKh): ?KhachHang
+    {
+        return KhachHang::where('ma_kh', '!=', $excludeMaKh)
+            ->where(fn ($q) => $q->where('so_dien_thoai', trim($phone))->orWhere('email', trim($email)))
+            ->first();
+    }
+
     public function filterMembers(?string $search, ?string $tier): Collection
     {
         return KhachHang::with('theHoiVien')
@@ -121,5 +128,34 @@ class KhachHangRepository
         }
 
         return $nv->fresh('quyens');
+    }
+
+    public function createMemberWithCard(array $khData, array $cardData): KhachHang
+    {
+        $kh = KhachHang::create($khData);
+        TheHoiVien::create(array_merge($cardData, ['ma_kh' => $kh->ma_kh]));
+
+        return $kh->fresh('theHoiVien.lichSuDiems');
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function deleteStaff(string $maNv): array
+    {
+        if (NhanVien::count() <= 1) {
+            return ['ok' => false, 'message' => 'Cần giữ lại ít nhất 1 nhân sự trong hệ thống.'];
+        }
+        $nv = NhanVien::find($maNv);
+        if (! $nv) {
+            return ['ok' => false, 'message' => 'Không tìm thấy nhân viên cần xóa.'];
+        }
+        if ($nv->chuc_vu === 'Quản lý rạp' && NhanVien::where('chuc_vu', 'Quản lý rạp')->count() <= 1) {
+            return ['ok' => false, 'message' => 'Cần giữ lại ít nhất 1 tài khoản Quản lý rạp.'];
+        }
+        PhanQuyen::where('ma_nv', $maNv)->delete();
+        $nv->delete();
+
+        return ['ok' => true, 'message' => "Đã xóa nhân viên {$nv->ho_ten} ({$maNv})."];
     }
 }

@@ -5,7 +5,7 @@
     'hidden' => true,
 ])
 
-<div id="{{ $prefix }}-payos-panel" class="{{ $hidden ? 'hidden ' : '' }}rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-3.5 space-y-2.5">
+<div id="{{ $prefix }}-payos-panel" class="{{ $hidden ? 'hidden ' : '' }}rounded-xl bg-[#F3F5F9] p-3.5 space-y-2.5">
     <div class="flex items-center justify-between">
         <span class="text-[11px] font-bold text-[#141620]">{{ $title }}</span>
         <button type="button" id="{{ $prefix }}-payos-generate" class="h-7 px-2.5 rounded-lg bg-[#141620] text-white text-[10px] font-semibold cursor-pointer">
@@ -13,7 +13,7 @@
         </button>
     </div>
     <div id="{{ $prefix }}-payos-result" class="hidden flex items-center gap-3">
-        <div id="{{ $prefix }}-payos-qr-svg" class="bg-white rounded-lg p-1.5 border border-slate-200 w-[108px] h-[108px] shrink-0 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full"></div>
+        <div id="{{ $prefix }}-payos-qr-svg" class="bg-white rounded-lg p-1.5 w-[108px] h-[108px] shrink-0 flex items-center justify-center [&_svg]:w-full [&_svg]:h-full"></div>
         <div class="space-y-1 text-[11px] min-w-0">
             <p id="{{ $prefix }}-payos-bank" class="font-bold text-[#141620] truncate"></p>
             <p id="{{ $prefix }}-payos-account" class="text-slate-600 tabular-nums"></p>

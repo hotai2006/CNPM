@@ -14,6 +14,7 @@ Route::post('/portal/switch', [AuthController::class, 'switchContext'])->name('p
 Route::prefix('auth')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('auth.login');
     Route::post('/login', [AuthController::class, 'login'])->name('auth.login.post');
+    Route::get('/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('auth.register');
     Route::post('/register', [AuthController::class, 'register'])->name('auth.register.post');
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('auth.forgot');
@@ -69,7 +70,10 @@ Route::prefix('admin')->group(function () {
     Route::post('/people', [AdminController::class, 'submitPeople'])->name('admin.people.post');
     Route::get('/reports', [AdminController::class, 'reports'])->name('admin.reports');
     Route::post('/reports/approve', [AdminController::class, 'approveReport'])->name('admin.reports.approve');
+    Route::post('/reports/refund', [AdminController::class, 'refundOrder'])->name('admin.reports.refund');
     Route::get('/reports/export-csv', [AdminController::class, 'exportCsv'])->name('admin.reports.export');
+    Route::get('/settings', [AdminController::class, 'settings'])->name('admin.settings');
+    Route::post('/settings', [AdminController::class, 'submitSettings'])->name('admin.settings.post');
     Route::get('/notifications', [AdminController::class, 'notifications'])->name('admin.notifications');
 });
 

@@ -145,7 +145,7 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                @foreach ($logs as $log)
+                @forelse ($logs as $log)
                     <tr onclick="{{ !$log->cho_phep ? "window.cgvOpenSystemModal('age-denied')" : '' }}" class="{{ !$log->cho_phep ? 'cursor-pointer hover:bg-[#FFF1F3]/40' : '' }}">
                         <td class="py-2.5 px-3 text-xs font-semibold text-[#141620]">{{ $log->ma_ve }}</td>
                         <td class="py-2.5 px-3 text-xs text-slate-600">{{ $log->phim_va_suat }}</td>
@@ -153,7 +153,11 @@
                         <td class="py-2.5 px-3 text-xs text-slate-600">{{ $log->gio_soat }}</td>
                         <td class="py-2.5 px-3 text-xs font-bold {{ $log->cho_phep ? 'text-[#1F7A47]' : 'text-[#C6283B]' }}">{{ $log->ket_qua }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="5" class="py-6 text-center text-xs text-slate-400">Chưa có lượt soát vé nào khớp bộ lọc.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -176,9 +180,9 @@
         <div class="space-y-2 text-xs text-slate-600 leading-relaxed mt-4">
             <p><strong>P:</strong> Phổ biến với khán giả ở mọi độ tuổi.</p>
             <p><strong>K:</strong> Phổ biến đến người xem dưới 13 tuổi với điều kiện xem cùng cha, mẹ hoặc người giám hộ.</p>
-            <p><strong>T13:</strong> Khán giả từ đủ 13 tuổi trở lên.</p>
-            <p><strong>T16:</strong> Khán giả từ đủ 16 tuổi trở lên (kiểm tra CCCD / VNeID / thẻ HSSV).</p>
-            <p><strong>T18:</strong> Khán giả từ đủ 18 tuổi trở lên.</p>
+            <p><strong>C13:</strong> Khán giả từ đủ 13 tuổi trở lên.</p>
+            <p><strong>C16:</strong> Khán giả từ đủ 16 tuổi trở lên (kiểm tra CCCD / VNeID / thẻ HSSV).</p>
+            <p><strong>C18:</strong> Khán giả từ đủ 18 tuổi trở lên.</p>
             <p><strong>C:</strong> Không được phép phổ biến.</p>
         </div>
     </div>

@@ -2,19 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Combo;
+use App\Models\KhachHang;
+use App\Models\NhanVien;
 use App\Models\Phim;
 use App\Models\PhongChieu;
+use App\Models\RapChieu;
+use App\Models\SuatChieu;
+use App\Models\ThamSo;
 use App\Models\Voucher;
 use App\Repositories\BangGiaKhuyenMaiRepository;
+use App\Repositories\DonHangVeRepository;
 use App\Repositories\KhachHangRepository;
 use App\Repositories\PhimRepository;
 use App\Repositories\PhongGheRepository;
 use App\Repositories\SuatChieuRepository;
 use App\Services\CinemaAdminService;
 use App\Services\OperationsService;
+use App\Services\PayosService;
+use App\Support\CgvFormat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 use Throwable;
 
@@ -27,10 +38,12 @@ class AdminController extends Controller
         private PhimRepository $phimRepo,
         private PhongGheRepository $roomRepo,
         private SuatChieuRepository $showtimeRepo,
+        private DonHangVeRepository $orderRepo,
         private BangGiaKhuyenMaiRepository $pricingRepo,
         private KhachHangRepository $customerRepo,
         private CinemaAdminService $adminService,
         private OperationsService $opsService,
+        private PayosService $payosService,
     ) {}
 
     public function movies(Request $request): View
@@ -48,17 +61,35 @@ class AdminController extends Controller
 
         $rooms = $this->roomRepo->allRooms();
         $showtimes = $this->showtimeRepo->allWithRelations();
-        $scheduleRows = $showtimes->take(4);
+        $requestedSchedule = $request->input('schedule');
+        $movieShowtimes = $selectedMovie
+            ? $showtimes->where('ma_phim', $selectedMovie->ma_phim)->values()
+            : collect();
+        $scheduleRows = $movieShowtimes
+            ->concat($showtimes)
+            ->unique('ma_suat')
+            ->when($requestedSchedule && ! $movieShowtimes->contains('ma_suat', $requestedSchedule), function ($rows) use ($showtimes, $requestedSchedule) {
+                $target = $showtimes->firstWhere('ma_suat', $requestedSchedule);
+
+                return $target ? collect([$target])->concat($rows)->unique('ma_suat') : $rows;
+            })
+            ->take(10)
+            ->values();
+
+        $selectedScheduleId = $requestedSchedule ?: $scheduleRows->first()?->ma_suat;
+        $selectedSchedule = $showtimes->firstWhere('ma_suat', $selectedScheduleId) ?? $scheduleRows->first();
 
         return view('admin.movies', [
             'movies' => $movies,
             'selectedMovie' => $selectedMovie,
             'rooms' => $rooms,
             'scheduleRows' => $scheduleRows,
-            'selectedScheduleId' => $request->input('schedule', $scheduleRows->first()?->ma_suat),
+            'selectedScheduleId' => $selectedScheduleId,
+            'selectedSchedule' => $selectedSchedule,
             'search' => $search ?? '',
             'statusFilter' => $statusFilter,
             'formatFilter' => $formatFilter,
+            'pinnedHeroCode' => strtoupper(trim(ThamSo::strValue('HERO_PINNED_MOVIE', 'AUTO'))),
             'conflictStatus' => session('schedule_check'),
             'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
             'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
@@ -70,14 +101,13 @@ class AdminController extends Controller
         $action = (string) $request->input('action', 'save_movie');
 
         if ($action === 'add_movie') {
-            $next = Phim::count() + 1;
-            $code = 'PH'.str_pad((string) $next, 2, '0', STR_PAD_LEFT);
+            $code = $this->adminService->nextMovieCode();
             $mv = $this->adminService->saveMovie([
                 'ma_phim' => $code,
                 'ten_phim' => 'Phim mới '.$code,
                 'the_loai' => 'Tâm lý, Hành động',
                 'thoi_luong' => 120,
-                'nhan_do_tuoi' => 'T16',
+                'nhan_do_tuoi' => 'C16',
                 'ngay_khoi_chieu' => '2026-12-01',
                 'trang_thai' => 'Đang chiếu',
             ]);
@@ -120,7 +150,7 @@ class AdminController extends Controller
                     (string) $request->input('sched_time', '22:15')
                 );
 
-                return redirect()->route('admin.movies', ['movie' => $suat->ma_phim])
+                return redirect()->route('admin.movies', ['movie' => $suat->ma_phim, 'schedule' => $suat->ma_suat])
                     ->with('schedule_check', ['ok' => true, 'message' => '✓ Đã công bố '.$suat->ma_suat])
                     ->with('toast_success', "Đã công bố lịch chiếu {$suat->ma_suat} ({$suat->bat_dau->format('H:i')})");
             } catch (Throwable $e) {
@@ -130,19 +160,163 @@ class AdminController extends Controller
             }
         }
 
-        $mv = $this->adminService->saveMovie($request->only([
-            'ma_phim', 'ten_phim', 'the_loai', 'thoi_luong', 'nhan_do_tuoi', 'ngay_khoi_chieu', 'trang_thai',
-        ]));
+        if ($action === 'update_schedule') {
+            $maSuat = (string) $request->input('ma_suat');
+            $suat = SuatChieu::find($maSuat);
+            if (! $suat) {
+                return back()->with('toast_error', 'Không tìm thấy suất chiếu cần cập nhật.');
+            }
+            $price = (int) preg_replace('/\D/', '', (string) $request->input('sched_price', (string) $suat->gia_co_ban)) ?: (int) $suat->gia_co_ban;
+            $suat->update([
+                'dinh_dang_chieu' => (string) $request->input('sched_format', $suat->dinh_dang_chieu),
+                'gia_co_ban' => $price,
+                'trang_thai' => (string) $request->input('sched_status', $suat->trang_thai),
+            ]);
+
+            return redirect()->route('admin.movies', ['movie' => $suat->ma_phim, 'schedule' => $suat->ma_suat])
+                ->with('toast_success', "Đã cập nhật suất chiếu {$suat->ma_suat}.");
+        }
+
+        if ($action === 'delete_schedule') {
+            $maSuat = (string) $request->input('ma_suat');
+            $suat = SuatChieu::find($maSuat);
+            $res = $this->showtimeRepo->deleteShowtime($maSuat);
+
+            return redirect()->route('admin.movies', ['movie' => $suat?->ma_phim ?? $request->input('sched_movie')])
+                ->with($res['ok'] ? 'toast_warning' : 'toast_error', $res['message']);
+        }
+
+        if ($action === 'pin_hero_movie' || $action === 'unpin_hero_movie') {
+            $maPhim = (string) $request->input('ma_phim');
+            $next = $action === 'unpin_hero_movie' ? 'AUTO' : ($maPhim ?: 'AUTO');
+            ThamSo::setValue('HERO_PINNED_MOVIE', $next, 'Phim ghim đứng đầu Hero trang chủ');
+
+            return redirect()->route('admin.movies', ['movie' => $maPhim])
+                ->with(
+                    $next === 'AUTO' ? 'toast_info' : 'toast_success',
+                    $next === 'AUTO'
+                        ? 'Đã bỏ ghim phim đầu Hero — quay về thứ tự mặc định.'
+                        : "Đã ghim phim {$next} đứng đầu Hero trang chủ (Slide 01)."
+                );
+        }
+
+        if ($action === 'remove_trailer_video') {
+            $maPhim = (string) $request->input('ma_phim');
+            $existing = Phim::find($maPhim);
+            if ($existing) {
+                $this->deleteLocalVideoAssets($existing->trailer_url);
+                $existing->update(['trailer_url' => null, 'hero_media_mode' => 'image']);
+            }
+
+            return redirect()->route('admin.movies', ['movie' => $maPhim])
+                ->with('toast_warning', 'Đã xóa video nền và chuyển lại sang ảnh nền phim.');
+        }
+
+        $payload = $request->only([
+            'ma_phim', 'ten_phim', 'tagline', 'tom_tat', 'the_loai', 'thoi_luong',
+            'nhan_do_tuoi', 'ngay_khoi_chieu', 'dao_dien', 'dien_vien', 'poster',
+            'hero', 'trang_thai', 'hero_media_mode',
+        ]);
+        if ($request->has('dinh_dang_ho_tro')) {
+            $payload['dinh_dang_ho_tro'] = (array) $request->input('dinh_dang_ho_tro', []);
+        }
+
+        $existingMovie = ! empty($payload['ma_phim']) ? Phim::find($payload['ma_phim']) : null;
+        $requestedVideoWithoutFile = ($payload['hero_media_mode'] ?? 'image') === 'video'
+            && ! $request->hasFile('trailer_file')
+            && empty($existingMovie?->trailer_url);
+
+        $movieCodeSlug = preg_replace('/[^a-z0-9_-]/', '', strtolower((string) ($payload['ma_phim'] ?: 'movie'))) ?: 'movie';
+        if ($uploadedPoster = $this->storeUploadedImage($request->file('poster_file'), $movieCodeSlug.'-poster')) {
+            $payload['poster'] = $uploadedPoster;
+        }
+        if ($uploadedHero = $this->storeUploadedImage($request->file('hero_file'), $movieCodeSlug.'-hero')) {
+            $payload['hero'] = $uploadedHero;
+        }
+
+        if ($request->hasFile('trailer_file')) {
+            $file = $request->file('trailer_file');
+            if (! $file->isValid()) {
+                return back()->with('toast_error', 'Tải video thất bại (vượt quá giới hạn upload PHP '.ini_get('upload_max_filesize').'). Hãy khởi động qua run-cgv-web.bat hoặc chọn video nhỏ hơn.');
+            }
+            $ext = strtolower((string) $file->getClientOriginalExtension());
+            if (! in_array($ext, ['mp4', 'webm', 'ogg'], true)) {
+                return back()->with('toast_error', 'Chỉ hỗ trợ video gốc định dạng .mp4, .webm hoặc .ogg.');
+            }
+
+            $targetDir = public_path('videos');
+            if (! is_dir($targetDir)) {
+                mkdir($targetDir, 0755, true);
+            }
+
+            $this->deleteLocalVideoAssets($existingMovie?->trailer_url);
+
+            $base = $movieCodeSlug.'-'.time();
+            $filename = $base.'.'.$ext;
+            $file->move($targetDir, $filename);
+            $payload['trailer_url'] = '/videos/'.$filename;
+            $payload['hero_media_mode'] = 'video';
+
+            $posterData = (string) $request->input('trailer_poster_data', '');
+            if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/', $posterData, $pm)) {
+                $binary = base64_decode($pm[2], true);
+                if ($binary !== false && strlen($binary) > 0 && strlen($binary) <= 3 * 1024 * 1024) {
+                    file_put_contents($targetDir.DIRECTORY_SEPARATOR.$base.'-poster.jpg', $binary);
+                }
+            }
+        }
+        $mv = $this->adminService->saveMovie($payload);
+
+        $msg = $requestedVideoWithoutFile
+            ? "Đã lưu {$mv->ten_phim} (tạm giữ Ảnh nền vì chưa tải file video gốc)."
+            : "Đã lưu hồ sơ phim {$mv->ten_phim}.";
 
         return redirect()->route('admin.movies', ['movie' => $mv->ma_phim])
-            ->with('toast_success', "Đã lưu hồ sơ phim {$mv->ten_phim}.");
+            ->with($requestedVideoWithoutFile ? 'toast_warning' : 'toast_success', $msg);
+    }
+
+    private function storeUploadedImage(?UploadedFile $file, string $prefix): ?string
+    {
+        if (! $file || ! $file->isValid()) {
+            return null;
+        }
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'avif'], true)) {
+            return null;
+        }
+        $targetDir = public_path('images/uploads');
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+        $name = $prefix.'-'.time().'.'.$ext;
+        $file->move($targetDir, $name);
+
+        return '/images/uploads/'.$name;
+    }
+
+    private function deleteLocalVideoAssets(?string $trailerUrl): void
+    {
+        if (! $trailerUrl || ! str_starts_with($trailerUrl, '/videos/')) {
+            return;
+        }
+        $rel = ltrim($trailerUrl, '/');
+        $videoPath = public_path($rel);
+        if (is_file($videoPath)) {
+            @unlink($videoPath);
+        }
+        $posterRel = preg_replace('/\.(mp4|webm|ogg)(\?.*)?$/i', '-poster.jpg', $rel);
+        if ($posterRel && is_file(public_path($posterRel))) {
+            @unlink(public_path($posterRel));
+        }
     }
 
     public function rooms(Request $request): View
     {
         session(['auth_role' => 'manager']);
         $search = $request->input('q');
-        $rooms = $this->roomRepo->allRooms($search);
+        $cinemaFilter = (string) $request->input('cinema', 'ALL');
+        $cinemas = $this->roomRepo->allCinemas();
+        $rooms = $this->roomRepo->allRooms($search, $cinemaFilter);
         $activeRoom = $rooms->firstWhere('ma_phong', $request->input('room', 'P03'))
             ?? $rooms->first();
 
@@ -157,6 +331,8 @@ class AdminController extends Controller
         }
 
         return view('admin.rooms', [
+            'cinemas' => $cinemas,
+            'cinemaFilter' => $cinemaFilter,
             'rooms' => $rooms,
             'room' => $activeRoom,
             'seatMap' => $seatMap,
@@ -170,23 +346,52 @@ class AdminController extends Controller
     public function submitRooms(Request $request): RedirectResponse
     {
         $action = (string) $request->input('action', 'save_room');
+        if (in_array($action, ['save_cinema', 'add_cinema', 'delete_cinema'], true)) {
+            return $this->handleCinemaAction($request, 'admin.rooms');
+        }
+
         $maPhong = (string) $request->input('ma_phong', 'P03');
+        $cinemaFilter = (string) $request->input('cinema_filter', 'ALL');
+        $routeBase = array_filter(['room' => $maPhong, 'cinema' => $cinemaFilter !== 'ALL' ? $cinemaFilter : null]);
 
         if ($action === 'paint_seat') {
             $brush = (string) $request->input('brush', 'vip');
             session(['room_brush' => $brush]);
             $this->adminService->paintSeat($maPhong, (string) $request->input('seat_code'), $brush);
 
-            return redirect()->route('admin.rooms', ['room' => $maPhong]);
+            return redirect()->route('admin.rooms', $routeBase);
+        }
+
+        if ($action === 'resize_grid' || $action === 'reset_grid') {
+            $rows = $action === 'reset_grid' ? 10 : (int) $request->input('so_hang', 10);
+            $cols = $action === 'reset_grid' ? 12 : (int) $request->input('so_cot', 12);
+            $res = $this->roomRepo->resizeRoomGrid($maPhong, $rows, $cols);
+
+            return redirect()->route('admin.rooms', $routeBase)
+                ->with($res['ok'] ? 'toast_success' : 'toast_warning', $res['message']);
+        }
+
+        if ($action === 'delete_room') {
+            $result = $this->adminService->deleteRoom($maPhong);
+            $params = $result['ok']
+                ? array_filter(['cinema' => $cinemaFilter !== 'ALL' ? $cinemaFilter : null])
+                : $routeBase;
+
+            return redirect()->route('admin.rooms', $params)
+                ->with($result['ok'] ? 'toast_success' : 'toast_warning', $result['message']);
         }
 
         if ($action === 'add_room') {
-            $next = PhongChieu::count() + 1;
-            $code = 'P'.str_pad((string) $next, 2, '0', STR_PAD_LEFT);
+            $code = $this->adminService->nextRoomCode();
+            $roomNum = (int) preg_replace('/\D/', '', $code) ?: (PhongChieu::count() + 1);
+            $targetRap = (string) $request->input('ma_rap', $cinemaFilter !== 'ALL' ? $cinemaFilter : 'RAP01');
+            if (! RapChieu::where('ma_rap', $targetRap)->exists()) {
+                $targetRap = RapChieu::orderBy('ma_rap')->value('ma_rap') ?? 'RAP01';
+            }
             $created = $this->roomRepo->createRoom([
                 'ma_phong' => $code,
-                'ma_rap' => 'RAP01',
-                'ten_phong' => 'Phòng '.$next,
+                'ma_rap' => $targetRap,
+                'ten_phong' => 'Phòng '.$roomNum,
                 'dinh_dang_phong' => '2D',
                 'so_hang' => 10,
                 'so_cot' => 12,
@@ -194,30 +399,39 @@ class AdminController extends Controller
                 'trang_thai' => 'Hoạt động',
             ]);
 
-            return redirect()->route('admin.rooms', ['room' => $created->ma_phong])
+            return redirect()->route('admin.rooms', array_filter(['room' => $created->ma_phong, 'cinema' => $cinemaFilter !== 'ALL' ? $cinemaFilter : null]))
                 ->with('toast_success', "Đã tạo phòng chiếu mới {$created->ma_phong} (10×12)");
         }
 
+        $existingRoom = PhongChieu::find($maPhong);
         $room = $this->roomRepo->updateRoom($maPhong, [
+            'ma_rap' => $request->input('ma_rap', $existingRoom?->ma_rap ?? 'RAP01'),
             'ten_phong' => $request->input('ten_phong', 'Phòng '.$maPhong),
             'dinh_dang_phong' => $request->input('dinh_dang_phong', 'IMAX'),
             'trang_thai' => $request->input('trang_thai', 'Hoạt động'),
         ]);
 
-        return redirect()->route('admin.rooms', ['room' => $room->ma_phong])
+        return redirect()->route('admin.rooms', array_filter(['room' => $room->ma_phong, 'cinema' => $cinemaFilter !== 'ALL' ? $cinemaFilter : null]))
             ->with('toast_success', "Đã lưu thông tin {$room->ten_phong}");
     }
 
     public function pricing(Request $request): View
     {
         session(['auth_role' => 'manager']);
-        $rules = $this->pricingRepo->allPricingRules();
+        $dayFilter = (string) $request->input('day', 'Tất cả ngày');
+        $formatFilter = (string) $request->input('format', 'Tất cả định dạng');
+        $seatFilter = (string) $request->input('seat', 'Tất cả loại ghế');
+
+        $rules = $this->pricingRepo->filterPricingRules($dayFilter, $formatFilter, $seatFilter);
         $combos = $this->pricingRepo->allCombos();
         $vouchers = $this->pricingRepo->filterVouchers();
 
         return view('admin.pricing', [
             'pricingRules' => $rules,
             'activeRule' => $rules->firstWhere('ma_bang_gia', $request->input('rule', 'BG03')) ?? $rules->first(),
+            'dayFilter' => $dayFilter,
+            'formatFilter' => $formatFilter,
+            'seatFilter' => $seatFilter,
             'combos' => $combos,
             'activeCombo' => $combos->firstWhere('ma_combo', $request->input('combo', 'CB01')) ?? $combos->first(),
             'vouchers' => $vouchers,
@@ -231,18 +445,47 @@ class AdminController extends Controller
     {
         $action = (string) $request->input('action');
 
-        if ($action === 'save_rule' || $action === 'add_rule') {
-            $code = $action === 'add_rule'
-                ? 'BG'.str_pad((string) (\App\Models\BangGia::count() + 1), 2, '0', STR_PAD_LEFT)
-                : (string) $request->input('ma_bang_gia', 'BG03');
+        if ($action === 'delete_rule') {
+            $code = (string) $request->input('ma_bang_gia');
+            if ($code !== '') {
+                $this->pricingRepo->deletePricingRule($code);
 
+                return redirect()->route('admin.pricing')
+                    ->with('toast_warning', "Đã xóa mức giá {$code}");
+            }
+
+            return back()->with('toast_warning', 'Không tìm thấy mã bảng giá để xóa.');
+        }
+
+        if ($action === 'save_rule' || $action === 'add_rule') {
+            if ($action === 'add_rule') {
+                $nextNum = \App\Models\BangGia::count() + 1;
+                do {
+                    $code = 'BG'.str_pad((string) $nextNum, 2, '0', STR_PAD_LEFT);
+                    $nextNum++;
+                } while (\App\Models\BangGia::where('ma_bang_gia', $code)->exists());
+            } else {
+                $code = (string) $request->input('ma_bang_gia', 'BG03');
+            }
+
+            $loaiGhe = (string) $request->input('loai_ghe', 'VIP');
+            $dinhDang = (string) $request->input('dinh_dang', 'IMAX');
+            $loaiNgay = (string) $request->input('loai_ngay', 'Cuối tuần');
+            $khungGio = (string) $request->input('khung_gio', 'Sau 17:00');
             $price = (int) preg_replace('/\D/', '', (string) $request->input('gia_co_ban', '135000')) ?: 135000;
+
+            $dup = $this->pricingRepo->findDuplicatePricingRule($loaiGhe, $dinhDang, $loaiNgay, $khungGio, $code);
+            if ($dup) {
+                return redirect()->route('admin.pricing', ['rule' => $dup->ma_bang_gia])
+                    ->with('toast_error', "Đã tồn tại mức giá {$dup->ma_bang_gia} cho {$loaiGhe} · {$dinhDang} · {$loaiNgay} · {$khungGio}.");
+            }
+
             $this->pricingRepo->upsertPricingRule([
                 'ma_bang_gia' => $code,
-                'loai_ghe' => $request->input('loai_ghe', 'VIP'),
-                'dinh_dang' => $request->input('dinh_dang', 'IMAX'),
-                'loai_ngay' => $request->input('loai_ngay', 'Cuối tuần'),
-                'khung_gio' => $request->input('khung_gio', 'Sau 17:00'),
+                'loai_ghe' => $loaiGhe,
+                'dinh_dang' => $dinhDang,
+                'loai_ngay' => $loaiNgay,
+                'khung_gio' => $khungGio,
                 'gia_co_ban' => $price,
             ]);
 
@@ -250,16 +493,47 @@ class AdminController extends Controller
                 ->with('toast_success', ($action === 'add_rule' ? 'Đã thêm mức giá ' : 'Đã lưu giá vé ').$code);
         }
 
-        if ($action === 'save_combo') {
+        if ($action === 'delete_combo') {
+            $code = (string) $request->input('ma_combo');
+            $res = $this->pricingRepo->deleteCombo($code);
+
+            return redirect()->route('admin.pricing')
+                ->with($res['ok'] ? 'toast_warning' : 'toast_error', $res['message']);
+        }
+
+        if ($action === 'save_combo' || $action === 'add_combo') {
+            if ($action === 'add_combo') {
+                $nextNum = Combo::count() + 1;
+                do {
+                    $code = 'CB'.str_pad((string) $nextNum, 2, '0', STR_PAD_LEFT);
+                    $nextNum++;
+                } while (Combo::where('ma_combo', $code)->exists());
+
+                $this->pricingRepo->upsertCombo([
+                    'ma_combo' => $code,
+                    'ten_combo' => 'Combo mới '.$code,
+                    'mo_ta' => '1 Bắp lớn + 1 Nước ngọt',
+                    'don_gia' => 89000,
+                    'hinh_anh' => '/images/combo-my.jpg',
+                    'trang_thai' => 'Đang bán',
+                ]);
+
+                return redirect()->route('admin.pricing', ['combo' => $code])
+                    ->with('toast_success', 'Đã thêm combo mới '.$code);
+            }
+
             $code = (string) $request->input('ma_combo', 'CB01');
-            $existing = \App\Models\Combo::find($code);
+            $existing = Combo::find($code);
             $price = (int) preg_replace('/\D/', '', (string) $request->input('don_gia', '89000')) ?: 89000;
+            $imagePath = $this->storeUploadedImage($request->file('combo_image_file'), strtolower($code))
+                ?? (trim((string) $request->input('hinh_anh', '')) ?: ($existing?->hinh_anh ?? '/images/combo-my.jpg'));
+
             $this->pricingRepo->upsertCombo([
                 'ma_combo' => $code,
                 'ten_combo' => $request->input('ten_combo', 'My Combo'),
                 'mo_ta' => $request->input('mo_ta', ''),
                 'don_gia' => $price,
-                'hinh_anh' => $existing?->hinh_anh ?? '/images/combo-my.jpg',
+                'hinh_anh' => $imagePath,
                 'trang_thai' => $request->input('trang_thai', 'Đang bán'),
             ]);
 
@@ -267,28 +541,57 @@ class AdminController extends Controller
                 ->with('toast_success', 'Đã lưu combo '.$request->input('ten_combo'));
         }
 
+        if ($action === 'delete_voucher') {
+            $code = (string) $request->input('ma_voucher');
+            $res = $this->pricingRepo->deleteVoucher($code);
+
+            return redirect()->route('admin.pricing')
+                ->with($res['ok'] ? 'toast_warning' : 'toast_error', $res['message']);
+        }
+
         if ($action === 'save_voucher' || $action === 'add_voucher') {
-            $code = $action === 'add_voucher'
-                ? 'CGV-NEW-'.random_int(10, 99)
-                : strtoupper(trim((string) $request->input('ma_voucher', 'CGV-GOLD-50K')));
+            if ($action === 'add_voucher') {
+                do {
+                    $code = 'CGV-NEW-'.random_int(10, 99);
+                } while (Voucher::where('ma_voucher', $code)->exists());
+            } else {
+                $code = strtoupper(trim((string) $request->input('ma_voucher', 'CGV-GOLD-50K')));
+            }
             $existing = Voucher::find($code);
             $disp = (string) $request->input('hien_thi_giam', '50.000 đ');
             $isPct = str_contains($disp, '%') || $request->input('loai_giam') === 'percent';
             $val = (int) preg_replace('/\D/', '', $disp) ?: 50000;
+            $expiry = CgvFormat::parseDate(
+                (string) $request->input('han_su_dung', ''),
+                $existing?->han_su_dung?->format('Y-m-d') ?? '2026-12-31'
+            );
+
+            $rules = $existing?->quy_tac ?? ['Áp dụng cho hóa đơn vé CGV.'];
+            if ($request->has('quy_tac_text')) {
+                $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $request->input('quy_tac_text')) ?: [])));
+                if (! empty($lines)) {
+                    $rules = $lines;
+                }
+            }
+
+            $minOrder = $request->has('don_toi_thieu')
+                ? max(0, (int) preg_replace('/\D/', '', (string) $request->input('don_toi_thieu')))
+                : ($existing?->don_toi_thieu ?? 150000);
+            $remaining = $request->has('so_luot_con_lai')
+                ? max(0, (int) $request->input('so_luot_con_lai'))
+                : ($existing?->so_luot_con_lai ?? 5);
 
             $this->pricingRepo->upsertVoucher([
                 'ma_voucher' => $code,
-                'tieu_de' => $existing?->tieu_de ?? $code,
-                'badge' => $existing?->badge ?? $code,
+                'tieu_de' => trim((string) $request->input('tieu_de', '')) ?: ($existing?->tieu_de ?? $code),
+                'badge' => trim((string) $request->input('badge', '')) ?: ($existing?->badge ?? $code),
                 'hien_thi_giam' => $disp,
                 'loai_giam' => $isPct ? 'percent' : 'fixed',
                 'gia_tri_giam' => $val,
-                'don_toi_thieu' => $existing?->don_toi_thieu ?? 150000,
-                'han_su_dung' => str_contains((string) $request->input('han_su_dung', ''), '/')
-                    ? \Carbon\Carbon::createFromFormat('d/m/Y', trim((string) $request->input('han_su_dung')))->format('Y-m-d')
-                    : ($existing?->han_su_dung?->format('Y-m-d') ?? '2026-12-31'),
-                'so_luot_con_lai' => $existing?->so_luot_con_lai ?? 5,
-                'quy_tac' => $existing?->quy_tac ?? ['Áp dụng cho hóa đơn vé CGV.'],
+                'don_toi_thieu' => $minOrder,
+                'han_su_dung' => $expiry,
+                'so_luot_con_lai' => $remaining,
+                'quy_tac' => $rules,
                 'trang_thai' => $request->input('trang_thai', 'Còn hiệu lực'),
                 'da_luu' => $existing?->da_luu ?? false,
             ]);
@@ -314,6 +617,7 @@ class AdminController extends Controller
             'activeMember' => $activeMember,
             'staff' => $staff,
             'activeStaff' => $activeStaff,
+            'cinemas' => $this->roomRepo->allCinemas(),
             'memberSearch' => $request->input('mq', ''),
             'tierFilter' => $request->input('tier', 'ALL'),
             'staffSearch' => $request->input('sq', ''),
@@ -327,6 +631,41 @@ class AdminController extends Controller
     {
         $action = (string) $request->input('action');
 
+        if ($action === 'add_member') {
+            $code = $this->adminService->nextMemberCode();
+            $suffix = str_pad((string) preg_replace('/\D/', '', $code), 4, '0', STR_PAD_LEFT);
+            $phone = '09'.str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT);
+            while (KhachHang::where('so_dien_thoai', $phone)->exists()) {
+                $phone = '09'.str_pad((string) random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT);
+            }
+            $kh = $this->customerRepo->createMemberWithCard([
+                'ma_kh' => $code,
+                'ho_ten' => 'Hội viên mới '.$code,
+                'so_dien_thoai' => $phone,
+                'email' => strtolower($code).'@cgv.vn',
+                'ngay_sinh' => '2000-01-01',
+                'mat_khau_bam' => Hash::make('cgv2026demo'),
+            ], [
+                'ma_the' => 'CGV-HV-'.$suffix.random_int(10, 99),
+                'hang_the' => 'Member',
+                'diem_tich_luy' => 0,
+                'tong_chi_tieu_nam' => 0,
+                'nguong_vip' => ThamSo::intValue('NGUONG_VIP', 10000000),
+                'trang_thai' => 'Hoạt động',
+            ]);
+
+            return redirect()->route('admin.people', ['member' => $kh->ma_kh])
+                ->with('toast_success', "Đã tạo hội viên mới {$kh->ma_kh}");
+        }
+
+        if ($action === 'recalculate_tier') {
+            $maKh = (string) $request->input('ma_kh', 'KH01');
+            $res = $this->adminService->recalculateMemberTier($maKh);
+
+            return redirect()->route('admin.people', ['member' => $maKh])
+                ->with($res['ok'] ? 'toast_success' : 'toast_warning', $res['message']);
+        }
+
         if ($action === 'save_member' || $action === 'toggle_lock_member') {
             $maKh = (string) $request->input('ma_kh', 'KH01');
             $kh = $this->customerRepo->findCustomerWithCard($maKh);
@@ -339,17 +678,26 @@ class AdminController extends Controller
                     ->with('toast_warning', $next === 'Đã khóa' ? "Đã khóa tạm thẻ {$kh->theHoiVien?->ma_the}" : "Đã mở khóa thẻ {$kh->theHoiVien?->ma_the}");
             }
 
-            $dob = str_contains((string) $request->input('ngay_sinh'), '/')
-                ? \Carbon\Carbon::createFromFormat('d/m/Y', trim((string) $request->input('ngay_sinh')))->format('Y-m-d')
-                : $request->input('ngay_sinh');
+            $phone = trim((string) $request->input('so_dien_thoai', ''));
+            $email = trim((string) $request->input('email', ''));
+            $conflict = $this->customerRepo->findConflictForMember($phone, $email, $maKh);
+            if ($conflict) {
+                return redirect()->route('admin.people', ['member' => $maKh])
+                    ->with('toast_error', $conflict);
+            }
+
+            $dob = CgvFormat::parseDate(
+                (string) $request->input('ngay_sinh', ''),
+                $kh?->ngay_sinh?->format('Y-m-d') ?? '1995-01-01'
+            );
 
             $this->customerRepo->updateCustomerAndCard($maKh, [
                 'ho_ten' => $request->input('ho_ten'),
-                'so_dien_thoai' => $request->input('so_dien_thoai'),
-                'email' => $request->input('email'),
+                'so_dien_thoai' => $phone,
+                'email' => $email,
                 'ngay_sinh' => $dob,
             ], [
-                'hang_the' => $request->input('hang_the', 'VIP'),
+                'hang_the' => $request->input('hang_the', $kh?->theHoiVien?->hang_the ?? 'Member'),
                 'diem_tich_luy' => max(0, (int) preg_replace('/\D/', '', (string) $request->input('diem_tich_luy'))),
             ]);
 
@@ -357,12 +705,25 @@ class AdminController extends Controller
                 ->with('toast_success', 'Đã lưu hồ sơ hội viên '.$request->input('ho_ten'));
         }
 
+        if ($action === 'delete_staff') {
+            $maNv = (string) $request->input('ma_nv');
+            $res = $this->customerRepo->deleteStaff($maNv);
+
+            return redirect()->route('admin.people')
+                ->with($res['ok'] ? 'toast_warning' : 'toast_error', $res['message']);
+        }
+
         if ($action === 'add_staff') {
-            $nextCode = 'NV0'.(\App\Models\NhanVien::count() + 1);
+            $nextNum = NhanVien::count() + 1;
+            do {
+                $nextCode = 'NV'.str_pad((string) $nextNum, 2, '0', STR_PAD_LEFT);
+                $nextNum++;
+            } while (NhanVien::where('ma_nv', $nextCode)->exists());
+
             $nv = $this->customerRepo->upsertStaffWithPermissions([
                 'ma_nv' => $nextCode,
-                'ma_rap' => 'RAP01',
-                'ho_ten' => 'Phạm Minh Khoa',
+                'ma_rap' => ThamSo::strValue('ACTIVE_CINEMA_ID', 'RAP01'),
+                'ho_ten' => 'Nhân viên '.$nextCode,
                 'chuc_vu' => 'Nhân viên bán vé',
                 'ca_lam_viec' => 'Ca sáng',
                 'ten_dang_nhap' => $nextCode,
@@ -375,6 +736,7 @@ class AdminController extends Controller
         }
 
         $maNv = (string) $request->input('ma_nv', 'NV01');
+        $existingStaff = NhanVien::find($maNv);
         $perms = [];
         if ($request->boolean('perm_pos')) {
             $perms[] = 'BAN_VE_HOAN_VE';
@@ -382,36 +744,67 @@ class AdminController extends Controller
         if ($request->boolean('perm_member')) {
             $perms[] = 'TRA_CUU_HOI_VIEN';
         }
+        if ($request->boolean('perm_checkin')) {
+            $perms[] = 'SOAT_VE';
+        }
         if ($request->boolean('perm_reconcile')) {
             $perms[] = 'LICH_CHIEU_DOI_SOAT';
         }
+        if ($request->boolean('perm_admin')) {
+            $perms[] = 'QUAN_LY_RAP';
+        }
 
-        $nv = $this->customerRepo->upsertStaffWithPermissions([
+        $shiftRaw = (string) $request->input('ca_lam_viec', $existingStaff?->ca_lam_viec ?? 'Ca sáng');
+        $shiftClean = str_contains($shiftRaw, 'tối')
+            ? 'Ca tối'
+            : (str_contains($shiftRaw, 'sáng') ? 'Ca sáng' : (str_contains($shiftRaw, 'Hành') ? 'Hành chính' : $shiftRaw));
+
+        $staffPayload = [
             'ma_nv' => $maNv,
-            'ma_rap' => 'RAP01',
+            'ma_rap' => $request->input('ma_rap', $existingStaff?->ma_rap ?? 'RAP01'),
             'chuc_vu' => str_replace(' (Box Office)', '', (string) $request->input('chuc_vu', 'Nhân viên bán vé')),
-            'ca_lam_viec' => str_contains((string) $request->input('ca_lam_viec'), 'Ca tối') ? 'Ca tối' : (string) $request->input('ca_lam_viec', 'Ca sáng'),
-        ], $perms);
+            'ca_lam_viec' => $shiftClean,
+            'trang_thai' => $request->input('trang_thai', $existingStaff?->trang_thai ?? 'Hoạt động'),
+        ];
+        if ($request->filled('ho_ten')) {
+            $staffPayload['ho_ten'] = trim((string) $request->input('ho_ten'));
+        }
+        if ($request->filled('new_password')) {
+            $staffPayload['mat_khau_bam'] = Hash::make((string) $request->input('new_password'));
+        }
+        $nv = $this->customerRepo->upsertStaffWithPermissions($staffPayload, $perms);
 
         return redirect()->route('admin.people', ['staff' => $nv->ma_nv])
-            ->with('toast_success', "Đã cập nhật quyền cho {$nv->ho_ten}");
+            ->with('toast_success', "Đã cập nhật thông tin & quyền cho {$nv->ho_ten}");
     }
 
     public function reports(Request $request): View
     {
         session(['auth_role' => 'manager']);
+        $dateRange = (string) $request->input('range', '01/11 – 30/11/2026');
+        $shiftFilter = (string) $request->input('shift', 'Ca tối');
+        $cinemaFilter = (string) $request->input('cinema', 'CGV Hùng Vương Plaza');
+
         $reconciliations = $this->pricingRepo->allReconciliations();
         $selectedRecon = $reconciliations->firstWhere('ma_bb', $request->input('bb')) ?? $reconciliations->first();
-        $analytics = $this->adminService->buildReportAnalytics();
+        $analytics = $this->adminService->buildReportAnalytics($dateRange, $shiftFilter, $cinemaFilter);
+
+        $orderQuery = trim((string) $request->input('oq', ''));
+        $orderStatus = (string) $request->input('ostatus', 'ALL');
+        $recentOrders = $this->orderRepo->ordersForMemberOrAll(null, $orderQuery ?: null, $orderStatus)->take(12)->values();
 
         return view('admin.reports', [
             'reconciliations' => $reconciliations,
             'selectedRecon' => $selectedRecon,
+            'recentOrders' => $recentOrders,
+            'orderQuery' => $orderQuery,
+            'orderStatus' => $orderStatus,
             'chartBars' => $analytics['chartBars'],
             'roomOccupancy' => $analytics['roomOccupancy'],
-            'dateRange' => $request->input('range', '01/11 – 30/11/2026'),
-            'shiftFilter' => $request->input('shift', 'Ca tối'),
-            'cinemaFilter' => $request->input('cinema', 'CGV Hùng Vương Plaza'),
+            'analytics' => $analytics,
+            'dateRange' => $dateRange,
+            'shiftFilter' => $shiftFilter,
+            'cinemaFilter' => $cinemaFilter,
             'staffName' => session('auth_staff_name', 'Nguyễn Lan'),
             'staffSub' => session('auth_staff_sub', 'Kế toán'),
         ]);
@@ -427,9 +820,22 @@ class AdminController extends Controller
             ->with('toast_success', "Đã phê duyệt kết quả đối soát {$maBb}");
     }
 
-    public function exportCsv(): Response
+    public function refundOrder(Request $request): RedirectResponse
     {
-        $analytics = $this->adminService->buildReportAnalytics();
+        $code = (string) $request->input('ticket_code', '');
+        $res = $this->opsService->refundTicket($code, 'Quản lý hoàn từ báo cáo Admin', 'Hoàn tiền về phương thức gốc');
+
+        return redirect()->route('admin.reports')
+            ->with($res['ok'] ? 'toast_success' : 'toast_warning', $res['message']);
+    }
+
+    public function exportCsv(Request $request): Response
+    {
+        $analytics = $this->adminService->buildReportAnalytics(
+            (string) $request->input('range', '01/11 – 30/11/2026'),
+            (string) $request->input('shift', 'Ca tối'),
+            (string) $request->input('cinema', 'CGV Hùng Vương Plaza')
+        );
         $lines = ["Nhom,Doanh thu (trieu VND)"];
         foreach ($analytics['chartBars'] as $b) {
             $lines[] = "{$b['label']},{$b['value']}";
@@ -441,12 +847,130 @@ class AdminController extends Controller
         ]);
     }
 
+    public function settings(): View
+    {
+        session(['auth_role' => 'manager']);
+
+        return view('admin.settings', [
+            'params' => ThamSo::allAsMap(),
+            'paramRows' => $this->pricingRepo->allParameters(),
+            'cinemas' => $this->roomRepo->allCinemas(),
+            'movies' => $this->phimRepo->allOrdered(),
+            'payosStatus' => $this->payosService->configStatus(),
+            'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
+            'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
+        ]);
+    }
+
+    public function submitSettings(Request $request): RedirectResponse
+    {
+        $action = (string) $request->input('action', 'save_settings');
+        if (in_array($action, ['save_cinema', 'add_cinema', 'delete_cinema'], true)) {
+            return $this->handleCinemaAction($request, 'admin.settings');
+        }
+
+        $schema = [
+            'BRAND_SUBTITLE' => ['label' => 'Nhãn phụ thương hiệu trên header', 'type' => 'str', 'default' => 'CINEMAS'],
+            'ACTIVE_CINEMA_ID' => ['label' => 'Cụm rạp mặc định đang vận hành', 'type' => 'str', 'default' => 'RAP01'],
+            'HERO_PINNED_MOVIE' => ['label' => 'Phim ghim đứng đầu Hero trang chủ', 'type' => 'str', 'default' => 'AUTO'],
+            'HERO_MAX_SLIDES' => ['label' => 'Số slide banner tối đa trang chủ', 'type' => 'int', 'default' => '3'],
+            'EXPLORE_HEADLINE' => ['label' => 'Tiêu đề mục khám phá trang chủ', 'type' => 'str', 'default' => 'Tối nay, xem gì?'],
+            'EXPLORE_SUBTITLE' => ['label' => 'Mô tả phụ mục khám phá trang chủ', 'type' => 'str', 'default' => 'Chọn phim. Chọn ghế. Tận hưởng.'],
+            'FOOTER_TAGLINE' => ['label' => 'Khẩu hiệu chân trang (Footer)', 'type' => 'str', 'default' => 'Điện ảnh kết nối mọi cảm xúc.'],
+            'HOTLINE' => ['label' => 'Tổng đài hỗ trợ khách hàng', 'type' => 'str', 'default' => '1900 6017'],
+            'SUPPORT_HOURS' => ['label' => 'Khung giờ hỗ trợ tổng đài', 'type' => 'str', 'default' => '08:00 – 22:00'],
+            'PROMO_BANNER_EYEBROW' => ['label' => 'Dòng dẫn banner trang Ưu đãi', 'type' => 'str', 'default' => 'THÊM ƯU ĐÃI. THÊM TRẢI NGHIỆM.'],
+            'PROMO_BANNER_TITLE' => ['label' => 'Tiêu đề banner trang Ưu đãi', 'type' => 'str', 'default' => 'Một tấm vé. Nhiều đặc quyền.'],
+            'PROMO_BANNER_STAT' => ['label' => 'Số nổi bật banner trang Ưu đãi', 'type' => 'str', 'default' => '50K'],
+            'PROMO_BANNER_SUBTITLE' => ['label' => 'Nhãn phụ số nổi bật trang Ưu đãi', 'type' => 'str', 'default' => 'DÀNH CHO HỘI VIÊN GOLD'],
+            'THOI_GIAN_GIU_GHE' => ['label' => 'Thời gian giữ ghế tạm (phút)', 'type' => 'int', 'default' => '10'],
+            'SO_GHE_TOI_DA' => ['label' => 'Số ghế tối đa mỗi đơn', 'type' => 'int', 'default' => '8'],
+            'KHOANG_DON_PHONG' => ['label' => 'Khoảng nghỉ dọn phòng (phút)', 'type' => 'int', 'default' => '15'],
+            'SO_PHUT_QUANG_CAO' => ['label' => 'Thời lượng quảng cáo đầu giờ (phút)', 'type' => 'int', 'default' => '10'],
+            'GIO_HOAN_TOI_THIEU' => ['label' => 'Thời gian hoàn vé tối thiểu trước giờ chiếu (giờ)', 'type' => 'int', 'default' => '2'],
+            'NGUONG_DUYET_HOAN' => ['label' => 'Ngưỡng tiền hoàn cần quản lý duyệt (VNĐ)', 'type' => 'int', 'default' => '500000'],
+            'NGUONG_GOLD' => ['label' => 'Ngưỡng chi tiêu hạng Gold Member (VNĐ/năm)', 'type' => 'int', 'default' => '4000000'],
+            'NGUONG_VIP' => ['label' => 'Ngưỡng chi tiêu hạng VIP (VNĐ/năm)', 'type' => 'int', 'default' => '10000000'],
+            'LOYALTY_VND_PER_POINT' => ['label' => 'Tỷ lệ tích điểm (VNĐ = 1 điểm)', 'type' => 'int', 'default' => '10000'],
+            'REDEEM_POINTS_COST' => ['label' => 'Số điểm chuẩn để đổi ưu đãi', 'type' => 'int', 'default' => '500'],
+            'REDEEM_DISCOUNT_AMOUNT' => ['label' => 'Giá trị giảm tương ứng (VNĐ)', 'type' => 'int', 'default' => '50000'],
+            'ONLINE_BOOKING_ENABLED' => ['label' => 'Cho phép đặt vé trực tuyến', 'type' => 'bool', 'default' => '1'],
+            'PAY_PAYOS_ENABLED' => ['label' => 'Bật cổng thanh toán VietQR (payOS)', 'type' => 'bool', 'default' => '1'],
+            'PAY_WALLET_ENABLED' => ['label' => 'Bật ví điện tử MoMo / ZaloPay', 'type' => 'bool', 'default' => '1'],
+            'PAY_CARD_ENABLED' => ['label' => 'Bật thẻ ATM / Visa / Mastercard', 'type' => 'bool', 'default' => '1'],
+        ];
+
+        $isReset = $action === 'reset_settings';
+        foreach ($schema as $key => $meta) {
+            if ($isReset) {
+                $val = $meta['default'];
+            } elseif ($meta['type'] === 'bool') {
+                $val = $request->boolean('settings.'.$key) ? '1' : '0';
+            } elseif ($meta['type'] === 'int') {
+                $raw = $request->input('settings.'.$key, ThamSo::strValue($key, $meta['default']));
+                $num = (int) preg_replace('/\D/', '', (string) $raw);
+                $val = (string) ($num > 0 ? $num : (int) $meta['default']);
+            } else {
+                $raw = trim((string) $request->input('settings.'.$key, ThamSo::strValue($key, $meta['default'])));
+                $val = $raw !== '' ? $raw : $meta['default'];
+            }
+            ThamSo::setValue($key, $val, $meta['label']);
+        }
+
+        if ($activeCinema = RapChieu::find(ThamSo::strValue('ACTIVE_CINEMA_ID', 'RAP01'))) {
+            session([
+                'selected_cinema' => $activeCinema->ten_rap,
+                'selected_city' => $activeCinema->thanh_pho,
+            ]);
+        }
+
+        return redirect()->route('admin.settings')
+            ->with($isReset ? 'toast_info' : 'toast_success', $isReset ? 'Đã khôi phục toàn bộ cấu hình web về mặc định.' : 'Đã lưu toàn bộ cấu hình web & quy định nghiệp vụ.');
+    }
+
+    private function handleCinemaAction(Request $request, string $redirectRoute): RedirectResponse
+    {
+        $action = (string) $request->input('action');
+        if ($action === 'add_cinema') {
+            $code = $this->adminService->nextCinemaCode();
+            $created = $this->roomRepo->upsertCinema([
+                'ma_rap' => $code,
+                'ten_rap' => 'CGV Cụm rạp '.$code,
+                'thanh_pho' => trim((string) $request->input('thanh_pho', '')) ?: 'TP. Hồ Chí Minh',
+                'dia_chi' => trim((string) $request->input('dia_chi', '')) ?: 'Đang cập nhật địa chỉ',
+                'so_dien_thoai' => trim((string) $request->input('so_dien_thoai', '')) ?: ThamSo::strValue('HOTLINE', '19006017'),
+            ]);
+
+            return redirect()->route($redirectRoute)
+                ->with('toast_success', "Đã thêm cụm rạp {$created->ten_rap} ({$created->ma_rap}).");
+        }
+
+        if ($action === 'delete_cinema') {
+            $res = $this->roomRepo->deleteCinema((string) $request->input('ma_rap'));
+
+            return redirect()->route($redirectRoute)
+                ->with($res['ok'] ? 'toast_warning' : 'toast_error', $res['message']);
+        }
+
+        $maRap = (string) $request->input('ma_rap', 'RAP01');
+        $cinema = $this->roomRepo->upsertCinema([
+            'ma_rap' => $maRap,
+            'ten_rap' => trim((string) $request->input('ten_rap', '')) ?: 'CGV '.$maRap,
+            'thanh_pho' => trim((string) $request->input('thanh_pho', '')) ?: 'TP. Hồ Chí Minh',
+            'dia_chi' => trim((string) $request->input('dia_chi', '')) ?: 'Đang cập nhật địa chỉ',
+            'so_dien_thoai' => trim((string) $request->input('so_dien_thoai', '')) ?: '19006017',
+        ]);
+
+        return redirect()->route($redirectRoute)
+            ->with('toast_success', "Đã lưu cụm rạp {$cinema->ten_rap}.");
+    }
+
     public function notifications(): View
     {
         session(['auth_role' => 'manager']);
 
         return view('admin.notifications', [
-            'specs' => \App\Support\CgvFormat::systemModals(),
+            'specs' => CgvFormat::systemModals(),
             'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
             'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
         ]);

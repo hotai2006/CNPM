@@ -4,12 +4,18 @@
 
 @php
     $hasActiveFilter = trim($promoSearch) !== '' || $tierFilter !== 'ALL' || $typeFilter !== 'ALL';
+    $tier = $card?->hang_the ?? 'Gold Member';
     $points = (int) ($card?->diem_tich_luy ?? 1450);
-    $spend = (int) ($card?->tong_chi_tieu_nam ?? 4200000);
-    $threshold = (int) ($card?->nguong_vip ?? 5000000);
+    $spend = (int) ($card?->tong_chi_tieu_nam ?? 8200000);
+    $goldMin = (int) ($siteSettings['goldThreshold'] ?? 4000000);
+    $vipMin = (int) ($siteSettings['vipThreshold'] ?? ($card?->nguong_vip ?? 10000000));
+    $threshold = $tier === 'Member' || $tier === 'U22' ? $goldMin : $vipMin;
+    $nextTierLabel = $tier === 'Member' || $tier === 'U22' ? 'Gold' : 'VIP';
     $vipPercent = min(100, (int) round(($spend / max(1, $threshold)) * 100));
     $remainingVip = max(0, $threshold - $spend);
-    $pointsAfter = max(0, $points - 500);
+    $redeemCost = (int) ($siteSettings['redeemPointsCost'] ?? 500);
+    $redeemDiscount = (int) ($siteSettings['redeemDiscountAmount'] ?? 50000);
+    $pointsAfter = max(0, $points - $redeemCost);
 @endphp
 
 @section('content')
@@ -17,14 +23,14 @@
     {{-- Crimson Promo Banner --}}
     <section class="cgv-promo-banner rounded-[20px] p-6 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div class="space-y-2">
-            <p class="text-[10px] font-bold tracking-[0.16em] text-rose-200/80 uppercase">THÊM ƯU ĐÃI. THÊM TRẢI NGHIỆM.</p>
-            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
-                Một tấm vé.<br />Nhiều đặc quyền.
+            <p class="text-[10px] font-bold tracking-[0.16em] text-rose-200/80 uppercase">{{ $siteSettings['promoEyebrow'] ?? 'THÊM ƯU ĐÃI. THÊM TRẢI NGHIỆM.' }}</p>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight whitespace-pre-line">
+                {{ str_replace('. ', ".\n", $siteSettings['promoTitle'] ?? 'Một tấm vé. Nhiều đặc quyền.') }}
             </h1>
         </div>
         <div class="sm:text-right">
-            <p class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">50K</p>
-            <p class="text-[11px] font-bold tracking-[0.12em] text-rose-200/80 uppercase mt-1">DÀNH CHO HỘI VIÊN VIP</p>
+            <p class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">{{ $siteSettings['promoStat'] ?? '50K' }}</p>
+            <p class="text-[11px] font-bold tracking-[0.12em] text-rose-200/80 uppercase mt-1">{{ $siteSettings['promoSubtitle'] ?? 'DÀNH CHO HỘI VIÊN GOLD' }}</p>
         </div>
     </section>
 
@@ -40,7 +46,7 @@
             </div>
             <select name="tier" onchange="this.form.submit()" class="h-10 w-full bg-[#1B1D27] text-white rounded-xl text-xs pl-3.5 pr-3 outline-none cursor-pointer">
                 <option value="ALL" {{ $tierFilter === 'ALL' ? 'selected' : '' }}>Hạng áp dụng: Tất cả</option>
-                <option value="GOLD" {{ $tierFilter === 'GOLD' ? 'selected' : '' }}>VIP / VVIP</option>
+                <option value="GOLD" {{ $tierFilter === 'GOLD' ? 'selected' : '' }}>Gold / VIP</option>
                 <option value="U22" {{ $tierFilter === 'U22' ? 'selected' : '' }}>U22</option>
             </select>
             <select name="type" onchange="this.form.submit()" class="h-10 w-full bg-[#1B1D27] text-white rounded-xl text-xs pl-3.5 pr-3 outline-none cursor-pointer">
@@ -56,25 +62,25 @@
         </div>
     </form>
 
-    {{-- 3 Voucher Cards --}}
+    {{-- Voucher Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        @foreach ($vouchers as $v)
+        @forelse ($vouchers as $v)
             @php
                 $isSelected = $featuredVoucher && $v->ma_voucher === $featuredVoucher->ma_voucher;
-                $isExpiringSoon = $v->han_su_dung->format('d/m/Y') === '15/12/2026';
+                $isExpiringSoon = $v->han_su_dung->lte(now()->addDays(20)) || $v->han_su_dung->format('d/m/Y') === '15/12/2026';
             @endphp
-            <div onclick="window.location='{{ route('promotions.index', ['voucher' => $v->ma_voucher, 'q' => $promoSearch, 'tier' => $tierFilter, 'type' => $typeFilter]) }}'" class="rounded-[18px] p-5 flex flex-col justify-between gap-5 transition-all cursor-pointer text-left {{ $isSelected ? 'bg-[#22171D] border border-red-500/40' : 'bg-[#141620] border border-transparent hover:bg-[#191C28]' }}">
+            <div onclick="window.location='{{ route('promotions.index', ['voucher' => $v->ma_voucher, 'q' => $promoSearch, 'tier' => $tierFilter, 'type' => $typeFilter]) }}'" class="rounded-[18px] p-5 flex flex-col justify-between gap-5 transition-all cursor-pointer text-left {{ $isSelected ? 'bg-[#22171D] ring-1 ring-red-500/35' : 'bg-[#141620] hover:bg-[#191C28]' }}">
                 <div class="flex items-center justify-between gap-2 min-h-[20px]">
                     <p class="text-[10px] font-bold tracking-[0.1em] text-slate-400 uppercase">{{ $v->badge }}</p>
                     <div class="flex items-center gap-1.5">
                         @if ($isExpiringSoon)
-                            <span class="inline-flex rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25 px-2 py-0.5 text-[10px] font-semibold">Sắp hết hạn</span>
+                            <span class="inline-flex rounded-full bg-amber-500/15 text-amber-300 px-2 py-0.5 text-[10px] font-semibold">Sắp hết hạn</span>
                         @endif
                         @if ($v->so_luot_con_lai <= 0)
                             <span class="inline-flex rounded-full bg-white/10 text-slate-400 px-2 py-0.5 text-[10px] font-semibold">Hết lượt</span>
                         @endif
                         @if ($isSelected)
-                            <span class="inline-flex rounded-full bg-red-500/20 text-rose-300 border border-red-500/30 px-2 py-0.5 text-[10px] font-semibold">Đang xem</span>
+                            <span class="inline-flex rounded-full bg-[#D92D43]/20 text-rose-300 px-2 py-0.5 text-[10px] font-semibold">Đang xem</span>
                         @endif
                     </div>
                 </div>
@@ -93,7 +99,11 @@
                     </form>
                 </div>
             </div>
-        @endforeach
+        @empty
+            <div class="md:col-span-3 rounded-[18px] bg-[#141620] p-8 text-center text-xs text-slate-400">
+                Không có voucher phù hợp bộ lọc.
+            </div>
+        @endforelse
     </div>
 
     {{-- Bottom 2-Column Details + Point Exchange --}}
@@ -153,12 +163,12 @@
                     <span class="text-xs text-slate-400">điểm khả dụng</span>
                 </div>
                 <div class="space-y-1 text-xs text-slate-300">
-                    <p class="font-semibold text-white">500 điểm → Voucher 50.000 đ</p>
-                    <p class="text-slate-400">Sau khi đổi còn {{ number_format($pointsAfter, 0, ',', '.') }} điểm.</p>
+                    <p id="promo-redeem-preview-title" class="font-semibold text-white">{{ number_format($redeemCost, 0, ',', '.') }} điểm → Voucher {{ \App\Support\CgvFormat::vnd($redeemDiscount) }}</p>
+                    <p id="promo-redeem-preview-after" class="text-slate-400">Sau khi đổi còn {{ number_format($pointsAfter, 0, ',', '.') }} điểm.</p>
                 </div>
-                <select name="points_cost" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-xs outline-none cursor-pointer">
-                    <option value="500">Voucher 50.000 đ (500 điểm)</option>
-                    <option value="1000">Voucher 100.000 đ (1.000 điểm)</option>
+                <select id="promo-points-select" name="points_cost" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-xs outline-none cursor-pointer">
+                    <option value="{{ $redeemCost }}">Voucher {{ \App\Support\CgvFormat::vnd($redeemDiscount) }} ({{ number_format($redeemCost, 0, ',', '.') }} điểm)</option>
+                    <option value="{{ $redeemCost * 2 }}">Voucher {{ \App\Support\CgvFormat::vnd($redeemDiscount * 2) }} ({{ number_format($redeemCost * 2, 0, ',', '.') }} điểm)</option>
                 </select>
             </div>
             <button type="submit" class="w-full h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
@@ -167,13 +177,13 @@
         </form>
     </div>
 
-    {{-- Tier Benefits Table matching Word (U22, Member, VIP, VVIP) --}}
+    {{-- Tier Benefits Table (Member, Gold Member, VIP) --}}
     <div class="rounded-[18px] bg-[#141620] p-6 space-y-5">
         <div class="space-y-3 border-b border-white/[0.06] pb-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-lg font-bold text-white">Quyền lợi hạng thẻ hội viên</h3>
                 <span class="text-xs font-bold text-[#E8C989] tabular-nums">
-                    {{ $vipPercent }}% lên VVIP · {{ number_format($points, 0, ',', '.') }} điểm
+                    {{ $vipPercent }}% lên {{ $nextTierLabel }} · {{ number_format($points, 0, ',', '.') }} điểm
                 </span>
             </div>
             <div class="space-y-2">
@@ -182,7 +192,13 @@
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 tabular-nums">
                     <span>Chi tiêu 2026: {{ number_format($spend, 0, ',', '.') }} / {{ number_format($threshold, 0, ',', '.') }} đ</span>
-                    <span>Còn <span class="font-semibold text-slate-200">{{ \App\Support\CgvFormat::vnd($remainingVip) }}</span> lên hạng VVIP</span>
+                    <span>
+                        @if ($tier === 'VIP')
+                            Đã đạt hạng thành viên cao nhất (<span class="font-semibold text-slate-200">VIP</span>)
+                        @else
+                            Còn <span class="font-semibold text-slate-200">{{ \App\Support\CgvFormat::vnd($remainingVip) }}</span> lên hạng {{ $nextTierLabel }}
+                        @endif
+                    </span>
                 </div>
             </div>
         </div>
@@ -195,25 +211,41 @@
         </div>
         <div class="space-y-3 text-xs text-slate-300">
             <div class="grid grid-cols-4 gap-3 items-center">
-                <span class="font-semibold text-white">U22 / Member</span>
-                <span>&lt; 2.500.000 đ</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold {{ $tier === 'Member' ? 'text-[#E8C989]' : 'text-white' }}">U22 / Member</span>
+                    @if ($tier === 'Member')
+                        <span class="inline-flex rounded-full bg-[#E8C989]/15 text-[#E8C989] px-2 py-0.5 text-[10px] font-semibold">
+                            Hạng hiện tại
+                        </span>
+                    @endif
+                </div>
+                <span>&lt; {{ \App\Support\CgvFormat::vnd($goldMin) }}</span>
                 <span>5% giá vé</span>
                 <span>Ưu đãi vé U22 &amp; quà sinh nhật</span>
             </div>
             <div class="grid grid-cols-4 gap-3 items-center">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-semibold text-[#E8C989]">VIP</span>
-                    <span class="inline-flex rounded-full bg-[#E8C989]/15 text-[#E8C989] border border-[#E8C989]/30 px-2 py-0.5 text-[10px] font-semibold">
-                        Hạng hiện tại
-                    </span>
+                    <span class="font-semibold {{ $tier === 'Gold Member' ? 'text-[#E8C989]' : 'text-white' }}">Gold Member</span>
+                    @if ($tier === 'Gold Member')
+                        <span class="inline-flex rounded-full bg-[#E8C989]/15 text-[#E8C989] px-2 py-0.5 text-[10px] font-semibold">
+                            Hạng hiện tại
+                        </span>
+                    @endif
                 </div>
-                <span>2.500.000 – 5.000.000 đ</span>
+                <span>{{ number_format($goldMin, 0, ',', '.') }} – {{ \App\Support\CgvFormat::vnd($vipMin) }}</span>
                 <span>7% giá vé</span>
                 <span>2 vé 2D miễn phí / năm</span>
             </div>
             <div class="grid grid-cols-4 gap-3 items-center">
-                <span class="font-semibold text-white">VVIP</span>
-                <span>≥ 5.000.000 đ</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold {{ $tier === 'VIP' ? 'text-[#E8C989]' : 'text-white' }}">VIP</span>
+                    @if ($tier === 'VIP')
+                        <span class="inline-flex rounded-full bg-[#E8C989]/15 text-[#E8C989] px-2 py-0.5 text-[10px] font-semibold">
+                            Hạng hiện tại
+                        </span>
+                    @endif
+                </div>
+                <span>≥ {{ \App\Support\CgvFormat::vnd($vipMin) }}</span>
                 <span>10% giá vé</span>
                 <span>Ưu tiên quầy VIP &amp; 4 vé</span>
             </div>
@@ -226,3 +258,24 @@
     </a>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    const currentPoints = {{ (int) $points }};
+    const baseRedeemCost = {{ (int) $redeemCost }};
+    const baseRedeemDiscount = {{ (int) $redeemDiscount }};
+    document.getElementById('promo-points-select')?.addEventListener('change', (e) => {
+        const cost = Number(e.target.value || baseRedeemCost);
+        const titleEl = document.getElementById('promo-redeem-preview-title');
+        const afterEl = document.getElementById('promo-redeem-preview-after');
+        const discount = cost >= baseRedeemCost * 2 ? baseRedeemDiscount * 2 : baseRedeemDiscount;
+        if (titleEl) {
+            titleEl.textContent = `${cost.toLocaleString('vi-VN')} điểm → Voucher ${discount.toLocaleString('vi-VN')} đ`;
+        }
+        if (afterEl) {
+            const left = Math.max(0, currentPoints - cost);
+            afterEl.textContent = `Sau khi đổi còn ${left.toLocaleString('vi-VN')} điểm.`;
+        }
+    });
+</script>
+@endpush

@@ -109,6 +109,11 @@
             </button>
         </form>
     </div>
+    @else
+        <div class="rounded-2xl bg-white p-8 text-center space-y-2 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <p class="text-sm font-bold text-[#141620]">Không tìm thấy mã đơn hoặc mã vé phù hợp</p>
+            <p class="text-xs text-slate-500">Vui lòng kiểm tra lại mã đơn (VD: DH20261130-01) hoặc mã vé (VD: VE-88412).</p>
+        </div>
     @endif
 </div>
 @endsection

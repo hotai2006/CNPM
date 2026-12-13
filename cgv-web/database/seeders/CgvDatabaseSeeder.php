@@ -29,16 +29,36 @@ class CgvDatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Bảng THAM_SO (CNPM SE04 + tham số cấu hình trong Word)
+        // 1. Bảng THAM_SO (CNPM SE04 + toàn bộ cấu hình tính năng Web & Vận hành)
         $thamSos = [
             ['THOI_GIAN_GIU_GHE', 'Thời gian giữ ghế tạm (phút)', '10', 'Hạn giữ ghế mặc định trước khi thanh toán (Bảng 2.12)'],
             ['SO_GHE_TOI_DA', 'Số ghế tối đa mỗi đơn', '8', 'Giới hạn tối đa số ghế chọn trong 1 đơn (RB5)'],
             ['KHOANG_DON_PHONG', 'Khoảng nghỉ dọn phòng (phút)', '15', 'Khoảng cách tối thiểu giữa 2 suất cùng phòng (RB1)'],
             ['SO_PHUT_QUANG_CAO', 'Thời lượng quảng cáo đầu giờ (phút)', '10', 'Cộng thêm vào thời lượng phim khi tính giờ kết thúc'],
-            ['NGUONG_VIP', 'Ngưỡng chi tiêu hạng VIP (VNĐ/năm)', '2500000', 'Ngưỡng xét lên hạng VIP (Bảng 2.19)'],
-            ['NGUONG_VVIP', 'Ngưỡng chi tiêu hạng VVIP (VNĐ/năm)', '5000000', 'Ngưỡng xét lên hạng VVIP (Bảng 2.19)'],
+            ['NGUONG_GOLD', 'Ngưỡng chi tiêu hạng Gold Member (VNĐ/năm)', '4000000', 'Ngưỡng xét lên hạng Gold Member'],
+            ['NGUONG_VIP', 'Ngưỡng chi tiêu hạng VIP (VNĐ/năm)', '10000000', 'Ngưỡng xét lên hạng VIP (Bảng 2.19)'],
             ['GIO_HOAN_TOI_THIEU', 'Thời gian hoàn vé tối thiểu trước giờ chiếu (giờ)', '2', 'Điều kiện thời gian cho phép hoàn vé tại quầy'],
             ['NGUONG_DUYET_HOAN', 'Ngưỡng tiền hoàn cần quản lý duyệt (VNĐ)', '500000', 'Đơn hoàn vượt ngưỡng cần quản lý rạp duyệt'],
+            ['BRAND_SUBTITLE', 'Nhãn phụ thương hiệu trên header', 'CINEMAS', 'Hiển thị cạnh logo CGV ở trang khách hàng'],
+            ['ACTIVE_CINEMA_ID', 'Cụm rạp mặc định đang vận hành', 'RAP01', 'Cụm rạp hiển thị mặc định cho quầy & web'],
+            ['HERO_PINNED_MOVIE', 'Phim ghim đứng đầu Hero trang chủ', 'AUTO', 'Mã phim đứng vị trí Slide 01 trang chủ (AUTO = theo mã phim)'],
+            ['HERO_MAX_SLIDES', 'Số slide banner tối đa trang chủ', '3', 'Số lượng phim hiển thị trên slider Hero trang chủ'],
+            ['EXPLORE_HEADLINE', 'Tiêu đề mục khám phá trang chủ', 'Tối nay, xem gì?', 'Tiêu đề chính khu vực chọn phim trang chủ'],
+            ['EXPLORE_SUBTITLE', 'Mô tả phụ mục khám phá trang chủ', 'Chọn phim. Chọn ghế. Tận hưởng.', 'Dòng phụ bên dưới tiêu đề khám phá'],
+            ['FOOTER_TAGLINE', 'Khẩu hiệu chân trang (Footer)', 'Điện ảnh kết nối mọi cảm xúc.', 'Thông điệp hiển thị dưới footer trang khách hàng'],
+            ['HOTLINE', 'Tổng đài hỗ trợ khách hàng', '1900 6017', 'Số hotline hiển thị ở footer và popup Trợ giúp'],
+            ['SUPPORT_HOURS', 'Khung giờ hỗ trợ tổng đài', '08:00 – 22:00', 'Giờ làm việc tổng đài hiển thị khi bấm Trợ giúp'],
+            ['PROMO_BANNER_EYEBROW', 'Dòng dẫn banner trang Ưu đãi', 'THÊM ƯU ĐÃI. THÊM TRẢI NGHIỆM.', 'Nhãn nhỏ phía trên banner trang /promotions'],
+            ['PROMO_BANNER_TITLE', 'Tiêu đề banner trang Ưu đãi', 'Một tấm vé. Nhiều đặc quyền.', 'Tiêu đề lớn banner trang /promotions'],
+            ['PROMO_BANNER_STAT', 'Số nổi bật banner trang Ưu đãi', '50K', 'Con số nổi bật góc phải banner /promotions'],
+            ['PROMO_BANNER_SUBTITLE', 'Nhãn phụ số nổi bật trang Ưu đãi', 'DÀNH CHO HỘI VIÊN GOLD', 'Mô tả ngắn dưới con số nổi bật trang /promotions'],
+            ['LOYALTY_VND_PER_POINT', 'Tỷ lệ tích điểm (VNĐ = 1 điểm)', '10000', 'Số tiền thanh toán để tích 1 điểm thưởng hội viên'],
+            ['REDEEM_POINTS_COST', 'Số điểm chuẩn để đổi ưu đãi', '500', 'Số điểm trừ khi đổi nhanh hoặc dùng điểm khi đặt vé'],
+            ['REDEEM_DISCOUNT_AMOUNT', 'Giá trị giảm tương ứng (VNĐ)', '50000', 'Mức giảm tương ứng khi đổi điểm trực tiếp'],
+            ['ONLINE_BOOKING_ENABLED', 'Cho phép đặt vé trực tuyến', '1', 'Bật (1) hoặc Tạm bảo trì (0) luồng đặt vé online'],
+            ['PAY_PAYOS_ENABLED', 'Bật cổng thanh toán VietQR (payOS)', '1', 'Hiển thị phương thức VietQR / Ngân hàng (payOS)'],
+            ['PAY_WALLET_ENABLED', 'Bật ví điện tử MoMo / ZaloPay', '1', 'Hiển thị phương thức MoMo / ZaloPay khi thanh toán'],
+            ['PAY_CARD_ENABLED', 'Bật thẻ ATM / Visa / Mastercard', '1', 'Hiển thị phương thức thanh toán thẻ ngân hàng/quốc tế'],
         ];
         foreach ($thamSos as [$ma, $ten, $val, $desc]) {
             ThamSo::updateOrCreate(['ma_tham_so' => $ma], [
@@ -104,7 +124,9 @@ class CgvDatabaseSeeder extends Seeder
             }
         }
 
-        // 4. Phim (chuẩn nhãn Luật Điện ảnh 2022: P, K, T13, T16, T18, C)
+        // 4. Phim (đồng bộ nhãn phân loại P, C13, C16, C18 theo UI)
+        $defaultVideoRel = 'videos/ph01-gatto-1080p.mp4';
+        $hasDefaultVideo = is_file(public_path($defaultVideoRel));
         $movies = [
             [
                 'ma_phim' => 'PH01',
@@ -113,7 +135,7 @@ class CgvDatabaseSeeder extends Seeder
                 'tom_tat' => 'Câu chuyện gia đình nhiều thế hệ đối diện biến cố bất ngờ và hành trình tìm lại sự gắn kết.',
                 'the_loai' => 'Tâm lý, Hành động',
                 'thoi_luong' => 132,
-                'nhan_do_tuoi' => 'T16',
+                'nhan_do_tuoi' => 'C16',
                 'ngay_khoi_chieu' => '2026-11-20',
                 'dao_dien' => 'Lý Hải',
                 'dien_vien' => 'Quốc Cường, Minh Khuê, Võ Thành Tâm',
@@ -121,6 +143,8 @@ class CgvDatabaseSeeder extends Seeder
                 'poster' => '/images/lat-mat-8-poster.jpg',
                 'hero' => '/images/lat-mat-8-hero.jpg',
                 'trailer_duration' => '02:15',
+                'trailer_url' => $hasDefaultVideo ? '/'.$defaultVideoRel : null,
+                'hero_media_mode' => $hasDefaultVideo ? 'video' : 'image',
                 'trang_thai' => 'Đang chiếu',
             ],
             [
@@ -138,6 +162,7 @@ class CgvDatabaseSeeder extends Seeder
                 'poster' => '/images/kung-fu-panda-4.jpg',
                 'hero' => '/images/kung-fu-panda-4.jpg',
                 'trailer_duration' => '01:58',
+                'hero_media_mode' => 'image',
                 'trang_thai' => 'Đang chiếu',
             ],
             [
@@ -147,7 +172,7 @@ class CgvDatabaseSeeder extends Seeder
                 'tom_tat' => 'Paul Atreides liên minh với người Fremen để trả thù những kẻ đã hủy hoại gia tộc mình giữa sa mạc khắc nghiệt.',
                 'the_loai' => 'Khoa học viễn tưởng',
                 'thoi_luong' => 166,
-                'nhan_do_tuoi' => 'T13',
+                'nhan_do_tuoi' => 'C13',
                 'ngay_khoi_chieu' => '2026-11-08',
                 'dao_dien' => 'Denis Villeneuve',
                 'dien_vien' => 'Timothée Chalamet, Zendaya, Rebecca Ferguson',
@@ -155,6 +180,7 @@ class CgvDatabaseSeeder extends Seeder
                 'poster' => '/images/dune-poster.jpg',
                 'hero' => '/images/dune-poster.jpg',
                 'trailer_duration' => '02:44',
+                'hero_media_mode' => 'image',
                 'trang_thai' => 'Đang chiếu',
             ],
         ];
@@ -189,9 +215,9 @@ class CgvDatabaseSeeder extends Seeder
 
         // 6. Khách hàng & Thẻ hội viên & Lịch sử điểm
         $members = [
-            ['KH01', 'Nguyễn Minh Anh', '0909123456', 'minhanh@gmail.com', '2004-08-15', 'CGV-HV-009182', 'VIP', 1450, 4200000, 5000000],
-            ['KH02', 'Trần Quốc Bảo', '0912888999', 'quocbao@gmail.com', '1996-03-12', 'CGV-HV-004120', 'VVIP', 3820, 7500000, 5000000],
-            ['KH03', 'Lê Thu Thảo', '0987654321', 'thuthao@gmail.com', '2007-10-21', 'CGV-HV-011502', 'U22', 240, 1100000, 2500000],
+            ['KH01', 'Nguyễn Minh Anh', '0909123456', 'minhanh@gmail.com', '2004-08-15', 'CGV-HV-009182', 'Gold Member', 1450, 8200000, 10000000],
+            ['KH02', 'Trần Quốc Bảo', '0912888999', 'quocbao@gmail.com', '1996-03-12', 'CGV-HV-004120', 'VIP', 3820, 14500000, 10000000],
+            ['KH03', 'Lê Thu Thảo', '0987654321', 'thuthao@gmail.com', '2007-10-21', 'CGV-HV-011502', 'Member', 240, 2100000, 10000000],
         ];
         $pwKhach = Hash::make('cgv2026demo');
         foreach ($members as [$maKh, $hoTen, $sdt, $email, $dob, $maThe, $hang, $diem, $chiTieu, $nguong]) {
@@ -264,14 +290,14 @@ class CgvDatabaseSeeder extends Seeder
         $vouchers = [
             [
                 'ma_voucher' => 'CGV-GOLD-50K',
-                'tieu_de' => 'VIP / GOLD MEMBER',
+                'tieu_de' => 'GOLD MEMBER',
                 'badge' => 'GOLD MEMBER',
                 'hien_thi_giam' => '50.000 đ',
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => 50000,
                 'don_toi_thieu' => 200000,
                 'han_su_dung' => '2026-12-31',
-                'so_luot_con_lai' => 5,
+                'so_luot_con_lai' => 1,
                 'quy_tac' => [
                     'Giảm 50.000 đ cho đơn vé từ 200.000 đ.',
                     'Áp dụng trực tuyến và tại quầy: 2D, 3D, IMAX, 4DX.',
@@ -290,7 +316,7 @@ class CgvDatabaseSeeder extends Seeder
                 'gia_tri_giam' => 20,
                 'don_toi_thieu' => 90000,
                 'han_su_dung' => '2026-12-31',
-                'so_luot_con_lai' => 10,
+                'so_luot_con_lai' => 2,
                 'quy_tac' => [
                     'Giảm 20% giá vé cho thành viên U22 vào thứ Tư hàng tuần.',
                     'Áp dụng cho ghế Thường và VIP định dạng 2D.',
@@ -307,7 +333,7 @@ class CgvDatabaseSeeder extends Seeder
                 'gia_tri_giam' => 30000,
                 'don_toi_thieu' => 150000,
                 'han_su_dung' => '2026-12-15',
-                'so_luot_con_lai' => 3,
+                'so_luot_con_lai' => 1,
                 'quy_tac' => [
                     'Giảm 30.000 đ khi đặt vé IMAX kèm My Combo hoặc CGV Couple.',
                     'Áp dụng tại CGV Hùng Vương Plaza và các cụm rạp IMAX.',

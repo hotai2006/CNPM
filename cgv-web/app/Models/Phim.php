@@ -33,6 +33,8 @@ class Phim extends Model
         'poster',
         'hero',
         'trailer_duration',
+        'trailer_url',
+        'hero_media_mode',
         'trang_thai',
     ];
 

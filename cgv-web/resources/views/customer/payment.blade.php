@@ -3,7 +3,14 @@
 @section('title', 'Thanh toán an toàn — CGV Cinemas')
 
 @php
-    $methods = ['VietQR / Ngân hàng (payOS)', 'MoMo / ZaloPay', 'ATM / Visa / Mastercard'];
+    $methods = array_values(array_filter([
+        ($siteSettings['payPayosEnabled'] ?? true) ? 'VietQR / Ngân hàng (payOS)' : null,
+        ($siteSettings['payWalletEnabled'] ?? true) ? 'MoMo / ZaloPay' : null,
+        ($siteSettings['payCardEnabled'] ?? true) ? 'ATM / Visa / Mastercard' : null,
+    ]));
+    if (empty($methods)) {
+        $methods = ['VietQR / Ngân hàng (payOS)'];
+    }
     $activeMethod = in_array($draft['paymentMethod'] ?? '', $methods, true) ? $draft['paymentMethod'] : $methods[0];
     $payosOk = ! empty($payos['ok']) && ! empty($payos['data']);
     $payosData = $payosOk ? $payos['data'] : [];
@@ -11,13 +18,20 @@
 
 @section('content')
 <div class="space-y-6">
-    <x-booking-steps-header title="Thanh toán an toàn" :initialSeconds="492" :currentStep="3" />
+    <x-booking-steps-header title="Thanh toán an toàn" :initialSeconds="($siteSettings['holdMinutes'] ?? 10) * 60" :currentStep="3" />
+
+    @if (!($siteSettings['onlineBookingEnabled'] ?? true))
+        <div class="rounded-2xl bg-amber-500/15 px-5 py-3 text-xs text-amber-200 font-medium">
+            Thanh toán trực tuyến đang tạm đóng theo cấu hình quản trị. Vui lòng hoàn tất giao dịch trực tiếp tại quầy rạp.
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
         <div class="space-y-4">
             <form id="payment-complete-form" method="POST" action="{{ route('booking.complete', $showtime->ma_suat) }}" class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-5">
                 @csrf
                 <input type="hidden" name="payment_method" id="payment-method-input" value="{{ $activeMethod }}" />
+                <input type="hidden" name="seats" value="{{ implode(',', $summary['seats']) }}" />
                 <input type="hidden" name="voucher_code" id="payment-voucher-hidden" value="{{ $draft['voucherCode'] ?? '' }}" />
                 <input type="hidden" name="redeem_points" id="payment-redeem-hidden" value="{{ !empty($draft['redeemPoints']) ? '1' : '0' }}" />
                 <input type="hidden" name="payos_order_code" id="payos-order-code-input" value="{{ $payosData['orderCode'] ?? '' }}" />
@@ -36,6 +50,7 @@
                 </div>
 
                 {{-- Card Panel --}}
+                @if ($siteSettings['payCardEnabled'] ?? true)
                 <div id="payment-card-area" class="border-t border-white/[0.06] pt-5 space-y-4 {{ $activeMethod === 'ATM / Visa / Mastercard' ? '' : 'hidden' }}">
                     <h3 class="text-sm font-bold text-white">Thông tin thẻ thanh toán</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -49,6 +64,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
 
                 {{-- PayOS VietQR Panel --}}
                 <div id="payment-qr-area" class="border-t border-white/[0.06] pt-5 flex flex-col sm:flex-row items-center gap-6 {{ $activeMethod === 'ATM / Visa / Mastercard' ? 'hidden' : '' }}">
@@ -272,8 +288,20 @@
             refresh_payos: true,
         });
         if (data?.ok) {
+            const ticketLabel = document.getElementById('summary-ticket-label');
+            if (ticketLabel) ticketLabel.textContent = data.summary.unitPriceLabel || `${data.summary.seats.length} vé`;
             document.getElementById('summary-discount').textContent = data.summary.discount > 0 ? '-' + window.cgvFormatVnd(data.summary.discount) : '0 đ';
             document.getElementById('summary-total-payable').textContent = window.cgvFormatVnd(data.summary.totalPayable);
+            const vBadge = document.getElementById('summary-voucher-badge');
+            const vText = document.getElementById('summary-voucher-text');
+            if (vBadge && vText) {
+                if (data.summary.appliedVoucher) {
+                    vBadge.classList.remove('hidden');
+                    vText.textContent = `Đã giảm ${data.summary.appliedVoucher.hien_thi_giam} cho hội viên Gold`;
+                } else {
+                    vBadge.classList.add('hidden');
+                }
+            }
             const qrAmt = document.getElementById('qr-total-amount');
             const qrStep2 = document.getElementById('qr-step2-amount');
             if (qrAmt) qrAmt.textContent = window.cgvFormatVnd(data.summary.totalPayable);

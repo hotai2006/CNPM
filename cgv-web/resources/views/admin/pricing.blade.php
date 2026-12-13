@@ -13,25 +13,27 @@
     <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_0.9fr] gap-5 items-start">
         <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
             <h2 class="text-base font-bold text-[#141620]">Bảng giá vé</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <select class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none">
-                    <option>Cuối tuần</option>
-                    <option>Ngày thường</option>
-                    <option>Ngày lễ</option>
+            <form method="GET" action="{{ route('admin.pricing') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input type="hidden" name="rule" value="{{ $activeRule?->ma_bang_gia }}" />
+                <input type="hidden" name="combo" value="{{ $activeCombo?->ma_combo }}" />
+                <input type="hidden" name="voucher" value="{{ $activeVoucher?->ma_voucher }}" />
+                <select name="day" onchange="this.form.submit()" class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                    @foreach (['Tất cả ngày', 'Ngày thường', 'Cuối tuần', 'Ngày lễ'] as $dOpt)
+                        <option value="{{ $dOpt }}" {{ ($dayFilter ?? 'Tất cả ngày') === $dOpt ? 'selected' : '' }}>{{ $dOpt }}</option>
+                    @endforeach
                 </select>
-                <select class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none">
-                    <option>Tất cả định dạng</option>
-                    <option>2D</option>
-                    <option>IMAX</option>
-                    <option>4DX</option>
+                <select name="format" onchange="this.form.submit()" class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                    @foreach (['Tất cả định dạng', '2D', '3D', 'IMAX', '4DX'] as $fOpt)
+                        <option value="{{ $fOpt }}" {{ ($formatFilter ?? 'Tất cả định dạng') === $fOpt ? 'selected' : '' }}>{{ $fOpt }}</option>
+                    @endforeach
                 </select>
-                <select class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none">
-                    <option>Loại ghế: Tất cả</option>
-                    <option>Thường</option>
-                    <option>VIP</option>
-                    <option>Sweetbox</option>
+                <select name="seat" onchange="this.form.submit()" class="h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                    <option value="Tất cả loại ghế" {{ ($seatFilter ?? 'Tất cả loại ghế') === 'Tất cả loại ghế' ? 'selected' : '' }}>Loại ghế: Tất cả</option>
+                    @foreach (['Thường', 'VIP', 'Sweetbox'] as $sOpt)
+                        <option value="{{ $sOpt }}" {{ ($seatFilter ?? '') === $sOpt ? 'selected' : '' }}>{{ $sOpt }}</option>
+                    @endforeach
                 </select>
-            </div>
+            </form>
 
             <table class="w-full text-left border-collapse">
                 <thead>
@@ -43,15 +45,19 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @foreach ($pricingRules->take(6) as $rule)
+                    @forelse ($pricingRules as $rule)
                         @php $selected = $activeRule && $rule->ma_bang_gia === $activeRule->ma_bang_gia; @endphp
-                        <tr onclick="window.location='{{ route('admin.pricing', ['rule' => $rule->ma_bang_gia, 'combo' => $activeCombo?->ma_combo, 'voucher' => $activeVoucher?->ma_voucher]) }}'" class="cursor-pointer {{ $selected ? 'bg-[#FFF1F3]' : 'hover:bg-slate-50' }}">
+                        <tr onclick="window.location='{{ route('admin.pricing', ['rule' => $rule->ma_bang_gia, 'combo' => $activeCombo?->ma_combo, 'voucher' => $activeVoucher?->ma_voucher, 'day' => $dayFilter ?? 'Tất cả ngày', 'format' => $formatFilter ?? 'Tất cả định dạng', 'seat' => $seatFilter ?? 'Tất cả loại ghế']) }}'" class="cursor-pointer {{ $selected ? 'bg-[#FFF1F3]' : 'hover:bg-slate-50' }}">
                             <td class="py-2.5 px-3 text-xs text-slate-500">{{ $rule->ma_bang_gia }}</td>
                             <td class="py-2.5 px-3 text-xs font-semibold text-[#141620]">{{ $rule->loai_ghe }} · {{ $rule->dinh_dang }}</td>
                             <td class="py-2.5 px-3 text-xs text-slate-600">{{ $rule->loai_ngay }} / {{ str_replace(':00', 'h', $rule->khung_gio) }}</td>
                             <td class="py-2.5 px-3 text-xs font-bold text-right text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($rule->gia_co_ban) }}</td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-6 text-center text-xs text-slate-400">Không có mức giá nào khớp bộ lọc.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -105,7 +111,7 @@
             <div class="grid grid-cols-[1.2fr_0.8fr_0.6fr] gap-2 pt-1">
                 <button type="submit" name="action" value="save_rule" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu giá vé</button>
                 <button type="submit" name="action" value="add_rule" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Thêm</button>
-                <button type="button" onclick="window.cgvToast(@js('Đã đánh dấu xóa mức giá '.$activeRule->ma_bang_gia), 'warning')" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
+                <button type="submit" name="action" value="delete_rule" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Xóa</button>
             </div>
         </form>
         @endif
@@ -113,9 +119,8 @@
 
     {{-- Bottom 2 Columns: Combos + Discount Vouchers --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <form method="POST" action="{{ route('admin.pricing.post') }}" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <form method="POST" action="{{ route('admin.pricing.post') }}" enctype="multipart/form-data" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             @csrf
-            <input type="hidden" name="action" value="save_combo" />
             <input type="hidden" name="ma_combo" value="{{ $activeCombo?->ma_combo }}" />
             <h2 class="text-base font-bold text-[#141620]">Combo bắp nước</h2>
 
@@ -128,7 +133,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @foreach ($combos->take(2) as $c)
+                    @foreach ($combos as $c)
                         <tr onclick="window.location='{{ route('admin.pricing', ['rule' => $activeRule?->ma_bang_gia, 'combo' => $c->ma_combo, 'voucher' => $activeVoucher?->ma_voucher]) }}'" class="cursor-pointer {{ $activeCombo && $c->ma_combo === $activeCombo->ma_combo ? 'bg-[#FFF1F3]/60' : 'hover:bg-slate-50' }}">
                             <td class="py-2 px-3 text-xs text-slate-500">{{ $c->ma_combo }}</td>
                             <td class="py-2 px-3 text-xs font-medium text-[#141620]">{{ $c->ten_combo }} · {{ $c->mo_ta }}</td>
@@ -155,6 +160,17 @@
                 <input name="mo_ta" value="{{ $activeCombo->mo_ta }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-[#F8F9FC] p-3 items-center">
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Ảnh combo (URL)</label>
+                    <input name="hinh_anh" value="{{ $activeCombo->hinh_anh }}" class="w-full h-8 px-2.5 bg-white rounded-lg text-[11px] outline-none" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Hoặc tải ảnh mới</label>
+                    <input type="file" name="combo_image_file" accept="image/*" class="w-full text-[11px] text-slate-500 file:mr-2 file:h-8 file:px-2.5 file:rounded-lg file:border-0 file:bg-white file:text-[11px] file:font-semibold file:text-[#141620] cursor-pointer" />
+                </div>
+            </div>
+
             <div class="flex items-center justify-between">
                 @php $comboOn = $activeCombo->trang_thai === 'Đang bán'; @endphp
                 <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold {{ $comboOn ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-slate-100 text-slate-500' }}">
@@ -167,9 +183,10 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-                <button type="submit" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu combo</button>
-                <button type="button" onclick="window.cgvToast('Đã sẵn sàng nhập combo mới.', 'info')" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Thêm combo</button>
+            <div class="grid grid-cols-[1.2fr_0.8fr_0.6fr] gap-2">
+                <button type="submit" name="action" value="save_combo" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu combo</button>
+                <button type="submit" name="action" value="add_combo" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Thêm</button>
+                <button type="submit" name="action" value="delete_combo" class="h-10 rounded-xl bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>
             </div>
             @endif
         </form>
@@ -187,7 +204,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @foreach ($vouchers->take(2) as $v)
+                    @foreach ($vouchers as $v)
                         <tr onclick="window.location='{{ route('admin.pricing', ['rule' => $activeRule?->ma_bang_gia, 'combo' => $activeCombo?->ma_combo, 'voucher' => $v->ma_voucher]) }}'" class="cursor-pointer {{ $activeVoucher && $v->ma_voucher === $activeVoucher->ma_voucher ? 'bg-[#FFF1F3]/60' : 'hover:bg-slate-50' }}">
                             <td class="py-2 px-3 text-xs font-semibold text-[#141620]">{{ $v->ma_voucher }}</td>
                             <td class="py-2 px-3 text-xs text-slate-600">{{ $v->hien_thi_giam }}</td>
@@ -211,6 +228,17 @@
 
             <div class="grid grid-cols-2 gap-3">
                 <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Tiêu đề hiển thị</label>
+                    <input name="tieu_de" value="{{ $activeVoucher->tieu_de }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Nhãn / Hạng áp dụng (Badge)</label>
+                    <input name="badge" value="{{ $activeVoucher->badge }}" placeholder="VD: GOLD MEMBER, U22..." class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Loại giảm</label>
                     <select name="loai_giam" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                         <option value="fixed" {{ $activeVoucher->loai_giam === 'fixed' ? 'selected' : '' }}>Số tiền cố định</option>
@@ -221,6 +249,22 @@
                     <label class="text-[11px] text-slate-500 block">Hạn sử dụng</label>
                     <input name="han_su_dung" value="{{ $activeVoucher->han_su_dung->format('d/m/Y') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                 </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Đơn vé tối thiểu (VNĐ)</label>
+                    <input name="don_toi_thieu" value="{{ (int) $activeVoucher->don_toi_thieu }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Số lượt còn lại</label>
+                    <input name="so_luot_con_lai" value="{{ (int) $activeVoucher->so_luot_con_lai }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <label class="text-[11px] text-slate-500 block">Điều kiện áp dụng (mỗi dòng 1 ý)</label>
+                <textarea name="quy_tac_text" rows="2" class="w-full px-3 py-2 bg-[#F3F5F9] rounded-lg text-xs outline-none resize-none">{{ implode("\n", $activeVoucher->quy_tac ?? []) }}</textarea>
             </div>
 
             <div class="flex items-center justify-between">
@@ -235,9 +279,10 @@
                 </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-[1.2fr_0.8fr_0.6fr] gap-2">
                 <button type="submit" name="action" value="save_voucher" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu voucher</button>
-                <button type="submit" name="action" value="add_voucher" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">Tạo voucher</button>
+                <button type="submit" name="action" value="add_voucher" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">+ Tạo mới</button>
+                <button type="submit" name="action" value="delete_voucher" class="h-10 rounded-xl bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>
             </div>
             @endif
         </form>

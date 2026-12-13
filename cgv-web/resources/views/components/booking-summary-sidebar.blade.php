@@ -53,19 +53,19 @@
                 <x-icon name="check" class="size-3.5" />
                 <span id="summary-voucher-text">
                     @if ($summary['appliedVoucher'])
-                        Đã giảm {{ $summary['appliedVoucher']->hien_thi_giam }} cho hội viên
+                        Đã giảm {{ $summary['appliedVoucher']->hien_thi_giam }} cho hội viên Gold
                     @endif
                 </span>
             </p>
             <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer pt-0.5">
                 <input id="summary-redeem-checkbox" type="checkbox" {{ !empty($draft['redeemPoints']) ? 'checked' : '' }} class="size-4 rounded accent-[#D92D43] cursor-pointer" />
-                Đổi 500 điểm để giảm thêm 50.000 đ
+                Đổi {{ number_format($siteSettings['redeemPointsCost'] ?? 500, 0, ',', '.') }} điểm để giảm thêm {{ \App\Support\CgvFormat::vnd($siteSettings['redeemDiscountAmount'] ?? 50000) }}
             </label>
         </div>
 
         <div class="space-y-2 text-xs pb-3">
             <div class="flex justify-between text-slate-300">
-                <span id="summary-ticket-label">{{ count($summary['seats']) }} vé</span>
+                <span id="summary-ticket-label">{{ $summary['unitPriceLabel'] ?? (count($summary['seats']).' vé') }}</span>
                 <span id="summary-ticket-subtotal" class="font-semibold text-white">{{ \App\Support\CgvFormat::vnd($summary['ticketSubtotal']) }}</span>
             </div>
             <div class="flex justify-between text-slate-300">

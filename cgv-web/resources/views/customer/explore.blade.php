@@ -3,13 +3,10 @@
 @section('title', 'Khám phá phim — CGV Cinemas')
 
 @php
-    $dateChips = [
-        ['key' => '30/11', 'label' => '30 / 11 · Hôm nay'],
-        ['key' => '01/12', 'label' => '01/12'],
-        ['key' => '02/12', 'label' => '02/12'],
-        ['key' => '03/12', 'label' => '03/12'],
-        ['key' => '04/12', 'label' => '04/12'],
-    ];
+    $dateChips = collect($dateKeys ?? ['30/11', '01/12', '02/12', '03/12', '04/12'])->map(fn (string $d) => [
+        'key' => $d,
+        'label' => $d === '30/11' ? '30 / 11 · Hôm nay' : $d,
+    ])->all();
     $formatOptions = [
         ['value' => 'ALL', 'label' => 'Tất cả'],
         ['value' => '2D', 'label' => '2D Phụ đề'],
@@ -17,34 +14,33 @@
         ['value' => 'IMAX', 'label' => 'IMAX'],
         ['value' => '4DX', 'label' => '4DX'],
     ];
-    $genreOptions = [
-        ['value' => 'ALL', 'label' => 'Tất cả'],
-        ['value' => 'Tâm lý', 'label' => 'Tâm lý, Hành động'],
-        ['value' => 'Hoạt hình', 'label' => 'Hoạt hình, Gia đình'],
-        ['value' => 'Khoa học', 'label' => 'Khoa học viễn tưởng'],
-    ];
+    $genreOptions = collect([['value' => 'ALL', 'label' => 'Tất cả']])
+        ->merge(collect($dynamicGenres ?? ['Tâm lý', 'Hoạt hình', 'Khoa học viễn tưởng'])->map(fn (string $g) => ['value' => $g, 'label' => $g]))
+        ->unique('value')
+        ->values()
+        ->all();
     $activeFilterCount = ($formatFilter !== 'ALL' ? 1 : 0) + ($genreFilter !== 'ALL' ? 1 : 0);
 @endphp
 
 @section('top_banner')
-<section id="cgv-hero-banner" class="relative w-full overflow-hidden bg-[#0E0F16] min-h-[420px] sm:min-h-[490px] flex items-end">
+<section id="cgv-hero-banner" class="relative w-full overflow-hidden bg-[#0E0F16] min-h-[480px] sm:min-h-[550px] flex items-end">
     @foreach ($heroMovies as $idx => $mv)
-        <img data-hero-bg="{{ $idx }}" src="{{ $mv->hero }}" alt="{{ $mv->ten_phim }}" class="absolute inset-0 w-full h-full object-cover object-[center_35%] transition-all duration-700 ease-out {{ $idx === 0 ? 'opacity-100 scale-100' : 'opacity-0 scale-105 pointer-events-none' }}" />
+        <x-hero-trailer-bg :movie="$mv" :active="$idx === 0" :index="$idx" />
     @endforeach
 
-    <div class="absolute inset-0 bg-gradient-to-r from-[#0E0F16] via-[#0E0F16]/80 to-transparent"></div>
-    <div class="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0E0F16]/70 via-[#0E0F16]/25 to-transparent"></div>
-    <div class="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-[#0E0F16] via-[#0E0F16]/85 to-transparent"></div>
-    <div class="pointer-events-none absolute inset-x-0 -bottom-px h-20 bg-gradient-to-t from-[#0E0F16] to-transparent"></div>
+    <div class="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-r from-[#0E0F16]/90 via-[#0E0F16]/45 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 top-0 z-[2] h-24 bg-gradient-to-b from-[#0E0F16]/15 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-40 bg-gradient-to-t from-[#0E0F16] via-[#0E0F16]/55 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 -bottom-px z-[2] h-14 bg-gradient-to-t from-[#0E0F16] to-transparent"></div>
 
-    <div class="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 pb-12 pt-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+    <div class="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 pb-12 pt-24 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         @foreach ($heroMovies as $idx => $mv)
             <div data-hero-slide="{{ $idx }}" class="max-w-lg animate-in fade-in duration-500 {{ $idx === 0 ? '' : 'hidden' }}">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex rounded-full bg-white/10 backdrop-blur-sm px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-slate-200 uppercase">
                         {{ $mv->trang_thai }}
                     </span>
-                    <span class="inline-flex rounded-full border backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase {{ \App\Support\CgvFormat::ageBadgeClass($mv->nhan_do_tuoi) }}">
+                    <span class="inline-flex rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase {{ \App\Support\CgvFormat::ageBadgeClass($mv->nhan_do_tuoi) }}">
                         {{ $mv->nhan_do_tuoi }}
                     </span>
                 </div>
@@ -52,24 +48,18 @@
                     {{ $mv->ten_phim }}
                 </h1>
                 <p class="mt-3 text-sm sm:text-base text-slate-200 font-medium">{{ $mv->tagline }}</p>
-                <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                    <span class="text-xs text-slate-300">{{ $mv->the_loai }} · {{ $mv->thoi_luong }} phút</span>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        @foreach (($mv->dinh_dang_ho_tro ?? []) as $fmt)
-                            <span class="text-xs px-2 py-0.5 rounded border border-white/15 bg-white/5 text-slate-200 font-medium">{{ $fmt }}</span>
-                        @endforeach
-                    </div>
-                </div>
+                <p class="mt-2.5 text-xs text-slate-300">
+                    {{ $mv->the_loai }} · {{ $mv->thoi_luong }} phút
+                    @if (!empty($mv->dinh_dang_ho_tro))
+                        <span class="text-slate-400">· {{ implode(' / ', $mv->dinh_dang_ho_tro) }}</span>
+                    @endif
+                </p>
 
                 <div class="mt-6 flex flex-wrap items-center gap-3">
                     <a href="{{ route('movie.detail', $mv->ma_phim) }}" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center shadow-lg shadow-[#D92D43]/25">
                         Đặt vé ngay
                         <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
                     </a>
-                    <button type="button" onclick="window.cgvOpenTrailer(@js($mv->ten_phim), @js($mv->the_loai), @js($mv->thoi_luong), @js($mv->nhan_do_tuoi), @js($mv->hero), @js($mv->trailer_duration))" class="h-10 px-5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/20 text-white font-semibold text-xs inline-flex items-center cursor-pointer">
-                        <x-icon name="play" class="size-3.5 mr-1.5 fill-white" />
-                        Xem trailer · {{ $mv->trailer_duration }}
-                    </button>
                 </div>
             </div>
         @endforeach
@@ -100,8 +90,8 @@
 
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                 <div>
-                    <h2 class="text-2xl sm:text-[28px] font-bold tracking-tight text-white">Tối nay, xem gì?</h2>
-                    <p class="text-xs text-slate-400 mt-1">Chọn phim. Chọn ghế. Tận hưởng.</p>
+                    <h2 class="text-2xl sm:text-[28px] font-bold tracking-tight text-white">{{ $siteSettings['exploreHeadline'] ?? 'Tối nay, xem gì?' }}</h2>
+                    <p class="text-xs text-slate-400 mt-1">{{ $siteSettings['exploreSubtitle'] ?? 'Chọn phim. Chọn ghế. Tận hưởng.' }}</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-[1.2fr_1fr_auto] gap-3 flex-1 max-w-[640px] items-center">
@@ -113,12 +103,12 @@
                     </div>
 
                     <select name="cinema" onchange="this.form.submit()" class="h-10 w-full bg-[#1B1D27] text-white rounded-xl text-xs pl-3.5 pr-3 outline-none cursor-pointer">
-                        <option value="CGV Hùng Vương Plaza" {{ $selectedCinema === 'CGV Hùng Vương Plaza' ? 'selected' : '' }}>Hùng Vương Plaza</option>
-                        <option value="CGV Crescent Mall" {{ $selectedCinema === 'CGV Crescent Mall' ? 'selected' : '' }}>Crescent Mall</option>
-                        <option value="CGV Vincom Đồng Khởi" {{ $selectedCinema === 'CGV Vincom Đồng Khởi' ? 'selected' : '' }}>Vincom Đồng Khởi</option>
+                        @foreach ($cinemasList as $cn)
+                            <option value="{{ $cn->ten_rap }}" {{ $selectedCinema === $cn->ten_rap ? 'selected' : '' }}>{{ str_replace('CGV ', '', $cn->ten_rap) }}</option>
+                        @endforeach
                     </select>
 
-                    <div class="relative">
+                    <div class="relative" data-cgv-popover>
                         <button type="button" onclick="document.getElementById('explore-filter-popover').classList.toggle('hidden')" class="h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 cursor-pointer {{ $activeFilterCount > 0 ? 'bg-[#242733] text-white' : 'bg-[#1B1D27] hover:bg-[#242733] text-slate-200' }}">
                             <x-icon name="sliders-horizontal" class="size-3.5" />
                             <span>Bộ lọc</span>
@@ -127,7 +117,7 @@
                             @endif
                         </button>
 
-                        <div id="explore-filter-popover" class="hidden absolute right-0 mt-2 w-80 rounded-2xl bg-[#1B1D27] p-4 text-white shadow-2xl space-y-4 z-40 border border-white/10">
+                        <div id="explore-filter-popover" data-cgv-popover-panel class="hidden absolute right-0 mt-2 w-80 rounded-2xl bg-[#1B1D27] p-4 text-white shadow-2xl space-y-4 z-40">
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-bold text-white">Bộ lọc phim</span>
                                 <a href="{{ route('home') }}" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-white">
@@ -198,12 +188,16 @@
         @else
             <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                 @foreach ($filteredMovies as $movie)
-                    @php $mvShowtimes = $showtimes->where('ma_phim', $movie->ma_phim)->values(); @endphp
+                    @php
+                        $allMvShowtimes = $showtimes->where('ma_phim', $movie->ma_phim)->values();
+                        $dateShowtimes = $allMvShowtimes->filter(fn ($st) => $st->ngay_chieu->format('d/m') === $selectedDate)->values();
+                        $mvShowtimes = $dateShowtimes->isNotEmpty() ? $dateShowtimes : $allMvShowtimes;
+                    @endphp
                     <article class="rounded-2xl bg-[#141620] overflow-hidden flex flex-col justify-between transition-colors">
                         <div>
                             <a href="{{ route('movie.detail', $movie->ma_phim) }}" class="block relative aspect-[16/11] overflow-hidden bg-[#1B1D27] group">
                                 <img src="{{ $movie->poster }}" alt="{{ $movie->ten_phim }}" class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300" />
-                                <span class="absolute top-3 left-3 rounded-full border backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie->nhan_do_tuoi) }}">
+                                <span class="absolute top-3 left-3 rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie->nhan_do_tuoi) }}">
                                     {{ $movie->nhan_do_tuoi }}
                                 </span>
                             </a>
@@ -245,35 +239,11 @@
         @endif
     </section>
 </div>
-
-{{-- Trailer Modal --}}
-<div id="cgv-trailer-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70 backdrop-blur-[2px]">
-    <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-xl rounded-2xl bg-[#141620] text-white p-6 shadow-2xl border border-white/10">
-        <div class="flex items-start justify-between">
-            <div>
-                <h3 id="trailer-modal-title" class="text-base font-bold">Trailer chính thức</h3>
-                <p id="trailer-modal-sub" class="text-xs text-slate-400 mt-0.5"></p>
-            </div>
-            <button type="button" onclick="window.cgvCloseModal('cgv-trailer-modal')" class="text-slate-400 hover:text-white px-1 cursor-pointer">✕</button>
-        </div>
-        <div class="mt-4 relative aspect-video rounded-xl overflow-hidden bg-black flex items-center justify-center">
-            <img id="trailer-modal-img" src="/images/lat-mat-8-hero.jpg" alt="Trailer" class="absolute inset-0 w-full h-full object-cover opacity-55" />
-            <div class="relative z-10 text-center space-y-2 p-6">
-                <div class="mx-auto size-14 rounded-full bg-[#D92D43] flex items-center justify-center shadow-lg">
-                    <x-icon name="play" class="size-6 fill-white text-white ml-0.5" />
-                </div>
-                <p id="trailer-modal-caption" class="text-sm font-semibold text-white"></p>
-            </div>
-        </div>
-    </div>
-</div>
 @endsection
 
 @push('scripts')
 <script>
     const heroSlides = Array.from(document.querySelectorAll('[data-hero-slide]'));
-    const heroBgs = Array.from(document.querySelectorAll('[data-hero-bg]'));
     const counterEl = document.getElementById('hero-counter');
     let slideIdx = 0;
     let hovered = false;
@@ -282,13 +252,7 @@
         if (!heroSlides.length) return;
         slideIdx = (idx + heroSlides.length) % heroSlides.length;
         heroSlides.forEach((el, i) => el.classList.toggle('hidden', i !== slideIdx));
-        heroBgs.forEach((el, i) => {
-            el.classList.toggle('opacity-100', i === slideIdx);
-            el.classList.toggle('scale-100', i === slideIdx);
-            el.classList.toggle('opacity-0', i !== slideIdx);
-            el.classList.toggle('scale-105', i !== slideIdx);
-            el.classList.toggle('pointer-events-none', i !== slideIdx);
-        });
+        window.cgvSyncHeroSlideMedia?.(slideIdx);
         if (counterEl) {
             counterEl.textContent = String(slideIdx + 1).padStart(2, '0') + '/' + String(heroSlides.length).padStart(2, '0');
         }
@@ -299,14 +263,10 @@
     const banner = document.getElementById('cgv-hero-banner');
     banner?.addEventListener('mouseenter', () => { hovered = true; });
     banner?.addEventListener('mouseleave', () => { hovered = false; });
-    setInterval(() => { if (!hovered && heroSlides.length > 1) showHeroSlide(slideIdx + 1); }, 5000);
-
-    window.cgvOpenTrailer = function (title, genre, duration, age, imgUrl, trailerDuration) {
-        document.getElementById('trailer-modal-title').textContent = `${title} — Trailer chính thức`;
-        document.getElementById('trailer-modal-sub').textContent = `${genre} · ${duration} phút · Nhãn ${age}`;
-        document.getElementById('trailer-modal-img').src = imgUrl;
-        document.getElementById('trailer-modal-caption').textContent = `Trailer (${trailerDuration}) · Bản xem trước giao diện`;
-        window.cgvOpenModal('cgv-trailer-modal');
-    };
+    setInterval(() => {
+        if (!hovered && !window.cgvIsActiveHeroVideo?.() && heroSlides.length > 1) {
+            showHeroSlide(slideIdx + 1);
+        }
+    }, 10000);
 </script>
 @endpush

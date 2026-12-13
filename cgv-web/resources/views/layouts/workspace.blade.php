@@ -18,32 +18,44 @@
         ['label' => 'Giá vé & ưu đãi', 'route' => 'admin.pricing', 'icon' => 'tag'],
         ['label' => 'Hội viên & nhân sự', 'route' => 'admin.people', 'icon' => 'users'],
         ['label' => 'Báo cáo & đối soát', 'route' => 'admin.reports', 'icon' => 'bar-chart-3'],
+        ['label' => 'Cấu hình web', 'route' => 'admin.settings', 'icon' => 'sliders-horizontal'],
     ];
     $navItems = $mode === 'ops' ? $opsNav : $adminNav;
     $titleText = $mode === 'ops' ? 'Không gian vận hành' : 'Không gian quản trị';
+    $workspaceCinemaName = $activeCinema?->ten_rap ?? 'CGV Hùng Vương Plaza';
+    $workspaceCinemaAddr = $activeCinema?->dia_chi ?? 'Quận 5, TP. Hồ Chí Minh';
 @endphp
 
 @section('shell')
 <div class="min-h-screen lg:h-screen lg:overflow-hidden bg-[#F5F6F9] text-[#141620] flex flex-col lg:flex-row">
     {{-- Dark Left Sidebar --}}
-    <aside class="lg:w-[232px] lg:h-full lg:shrink-0 lg:overflow-y-auto bg-[#101117] text-white flex flex-col justify-between p-4">
-        <div class="space-y-4">
-            <div class="px-1 pt-1">
+    <aside class="lg:w-[236px] lg:h-full lg:shrink-0 lg:overflow-hidden bg-[#101117] text-white flex flex-col justify-between p-4">
+        <div class="flex flex-col gap-3.5 lg:flex-1 lg:min-h-0">
+            <div class="px-1 pt-1 shrink-0">
                 <a href="{{ route('home') }}">
                     <x-brand-logo :subtitle="$mode === 'ops' ? 'WORKSPACE' : 'MANAGEMENT'" />
                 </a>
             </div>
 
-            <div class="rounded-xl bg-[#1A1D28] p-3 space-y-0.5">
+            <div class="rounded-xl bg-[#1A1D28] p-3 space-y-0.5 shrink-0">
                 <p class="text-[9px] font-bold tracking-[0.12em] text-slate-400 uppercase">RẠP ĐANG LÀM VIỆC</p>
-                <p class="text-[13px] font-bold text-white">Hùng Vương Plaza</p>
-                <p class="text-[11px] text-slate-400">Quận 5, TP. Hồ Chí Minh</p>
+                <p class="text-[13px] font-bold text-white truncate">{{ $workspaceCinemaName }}</p>
+                <p class="text-[11px] text-slate-400 truncate">{{ $workspaceCinemaAddr }}</p>
             </div>
 
-            <nav class="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+            <div class="grid grid-cols-2 gap-1 rounded-xl bg-[#1A1D28] p-1 shrink-0">
+                <a href="{{ route('ops.overview') }}" class="h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center transition-colors {{ $mode === 'ops' ? 'bg-[#2A2F40] text-white shadow-xs' : 'text-slate-400 hover:text-white' }}">
+                    Vận hành
+                </a>
+                <a href="{{ route('admin.movies') }}" class="h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center transition-colors {{ $mode === 'admin' ? 'bg-[#2A2F40] text-white shadow-xs' : 'text-slate-400 hover:text-white' }}">
+                    Quản trị
+                </a>
+            </div>
+
+            <nav id="cgv-workspace-nav" class="cgv-sidebar-scroll flex lg:flex-col gap-1 overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto lg:flex-1 lg:min-h-0 pb-1 lg:pb-0 lg:pr-1">
                 @foreach ($navItems as $item)
                     @php $active = request()->routeIs($item['route']); @endphp
-                    <a href="{{ route($item['route']) }}" class="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition-colors {{ $active ? 'bg-[#D92D43] text-white font-semibold shadow-sm' : 'text-slate-300 hover:bg-white/6 hover:text-white' }}">
+                    <a href="{{ route($item['route']) }}" data-cgv-ws-active="{{ $active ? '1' : '0' }}" class="shrink-0 flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium whitespace-nowrap transition-colors {{ $active ? 'bg-[#D92D43] text-white font-semibold shadow-sm' : 'text-slate-300 hover:bg-white/6 hover:text-white' }}">
                         <x-icon :name="$item['icon']" class="size-4 shrink-0" />
                         <span>{{ $item['label'] }}</span>
                     </a>
@@ -51,7 +63,7 @@
             </nav>
         </div>
 
-        <button type="button" onclick="window.cgvOpenModal('cgv-workspace-help-modal')" class="hidden lg:block text-left rounded-xl bg-[#1A1D28] hover:bg-[#222634] p-3.5 space-y-1 transition-colors cursor-pointer mt-6">
+        <button type="button" onclick="window.cgvOpenModal('cgv-workspace-help-modal')" class="hidden lg:block shrink-0 text-left rounded-xl bg-[#1A1D28] hover:bg-[#222634] p-3.5 space-y-1 transition-colors cursor-pointer mt-4">
             <p class="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                 <x-icon name="help-circle" class="size-3.5 text-slate-300" />
                 Cần hỗ trợ?
@@ -80,17 +92,13 @@
                         <x-icon name="bell" class="size-4" />
                         <span class="absolute top-1 right-1 size-1.5 rounded-full bg-[#D92D43]"></span>
                     </a>
-                    <div class="relative">
+                    <div class="relative" data-cgv-dropdown>
                         <button type="button" onclick="document.getElementById('cgv-staff-dropdown').classList.toggle('hidden')" class="text-right leading-tight rounded-lg px-2 py-1 hover:bg-slate-100 transition-colors cursor-pointer">
                             <p class="text-xs font-bold text-[#141620]">{{ $staffName ?? 'Phạm Tuấn' }}</p>
                             <p class="text-[10px] text-slate-400">{{ $staffSub ?? 'Quản lý rạp' }}</p>
                         </button>
-                        <div id="cgv-staff-dropdown" class="hidden absolute right-0 mt-1.5 w-44 rounded-xl bg-white p-1.5 shadow-xl z-50 text-xs border border-slate-100">
-                            <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
-                                <span>{{ $mode === 'ops' ? 'Chuyển Quản trị' : 'Chuyển Vận hành' }}</span>
-                                <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                            </a>
-                            <a href="{{ route('auth.login') }}" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-[#D92D43] hover:bg-rose-50">
+                        <div id="cgv-staff-dropdown" data-cgv-dropdown-menu class="hidden absolute right-0 mt-1.5 w-36 rounded-xl bg-white p-1.5 shadow-xl z-50 text-xs">
+                            <a href="{{ route('auth.logout') }}" class="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-[#D92D43] hover:bg-rose-50">
                                 <x-icon name="log-out" class="size-3.5" />
                                 Đăng xuất
                             </a>
@@ -100,7 +108,7 @@
             </div>
         </header>
 
-        <div class="flex-1 lg:min-h-0 lg:overflow-y-auto">
+        <div class="cgv-main-scroll flex-1 lg:min-h-0 lg:overflow-y-auto">
             <main class="p-5 sm:p-7 pb-24 max-w-[1320px] w-full mx-auto">
                 @yield('content')
             </main>
@@ -115,15 +123,20 @@
         <div class="flex items-start justify-between">
             <div>
                 <h3 class="text-base font-bold">Hướng dẫn thao tác &amp; quy định nghiệp vụ</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Tiêu chuẩn vận hành tại CGV Hùng Vương Plaza</p>
+                <p class="text-xs text-slate-500 mt-0.5">Tiêu chuẩn vận hành tại {{ $workspaceCinemaName }}</p>
             </div>
             <button type="button" onclick="window.cgvCloseModal('cgv-workspace-help-modal')" class="text-slate-400 hover:text-slate-700 px-1 cursor-pointer">✕</button>
         </div>
         <div class="space-y-2.5 text-xs text-slate-600 leading-relaxed mt-4">
-            <p>• Kiểm tra giấy tờ tùy thân với khách xem phim nhãn T13, T16, T18 trước khi vào phòng.</p>
-            <p>• Hoàn vé chỉ áp dụng trước giờ chiếu tối thiểu 2 giờ và vé chưa qua cổng soát QR.</p>
+            <p>• Kiểm tra giấy tờ tùy thân với khách xem phim nhãn C13, C16, C18 trước khi vào phòng.</p>
+            <p>• Hoàn vé chỉ áp dụng trước giờ chiếu tối thiểu {{ $siteSettings['refundMinHours'] ?? 2 }} giờ và vé chưa qua cổng soát QR.</p>
             <p>• Cuối ca đối chiếu thực đếm tiền mặt và gửi biên bản giao ca cho quản lý phê duyệt.</p>
         </div>
     </div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('#cgv-workspace-nav [data-cgv-ws-active="1"]')?.scrollIntoView({ block: 'nearest' });
+});
+</script>
 @endsection

@@ -36,6 +36,13 @@ class AuthController extends Controller
         return redirect($res['redirect'])->with('toast_success', $res['message']);
     }
 
+    public function logout(): RedirectResponse
+    {
+        $this->authService->logout();
+
+        return redirect()->route('auth.login')->with('toast_info', 'Đã đăng xuất khỏi tài khoản.');
+    }
+
     public function showRegister(): View
     {
         return view('auth.register', [
@@ -67,7 +74,6 @@ class AuthController extends Controller
             $password = (string) $request->input('password', 'cgv2026demo');
             $agreed = $request->boolean('agreed');
 
-            $draft = compact('name', 'phone', 'email', 'dob');
             session(['register_draft' => [
                 'ho_ten' => $name,
                 'so_dien_thoai' => $phone,
@@ -82,8 +88,11 @@ class AuthController extends Controller
             if ($phone === '') {
                 return back()->with('toast_error', 'Vui lòng kiểm tra lại số điện thoại.');
             }
-            if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return back()->with('active_modal', 'email-invalid');
+            }
+            if (strlen($password) < 6) {
+                return back()->with('toast_error', 'Mật khẩu cần ít nhất 6 ký tự.');
             }
             if (! $agreed) {
                 return back()->with('toast_error', 'Bạn cần đồng ý Điều khoản & Chính sách Hội viên CGV.');
@@ -121,10 +130,19 @@ class AuthController extends Controller
     public function resetPassword(Request $request): RedirectResponse
     {
         $action = (string) $request->input('action', 'submit');
-        $account = (string) $request->input('account', 'minhanh@gmail.com');
+        $account = trim((string) $request->input('account', 'minhanh@gmail.com'));
 
         if ($action === 'send_otp') {
+            if ($account === '') {
+                return back()->with('toast_error', 'Vui lòng nhập số điện thoại hoặc email đã đăng ký.')->withInput();
+            }
+
             return back()->with('toast_success', "Đã gửi mã OTP khôi phục đến {$account}")->withInput();
+        }
+
+        $otp = preg_replace('/\D/', '', (string) $request->input('otp', ''));
+        if (strlen($otp) !== 6) {
+            return back()->with('toast_error', 'Mã OTP xác nhận cần đủ 6 chữ số.')->withInput();
         }
 
         $newPw = (string) $request->input('new_password', '');
@@ -136,7 +154,12 @@ class AuthController extends Controller
             return back()->with('toast_error', 'Mật khẩu nhập lại chưa khớp.')->withInput();
         }
 
-        return redirect()->route('auth.login')->with('toast_success', 'Đã cập nhật mật khẩu mới thành công!');
+        $res = $this->authService->resetPassword($account, $newPw);
+        if (! $res['ok']) {
+            return back()->with('toast_error', $res['message'])->withInput();
+        }
+
+        return redirect()->route('auth.login')->with('toast_success', $res['message']);
     }
 
     public function switchContext(Request $request): RedirectResponse

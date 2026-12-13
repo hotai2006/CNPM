@@ -30,17 +30,39 @@
                 {{ $spec['primaryLabel'] }}
             </a>
         @else
-            <button type="button" onclick="window.cgvCloseModal('cgv-system-modal-overlay'); window.cgvToast(@js($spec['title'].': Đã xác nhận thao tác'), 'info')" class="flex-1 h-10 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
+            <button
+                type="button"
+                onclick="window.cgvHandleSystemModalPrimary(this)"
+                data-modal-kind="{{ $spec['kind'] }}"
+                data-overlay="{{ $overlay ? '1' : '0' }}"
+                data-primary-opens="{{ $spec['primaryOpensModal'] ?? '' }}"
+                data-toast="{{ $spec['primaryToast'] ?? '' }}"
+                data-toast-type="{{ $spec['primaryToastType'] ?? 'info' }}"
+                data-title="{{ $spec['title'] }}"
+                class="flex-1 h-10 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer"
+            >
                 {{ $spec['primaryLabel'] }}
             </button>
         @endif
 
-        <button type="button" onclick="window.cgvCloseModal('cgv-system-modal-overlay')" class="h-10 rounded-lg bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer {{ !empty($spec['tertiaryLabel']) ? 'px-4' : 'flex-1' }}">
+        <button
+            type="button"
+            onclick="window.cgvDismissSystemModal(this, false)"
+            data-overlay="{{ $overlay ? '1' : '0' }}"
+            data-title="{{ $spec['title'] }}"
+            class="h-10 rounded-lg bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer {{ !empty($spec['tertiaryLabel']) ? 'px-4' : 'flex-1' }}"
+        >
             {{ $spec['secondaryLabel'] }}
         </button>
 
         @if (!empty($spec['tertiaryLabel']))
-            <button type="button" onclick="window.cgvCloseModal('cgv-system-modal-overlay')" class="h-10 rounded-lg bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs px-4 cursor-pointer">
+            <button
+                type="button"
+                onclick="window.cgvDismissSystemModal(this, true)"
+                data-overlay="{{ $overlay ? '1' : '0' }}"
+                data-title="{{ $spec['title'] }}"
+                class="h-10 rounded-lg bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs px-4 cursor-pointer"
+            >
                 {{ $spec['tertiaryLabel'] }}
             </button>
         @endif
