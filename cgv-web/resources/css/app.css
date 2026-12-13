@@ -106,14 +106,61 @@ html:has(.dark) body {
 }
 
 html,
-body,
-* {
+body {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-::-webkit-scrollbar {
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
+}
+
+.cgv-sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.cgv-sidebar-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.cgv-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cgv-sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+
+.cgv-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.52);
+}
+
+.cgv-main-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.cgv-main-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.cgv-main-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cgv-main-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+
+.cgv-main-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.48);
 }

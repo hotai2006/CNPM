@@ -3,23 +3,22 @@
 @section('title', $movie->ten_phim.' — CGV Cinemas')
 
 @php
-    $trailer = \App\Support\CgvFormat::embedTrailerUrl($movie->trailer_url);
     $weekdays = [0 => 'CN', 1 => 'Th 2', 2 => 'Th 3', 3 => 'Th 4', 4 => 'Th 5', 5 => 'Th 6', 6 => 'Th 7'];
     $selCarbon = \Carbon\Carbon::parse($selectedDate, 'Asia/Ho_Chi_Minh');
     $selWeekday = $weekdays[$selCarbon->dayOfWeek] ?? '';
 @endphp
 
 @section('top_banner')
-<section class="relative w-full overflow-hidden bg-[#0E0F16] min-h-[380px] sm:min-h-[440px] flex flex-col justify-between">
-    <img src="{{ $movie->hero }}" alt="{{ $movie->ten_phim }}" class="absolute inset-0 w-full h-full object-cover object-[center_35%]" />
-    <div class="absolute inset-0 bg-gradient-to-r from-[#0E0F16] via-[#0E0F16]/88 to-transparent"></div>
-    <div class="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0E0F16]/75 via-[#0E0F16]/25 to-transparent"></div>
-    <div class="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#0E0F16] via-[#0E0F16]/85 to-transparent"></div>
-    <div class="pointer-events-none absolute inset-x-0 -bottom-px h-20 bg-gradient-to-t from-[#0E0F16] to-transparent"></div>
+<section class="relative w-full overflow-hidden bg-[#0E0F16] min-h-[440px] sm:min-h-[490px] flex flex-col justify-between">
+    <x-hero-trailer-bg :movie="$movie" :active="true" :index="0" />
+    <div class="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-r from-[#0E0F16]/90 via-[#0E0F16]/50 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 top-0 z-[2] h-24 bg-gradient-to-b from-[#0E0F16]/15 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-40 bg-gradient-to-t from-[#0E0F16] via-[#0E0F16]/55 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 -bottom-px z-[2] h-14 bg-gradient-to-t from-[#0E0F16] to-transparent"></div>
 
-    <div class="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 pt-5 sm:pt-6">
+    <div class="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 pt-22">
         <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300/85">
-            <a href="{{ $backExploreUrl }}" class="inline-flex items-center gap-1 hover:text-white font-medium">
+            <a href="{{ $backExploreUrl ?? route('home') }}" class="inline-flex items-center gap-1 hover:text-white font-medium">
                 <x-icon name="arrow-left" class="size-3.5" />
                 Khám phá
             </a>
@@ -30,13 +29,13 @@
         </div>
     </div>
 
-    <div class="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 pb-10 sm:pb-12 pt-8 sm:pt-10">
+    <div class="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 pb-12 pt-10">
         <div class="max-w-2xl min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex rounded-full border backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie->nhan_do_tuoi) }}">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex rounded-full backdrop-blur-md px-2.5 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie->nhan_do_tuoi) }}">
                     {{ $movie->nhan_do_tuoi }}
                 </span>
-                <span class="inline-flex rounded-full bg-white/10 backdrop-blur-sm px-3 py-0.5 text-[10px] font-bold tracking-[0.1em] text-slate-200 uppercase">
+                <span class="text-[11px] font-semibold tracking-[0.1em] text-slate-300 uppercase">
                     {{ \App\Support\CgvFormat::ageDescription($movie->nhan_do_tuoi) }}
                 </span>
                 @if ($movie->trang_thai === 'Sắp chiếu')
@@ -49,16 +48,12 @@
             <h1 class="mt-3 text-2xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-white uppercase drop-shadow-sm break-words">
                 {{ $movie->ten_phim }}
             </h1>
-
-            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-300">
-                <span>{{ $movie->the_loai }} · {{ $movie->thoi_luong }} phút · {{ $movie->ngay_khoi_chieu->format('d/m/Y') }}</span>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    @foreach (($movie->dinh_dang_ho_tro ?? []) as $fmt)
-                        <span class="text-xs px-2 py-0.5 rounded border border-white/15 bg-white/5 text-slate-200 font-medium">{{ $fmt }}</span>
-                    @endforeach
-                </div>
-            </div>
-
+            <p class="mt-3 text-xs sm:text-sm text-slate-300">
+                {{ $movie->the_loai }} · {{ $movie->thoi_luong }} phút · {{ $movie->ngay_khoi_chieu->format('d/m/Y') }}
+                @if (!empty($movie->dinh_dang_ho_tro))
+                    <span class="text-slate-400">· {{ implode(' / ', $movie->dinh_dang_ho_tro) }}</span>
+                @endif
+            </p>
             <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
                 <span><strong class="text-slate-400 font-medium">Ngôn ngữ:</strong> {{ $movie->ngon_ngu ?: 'Phụ đề Tiếng Việt' }}</span>
                 <span><strong class="text-slate-400 font-medium">Đạo diễn:</strong> {{ $movie->dao_dien }}</span>
@@ -68,29 +63,14 @@
             @endif
             <p class="mt-2.5 max-w-xl text-xs sm:text-[13px] leading-relaxed text-slate-200/95">{{ $movie->tom_tat }}</p>
 
-            <div class="mt-6 flex flex-wrap items-center gap-3">
-                @if ($openMovieShowtimesCount > 0)
+            @if (($openMovieShowtimesCount ?? 0) > 0)
+                <div class="mt-6 flex flex-wrap items-center gap-3">
                     <a href="#showtimes-section" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-xs font-semibold text-white inline-flex items-center shadow-lg shadow-[#D92D43]/25">
                         Chọn suất chiếu
                         <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
                     </a>
-                @endif
-
-                @if ($movie->hasTrailer() && ! empty($trailer['src']))
-                    <button type="button" onclick="window.cgvOpenTrailer(@js([
-                        'title' => $movie->ten_phim,
-                        'genre' => $movie->the_loai,
-                        'duration' => $movie->thoi_luong,
-                        'age' => $movie->nhan_do_tuoi,
-                        'type' => $trailer['type'],
-                        'src' => $trailer['src'],
-                        'trailerDuration' => $movie->trailer_duration,
-                    ]))" class="h-10 px-5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 hover:bg-white/20 text-xs font-semibold text-white inline-flex items-center cursor-pointer">
-                        <x-icon name="play" class="size-3.5 mr-1.5 fill-white" />
-                        Xem trailer{{ $movie->trailer_duration ? ' · '.$movie->trailer_duration : '' }}
-                    </button>
-                @endif
-            </div>
+                </div>
+            @endif
         </div>
     </div>
 </section>
@@ -236,7 +216,7 @@
 
         <p class="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
             <span class="font-semibold text-[#E6B85C]">
-                Dành cho khán giả {{ strtolower(\App\Support\CgvFormat::ageDescription($movie->nhan_do_tuoi)) }}
+                {{ \App\Support\CgvFormat::ageAudienceSentence($movie->nhan_do_tuoi) }}
             </span>
             <span>· Vui lòng mang giấy tờ xác minh độ tuổi khi đến rạp. Giá vé có thể thay đổi theo loại ghế.</span>
         </p>

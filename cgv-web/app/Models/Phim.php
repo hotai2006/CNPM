@@ -33,8 +33,9 @@ class Phim extends Model
         'dinh_dang_ho_tro',
         'poster',
         'hero',
-        'trailer_url',
         'trailer_duration',
+        'trailer_url',
+        'hero_media_mode',
         'trang_thai',
     ];
 

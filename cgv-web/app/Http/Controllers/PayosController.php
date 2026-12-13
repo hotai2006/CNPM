@@ -194,6 +194,16 @@ class PayosController extends Controller
                 $flow = $context['flow'] ?? 'booking';
                 $don = $this->payosService->finalizePaidOrder($orderCode);
 
+                if ($don) {
+                    session()->flash('toast_success', 'Thanh toán VietQR payOS thành công! Mã đơn '.$don->ma_don.'.');
+                    if ($flow === 'concessions') {
+                        session()->flash('last_fb_order', $don->ma_don);
+                    }
+                    if ($flow === 'booking') {
+                        session()->flash('active_modal', 'payment-success');
+                    }
+                }
+
                 return response()->json([
                     'ok' => true,
                     'paid' => true,

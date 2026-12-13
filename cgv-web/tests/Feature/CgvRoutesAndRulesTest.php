@@ -46,10 +46,29 @@ class CgvRoutesAndRulesTest extends TestCase
             '/admin/pricing',
             '/admin/people',
             '/admin/reports',
+            '/admin/settings',
             '/admin/notifications',
         ] as $url) {
             $this->get($url)->assertStatus(200);
         }
+
+        $this->get('/ops')
+            ->assertStatus(200)
+            ->assertSee('Vận hành')
+            ->assertSee('Quản trị')
+            ->assertSee(route('admin.movies'), false);
+
+        $this->get('/admin/movies')
+            ->assertStatus(200)
+            ->assertSee('Phim &amp; lịch chiếu', false)
+            ->assertSee('Cấu hình web', false);
+
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('Quản trị hệ thống');
     }
 
     public function test_booking_and_refund_update_seat_inventory_atomically(): void
@@ -354,5 +373,505 @@ class CgvRoutesAndRulesTest extends TestCase
             'so_tien' => 158000,
             'trang_thai' => 'Thành công',
         ]);
+    }
+
+    public function test_auth_login_rejection_and_password_reset_flow(): void
+    {
+        $this->post('/auth/login', [
+            'identifier' => '0909123456',
+            'password' => 'wrong-password',
+        ])->assertRedirect()
+            ->assertSessionHasErrors('identifier');
+
+        $this->assertNull(session('auth_role'));
+
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $this->post('/auth/forgot-password', [
+            'email' => 'minhanh@gmail.com',
+        ])->assertRedirect(route('auth.forgot'))
+            ->assertSessionHas('toast_success');
+
+        $resetMail = \Illuminate\Support\Facades\Mail::sent(\App\Mail\ResetPasswordMail::class)->last();
+        $this->assertNotNull($resetMail);
+
+        $parts = parse_url($resetMail->resetUrl);
+        $token = basename($parts['path'] ?? '');
+        parse_str($parts['query'] ?? '', $qs);
+
+        $this->post('/auth/reset-password', [
+            'token' => $token,
+            'email' => $qs['email'] ?? 'minhanh@gmail.com',
+            'password' => 'cgvnew2026',
+            'password_confirmation' => 'cgvnew2026',
+        ])->assertRedirect('/auth/login')
+            ->assertSessionHas('toast_success');
+
+        $this->post('/auth/login', [
+            'identifier' => 'minhanh@gmail.com',
+            'password' => 'cgvnew2026',
+        ])->assertRedirect('/')
+            ->assertSessionHas('auth_customer_id', 'KH01');
+
+        $this->post('/auth/logout')
+            ->assertRedirect('/auth/login');
+        $this->assertNull(session('auth_role'));
+    }
+
+    public function test_unknown_ticket_refund_and_checkin_and_duplicate_checkin_guards(): void
+    {
+        $this->post('/auth/login', ['identifier' => 'NV01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('ops.overview'));
+
+        $this->get('/ops/refund?q=VE-UNKNOWN-999')
+            ->assertStatus(200)
+            ->assertSee('Không tìm thấy mã đơn hoặc mã vé phù hợp')
+            ->assertDontSee('Chi tiết hoàn tiền');
+
+        $this->post('/auth/login', ['identifier' => 'NV02', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('ops.overview'));
+
+        $this->post('/ops/checkin', [
+            'action' => 'inspect',
+            'scan_code' => 'VE-UNKNOWN-999',
+        ])->assertRedirect();
+
+        $this->get('/ops/checkin')
+            ->assertStatus(200)
+            ->assertSee('VE-UNKNOWN-999')
+            ->assertSee('Không tìm thấy');
+
+        $this->post('/ops/checkin', [
+            'action' => 'admit',
+            'scan_code' => 'VE-88412',
+        ])->assertRedirect()
+            ->assertSessionHas('toast_success');
+
+        $this->post('/ops/checkin', [
+            'action' => 'admit',
+            'scan_code' => 'VE-88412',
+        ])->assertRedirect()
+            ->assertSessionHas('toast_error');
+    }
+
+    public function test_admin_pricing_filters_duplicate_rule_guard_and_room_delete(): void
+    {
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        $this->get('/admin/pricing?format=IMAX&seat=VIP')
+            ->assertStatus(200)
+            ->assertSee('BG03');
+
+        $this->post('/admin/pricing', [
+            'action' => 'add_rule',
+            'loai_ghe' => 'VIP',
+            'dinh_dang' => 'IMAX',
+            'loai_ngay' => 'Cuối tuần',
+            'khung_gio' => 'Sau 17:00',
+            'gia_co_ban' => '155000',
+        ])->assertRedirect()
+            ->assertSessionHas('toast_error');
+
+        $this->post('/admin/pricing', [
+            'action' => 'add_rule',
+            'loai_ghe' => 'Sweetbox',
+            'dinh_dang' => '3D',
+            'loai_ngay' => 'Ngày lễ',
+            'khung_gio' => 'Sau 17:00',
+            'gia_co_ban' => '210000',
+        ])->assertRedirect()
+            ->assertSessionHas('toast_success');
+
+        $createdRule = \App\Models\BangGia::where('loai_ghe', 'Sweetbox')
+            ->where('dinh_dang', '3D')
+            ->where('loai_ngay', 'Ngày lễ')
+            ->firstOrFail();
+
+        $this->post('/admin/pricing', [
+            'action' => 'delete_rule',
+            'ma_bang_gia' => $createdRule->ma_bang_gia,
+        ])->assertRedirect()
+            ->assertSessionHas('toast_warning');
+
+        $this->assertDatabaseMissing('bang_gia', ['ma_bang_gia' => $createdRule->ma_bang_gia]);
+
+        $this->post('/admin/rooms', [
+            'action' => 'delete_room',
+            'ma_phong' => 'P03',
+        ])->assertRedirect()
+            ->assertSessionHas('toast_error');
+
+        $existingRoomIds = \App\Models\PhongChieu::pluck('ma_phong')->all();
+        $this->post('/admin/rooms', ['action' => 'add_room'])
+            ->assertRedirect()
+            ->assertSessionHas('toast_success');
+
+        $addedRoom = \App\Models\PhongChieu::whereNotIn('ma_phong', $existingRoomIds)->firstOrFail();
+
+        $this->post('/admin/rooms', [
+            'action' => 'delete_room',
+            'ma_phong' => $addedRoom->ma_phong,
+        ])->assertRedirect()
+            ->assertSessionHas('toast_success');
+
+        $this->assertDatabaseMissing('phong_chieu', ['ma_phong' => $addedRoom->ma_phong]);
+    }
+
+    public function test_domain_sync_gold_member_and_age_ratings_render(): void
+    {
+        $ph01ExpectedMode = is_file(public_path('videos/ph01-gatto-1080p.mp4')) ? 'video' : 'image';
+
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('T16')
+            ->assertSee('T13')
+            ->assertSee('GOLD')
+            ->assertSee("data-hero-mode=\"{$ph01ExpectedMode}\"", false)
+            ->assertDontSee('youtube.com')
+            ->assertDontSee('Xem trailer')
+            ->assertDontSee('cgvSetHeroMode')
+            ->assertDontSee('cgvToggleHeroSound');
+
+        $movieDetailRes = $this->get('/movie/PH01')
+            ->assertStatus(200)
+            ->assertSee("data-hero-mode=\"{$ph01ExpectedMode}\"", false)
+            ->assertDontSee('youtube.com')
+            ->assertDontSee('Xem trailer');
+
+        if ($ph01ExpectedMode === 'video') {
+            $movieDetailRes->assertSee('/videos/ph01-gatto-1080p.mp4', false);
+        }
+
+        // Không còn cho nhúng YouTube link; chỉ dùng file video gốc tải lên + thumbnail first frame
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        $this->post('/admin/movies', [
+            'action' => 'save_movie',
+            'ma_phim' => 'PH02',
+            'ten_phim' => 'Kung Fu Panda 4',
+            'the_loai' => 'Hoạt hình, Gia đình',
+            'thoi_luong' => '94',
+            'nhan_do_tuoi' => 'P',
+            'ngay_khoi_chieu' => '15/11/2026',
+            'trang_thai' => 'Đang chiếu (Mở bán)',
+            'hero_media_mode' => 'video',
+            'trailer_url' => 'https://www.youtube.com/watch?v=fq7Q-dtIZeM',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('phim', [
+            'ma_phim' => 'PH02',
+            'trailer_url' => null,
+            'hero_media_mode' => 'image',
+        ]);
+
+        // Upload file MP4 gốc kèm first-frame JPEG poster
+        $fakeMp4 = \Illuminate\Http\UploadedFile::fake()->create('demo-clip.mp4', 128, 'video/mp4');
+        $fakeFirstFrame = 'data:image/jpeg;base64,'.base64_encode('fake-first-frame-jpeg');
+
+        $this->post('/admin/movies', [
+            'action' => 'save_movie',
+            'ma_phim' => 'PH02',
+            'ten_phim' => 'Kung Fu Panda 4',
+            'the_loai' => 'Hoạt hình, Gia đình',
+            'thoi_luong' => '94',
+            'nhan_do_tuoi' => 'P',
+            'ngay_khoi_chieu' => '15/11/2026',
+            'trang_thai' => 'Đang chiếu (Mở bán)',
+            'hero_media_mode' => 'video',
+            'trailer_file' => $fakeMp4,
+            'trailer_poster_data' => $fakeFirstFrame,
+        ])->assertRedirect()
+            ->assertSessionHas('toast_success');
+
+        $ph02 = \App\Models\Phim::findOrFail('PH02');
+        $this->assertSame('video', $ph02->hero_media_mode);
+        $this->assertStringStartsWith('/videos/ph02-', (string) $ph02->trailer_url);
+
+        $expectedPosterUrl = preg_replace('/\.mp4$/i', '-poster.jpg', (string) $ph02->trailer_url);
+        $this->assertTrue(is_file(public_path(ltrim((string) $ph02->trailer_url, '/'))));
+        $this->assertTrue(is_file(public_path(ltrim((string) $expectedPosterUrl, '/'))));
+
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->get('/movie/PH02')
+            ->assertStatus(200)
+            ->assertSee('data-hero-mode="video"', false)
+            ->assertSee($expectedPosterUrl, false)
+            ->assertSee((string) $ph02->trailer_url, false);
+
+        // Xóa video sẽ dọn sạch file video + poster khỏi public/videos và quay về chế độ Ảnh nền
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        $this->post('/admin/movies', [
+            'action' => 'remove_trailer_video',
+            'ma_phim' => 'PH02',
+        ])->assertRedirect()
+            ->assertSessionHas('toast_warning');
+
+        $this->assertDatabaseHas('phim', [
+            'ma_phim' => 'PH02',
+            'trailer_url' => null,
+            'hero_media_mode' => 'image',
+        ]);
+        $this->assertFalse(is_file(public_path(ltrim((string) $ph02->trailer_url, '/'))));
+        $this->assertFalse(is_file(public_path(ltrim((string) $expectedPosterUrl, '/'))));
+
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->get('/tickets')
+            ->assertStatus(200)
+            ->assertSee('GOLD MEMBER')
+            ->assertSee('8.200.000 / 10.000.000 đ');
+
+        $this->get('/promotions')
+            ->assertStatus(200)
+            ->assertSee('Gold Member')
+            ->assertSee('DÀNH CHO HỘI VIÊN GOLD');
+
+        $this->get('/booking/SC-101/payment')
+            ->assertStatus(200)
+            ->assertSee('VietQR / Ngân hàng (payOS)');
+    }
+
+    public function test_admin_controls_every_website_feature_end_to_end(): void
+    {
+        $asAdmin = fn () => $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])->assertRedirect(route('admin.movies'));
+        $asCustomer = fn () => $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])->assertRedirect(route('home'));
+
+        $asAdmin();
+
+        // 1. Cấu hình Web & Quy tắc nghiệp vụ tại /admin/settings
+        $this->post('/admin/settings', [
+            'action' => 'save_settings',
+            'settings' => [
+                'BRAND_SUBTITLE' => 'VIP CINEMAS',
+                'ACTIVE_CINEMA_ID' => 'RAP01',
+                'HERO_MAX_SLIDES' => '2',
+                'EXPLORE_HEADLINE' => 'Đêm điện ảnh rực rỡ',
+                'EXPLORE_SUBTITLE' => 'Cập nhật từ Admin',
+                'FOOTER_TAGLINE' => 'Trải nghiệm khác biệt.',
+                'HOTLINE' => '1900 9999',
+                'SUPPORT_HOURS' => '09:00 – 23:00',
+                'PROMO_BANNER_EYEBROW' => 'ƯU ĐÃI ĐỘC QUYỀN',
+                'PROMO_BANNER_TITLE' => 'Đặc quyền thành viên mới.',
+                'PROMO_BANNER_STAT' => '80K',
+                'PROMO_BANNER_SUBTITLE' => 'CHỈ CÓ TẠI CGV',
+                'THOI_GIAN_GIU_GHE' => '15',
+                'SO_GHE_TOI_DA' => '6',
+                'KHOANG_DON_PHONG' => '15',
+                'SO_PHUT_QUANG_CAO' => '10',
+                'GIO_HOAN_TOI_THIEU' => '3',
+                'NGUONG_DUYET_HOAN' => '600000',
+                'NGUONG_GOLD' => '4000000',
+                'NGUONG_VIP' => '10000000',
+                'LOYALTY_VND_PER_POINT' => '10000',
+                'REDEEM_POINTS_COST' => '400',
+                'REDEEM_DISCOUNT_AMOUNT' => '40000',
+                'ONLINE_BOOKING_ENABLED' => '1',
+                'PAY_PAYOS_ENABLED' => '1',
+                'PAY_WALLET_ENABLED' => '1',
+                // Tắt thanh toán thẻ để kiểm tra phản chiếu lên /booking/.../payment
+            ],
+        ])->assertRedirect(route('admin.settings'))->assertSessionHas('toast_success');
+
+        $asCustomer();
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('VIP CINEMAS')
+            ->assertSee('Đêm điện ảnh rực rỡ')
+            ->assertSee('1900 9999');
+
+        $this->get('/promotions')
+            ->assertStatus(200)
+            ->assertSee('80K')
+            ->assertSee('CHỈ CÓ TẠI CGV')
+            ->assertSee('400 điểm');
+
+        $this->get('/booking/SC-101/payment')
+            ->assertStatus(200)
+            ->assertSee('data-seconds="900"', false)
+            ->assertDontSee('data-pay-method="ATM / Visa / Mastercard"', false);
+
+        // Tắt đặt vé trực tuyến -> POST hoàn tất phải bị chặn
+        $asAdmin();
+        $this->post('/admin/settings', [
+            'action' => 'save_settings',
+            'settings' => [
+                'PAY_PAYOS_ENABLED' => '1',
+                'PAY_WALLET_ENABLED' => '1',
+                'PAY_CARD_ENABLED' => '1',
+            ],
+        ])->assertRedirect(route('admin.settings'));
+
+        $asCustomer();
+        $this->post('/booking/SC-101/complete', [
+            'seats' => 'A1',
+            'payment_method' => 'MoMo / ZaloPay',
+        ])->assertRedirect()->assertSessionHas('toast_error');
+
+        // Bật lại đặt vé trực tuyến
+        $asAdmin();
+        $this->post('/admin/settings', ['action' => 'reset_settings'])
+            ->assertRedirect(route('admin.settings'));
+
+        // 2. Quản lý Cụm rạp & Lưới ghế phòng mới
+        $this->post('/admin/settings', ['action' => 'add_cinema'])->assertRedirect();
+        $newCinema = \App\Models\RapChieu::orderByDesc('ma_rap')->firstOrFail();
+        $this->post('/admin/settings', [
+            'action' => 'save_cinema',
+            'ma_rap' => $newCinema->ma_rap,
+            'ten_rap' => 'CGV Thủ Đức Arena',
+            'thanh_pho' => 'TP. Thủ Đức',
+            'dia_chi' => '240 Võ Văn Ngân',
+            'so_dien_thoai' => '19006017',
+        ])->assertRedirect();
+
+        $asCustomer();
+        $this->get('/')->assertStatus(200)->assertSee('Thủ Đức Arena');
+
+        $asAdmin();
+        $this->post('/admin/rooms', ['action' => 'add_room', 'ma_rap' => $newCinema->ma_rap])->assertRedirect();
+        $newRoom = \App\Models\PhongChieu::where('ma_rap', $newCinema->ma_rap)->firstOrFail();
+        $this->post('/admin/rooms', [
+            'action' => 'save_room',
+            'ma_phong' => $newRoom->ma_phong,
+            'ma_rap' => $newCinema->ma_rap,
+            'ten_phong' => 'Phòng IMAX Arena',
+            'dinh_dang_phong' => 'IMAX',
+            'trang_thai' => 'Hoạt động',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+        $this->post('/admin/rooms', [
+            'action' => 'resize_grid',
+            'ma_phong' => $newRoom->ma_phong,
+            'so_hang' => 6,
+            'so_cot' => 8,
+        ])->assertRedirect()->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('phong_chieu', ['ma_phong' => $newRoom->ma_phong, 'so_ghe' => 48, 'dinh_dang_phong' => 'IMAX']);
+
+        // 3. Chỉnh đầy đủ hồ sơ phim & lịch chiếu (update + delete)
+        $fakePoster = \Illuminate\Http\UploadedFile::fake()->create('custom-poster.jpg', 32, 'image/jpeg');
+        $this->post('/admin/movies', [
+            'action' => 'save_movie',
+            'ma_phim' => 'PH03',
+            'ten_phim' => 'Dune: Phần Hai',
+            'tagline' => 'Tagline mới do Admin chỉnh.',
+            'tom_tat' => 'Tóm tắt mới từ trang quản trị.',
+            'dao_dien' => 'Denis Villeneuve',
+            'dien_vien' => 'Timothée Chalamet',
+            'the_loai' => 'Khoa học viễn tưởng, Sử thi',
+            'thoi_luong' => '166',
+            'nhan_do_tuoi' => 'T13',
+            'ngay_khoi_chieu' => now('Asia/Ho_Chi_Minh')->subDays(22)->format('d/m/Y'),
+            'dinh_dang_ho_tro' => ['IMAX', '4DX'],
+            'poster_file' => $fakePoster,
+            'trang_thai' => 'Đang chiếu',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+
+        $asCustomer();
+        $this->get('/movie/PH03')
+            ->assertStatus(200)
+            ->assertSee('Tóm tắt mới từ trang quản trị.');
+
+        $ph03 = \App\Models\Phim::findOrFail('PH03');
+        if (str_starts_with((string) $ph03->poster, '/images/uploads/') && is_file(public_path(ltrim($ph03->poster, '/')))) {
+            @unlink(public_path(ltrim($ph03->poster, '/')));
+        }
+
+        $asAdmin();
+        $this->post('/admin/movies', [
+            'action' => 'publish_schedule',
+            'sched_movie' => 'PH03',
+            'sched_room' => $newRoom->ma_phong,
+            'sched_date' => now('Asia/Ho_Chi_Minh')->addDays(3)->format('d/m/Y'),
+            'sched_time' => '18:00',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+
+        $createdShow = \App\Models\SuatChieu::where('ma_phong', $newRoom->ma_phong)->firstOrFail();
+        $this->post('/admin/movies', [
+            'action' => 'update_schedule',
+            'ma_suat' => $createdShow->ma_suat,
+            'sched_format' => '2D Phụ đề',
+            'sched_price' => '145000',
+            'sched_status' => 'Mở bán',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => $createdShow->ma_suat, 'gia_co_ban' => 145000]);
+
+        $this->post('/admin/movies', [
+            'action' => 'delete_schedule',
+            'ma_suat' => $createdShow->ma_suat,
+        ])->assertRedirect()->assertSessionHas('toast_warning');
+        $this->assertDatabaseMissing('suat_chieu', ['ma_suat' => $createdShow->ma_suat]);
+
+        // 4. Voucher & Hội viên + Nhân sự 5 quyền + Hoàn vé từ Admin
+        $this->post('/admin/pricing', ['action' => 'add_voucher'])->assertRedirect();
+        $createdVoucher = \App\Models\Voucher::where('ma_voucher', 'like', 'CGV-NEW-%')->firstOrFail();
+        $this->post('/admin/pricing', [
+            'action' => 'delete_voucher',
+            'ma_voucher' => $createdVoucher->ma_voucher,
+        ])->assertRedirect()->assertSessionHas('toast_warning');
+
+        $this->post('/admin/people', ['action' => 'add_member'])->assertRedirect()->assertSessionHas('toast_success');
+        $this->post('/admin/people', [
+            'action' => 'save_staff',
+            'ma_nv' => 'NV01',
+            'ho_ten' => 'Trần Hùng',
+            'chuc_vu' => 'Nhân viên bán vé',
+            'ma_rap' => 'RAP01',
+            'ca_lam_viec' => 'Ca tối',
+            'trang_thai' => 'Hoạt động',
+            'perm_pos' => '1',
+            'perm_member' => '1',
+            'perm_checkin' => '1',
+            'perm_admin' => '1',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+
+        $this->assertDatabaseHas('phan_quyen', ['ma_nv' => 'NV01', 'ma_quyen' => 'SOAT_VE']);
+        $this->assertDatabaseHas('phan_quyen', ['ma_nv' => 'NV01', 'ma_quyen' => 'QUAN_LY_RAP']);
+
+        $this->post('/admin/reports/refund', ['ticket_code' => 'VE-88412'])
+            ->assertRedirect(route('admin.reports'))
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('don_hang', ['ma_don' => 'DH20261130-01', 'trang_thai' => 'Đã hủy']);
+
+        // 5. Ghim đích danh phim đứng đầu Hero từ /admin/movies và /admin/settings
+        $this->post('/admin/movies', [
+            'action' => 'pin_hero_movie',
+            'ma_phim' => 'PH03',
+        ])->assertRedirect(route('admin.movies', ['movie' => 'PH03']))->assertSessionHas('toast_success');
+
+        $asCustomer();
+        $homePin3 = $this->get('/')->assertStatus(200)->getContent();
+        $this->assertMatchesRegularExpression('/data-hero-slide="0"[^>]*>.*?Dune: Phần Hai/s', $homePin3);
+
+        $asAdmin();
+        $this->post('/admin/settings', [
+            'action' => 'save_settings',
+            'settings' => [
+                'HERO_PINNED_MOVIE' => 'PH02',
+                'ONLINE_BOOKING_ENABLED' => '1',
+                'PAY_PAYOS_ENABLED' => '1',
+                'PAY_WALLET_ENABLED' => '1',
+                'PAY_CARD_ENABLED' => '1',
+            ],
+        ])->assertRedirect(route('admin.settings'));
+
+        $asCustomer();
+        $homePin2 = $this->get('/')->assertStatus(200)->getContent();
+        $this->assertMatchesRegularExpression('/data-hero-slide="0"[^>]*>.*?Kung Fu Panda 4/s', $homePin2);
+
+        $asAdmin();
+        $this->post('/admin/movies', [
+            'action' => 'unpin_hero_movie',
+            'ma_phim' => 'PH02',
+        ])->assertRedirect()->assertSessionHas('toast_info');
     }
 }

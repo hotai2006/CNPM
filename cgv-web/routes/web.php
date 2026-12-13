@@ -117,6 +117,9 @@ Route::middleware('auth.cgv')->group(function () {
             Route::post('/pricing', [AdminController::class, 'submitPricing'])->name('admin.pricing.post');
             Route::get('/people', [AdminController::class, 'people'])->name('admin.people');
             Route::post('/people', [AdminController::class, 'submitPeople'])->name('admin.people.post');
+            Route::post('/reports/refund', [AdminController::class, 'refundOrder'])->name('admin.reports.refund');
+            Route::get('/settings', [AdminController::class, 'settings'])->name('admin.settings');
+            Route::post('/settings', [AdminController::class, 'submitSettings'])->name('admin.settings.post');
             Route::get('/notifications', [AdminController::class, 'notifications'])->name('admin.notifications');
         });
     });

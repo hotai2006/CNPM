@@ -7,8 +7,10 @@ use App\Mail\ResetPasswordMail;
 use App\Models\EmailOtp;
 use App\Models\KhachHang;
 use App\Models\NhanVien;
+use App\Models\ThamSo;
 use App\Models\TheHoiVien;
 use App\Repositories\KhachHangRepository;
+use App\Support\CgvFormat;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -111,7 +113,6 @@ class AuthService
                     'message' => 'Tài khoản chưa được kích hoạt qua email. Vui lòng nhập mã OTP hoặc yêu cầu gửi lại email xác thực.',
                 ];
             }
-
             $card = $kh->theHoiVien;
             $this->resetSessionForAuthenticatedUser([
                 'auth_type' => 'customer',
@@ -875,5 +876,32 @@ class AuthService
         ]);
         session()->regenerate();
         session($authData);
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function resetPassword(string $account, string $newPassword): array
+    {
+        $clean = trim($account);
+        if ($clean === '') {
+            return ['ok' => false, 'message' => 'Vui lòng nhập số điện thoại hoặc email đã đăng ký.'];
+        }
+
+        $kh = $this->customerRepo->findByPhoneOrEmail($clean);
+        if ($kh) {
+            $kh->update(['mat_khau_bam' => Hash::make($newPassword)]);
+
+            return ['ok' => true, 'message' => 'Đã cập nhật mật khẩu mới thành công!'];
+        }
+
+        $staff = $this->customerRepo->findStaffByUsername($clean);
+        if ($staff) {
+            $staff->update(['mat_khau_bam' => Hash::make($newPassword)]);
+
+            return ['ok' => true, 'message' => 'Đã cập nhật mật khẩu nhân viên thành công!'];
+        }
+
+        return ['ok' => false, 'message' => 'Không tìm thấy tài khoản khớp với thông tin đã nhập.'];
     }
 }

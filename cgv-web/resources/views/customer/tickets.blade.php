@@ -6,7 +6,10 @@
     $memberShort = collect(explode(' ', $customer->ho_ten))->slice(-2)->implode(' ');
     $tier = $card?->hang_the ?? 'Member';
     $spend = (int) ($card?->tong_chi_tieu_nam ?? 0);
-    $threshold = (int) ($card?->nguong_vip ?? 2500000);
+    $goldMin = (int) ($siteSettings['goldThreshold'] ?? 4000000);
+    $vipMin = (int) ($siteSettings['vipThreshold'] ?? ($card?->nguong_vip ?? 10000000));
+    $threshold = in_array($tier, ['Member', 'U22'], true) ? $goldMin : $vipMin;
+    $nextTierLabel = in_array($tier, ['Member', 'U22'], true) ? 'Gold' : 'VIP';
     $vipPercent = min(100, (int) round(($spend / max(1, $threshold)) * 100));
     $remainingVip = max(0, $threshold - $spend);
 @endphp
@@ -38,7 +41,7 @@
                     <option value="Chờ thanh toán" {{ $statusFilter === 'Chờ thanh toán' ? 'selected' : '' }}>Chờ thanh toán</option>
                     <option value="Chờ xác nhận cổng" {{ $statusFilter === 'Chờ xác nhận cổng' ? 'selected' : '' }}>Chờ xác nhận cổng</option>
                     <option value="Đã sử dụng" {{ $statusFilter === 'Đã sử dụng' ? 'selected' : '' }}>Đã sử dụng</option>
-                    <option value="Đã hủy" {{ $statusFilter === 'Đã hủy' ? 'selected' : '' }}>Đã hủy / Hoàn vé</option>
+                    <option value="Đã hủy" {{ in_array($statusFilter, ['Đã hủy', 'Đã hoàn vé'], true) ? 'selected' : '' }}>Đã hủy / Hoàn vé</option>
                     <option value="Hết hạn" {{ $statusFilter === 'Hết hạn' ? 'selected' : '' }}>Hết hạn giữ ghế</option>
                 </select>
                 @if ($ticketQuery !== '' || $statusFilter !== 'ALL')
@@ -56,7 +59,7 @@
                     $status = $activeTicket->display_status;
                     $isPendingPayment = $status === 'Chờ thanh toán';
                     $isPendingGateway = $status === 'Chờ xác nhận cổng';
-                    $isNoQr = in_array($status, ['Chờ thanh toán', 'Chờ xác nhận cổng', 'Đã hủy', 'Hết hạn'], true);
+                    $isNoQr = in_array($status, ['Chờ thanh toán', 'Chờ xác nhận cổng', 'Đã hủy', 'Đã hoàn vé', 'Hết hạn'], true);
                     $seatTickets = $activeTicket->ves->sortBy(fn ($v) => ($v->ghe?->hang_ghe ?? '').str_pad((string) ($v->ghe?->so_thu_tu ?? 0), 2, '0', STR_PAD_LEFT))->values();
                     $qrItems = $seatTickets->map(function ($v, $idx) use ($activeTicket) {
                         $seatCode = trim(($v->ghe?->hang_ghe ?? '').($v->ghe?->so_thu_tu ?? ''));
@@ -94,7 +97,7 @@
                         'Sắp chiếu' => 'bg-[#EAF5EE] text-[#1F7A47]',
                         'Chờ thanh toán' => 'bg-amber-100 text-amber-800',
                         'Chờ xác nhận cổng' => 'bg-sky-100 text-sky-800',
-                        'Đã hủy', 'Hết hạn' => 'bg-[#FFF1F3] text-[#C6283B]',
+                        'Đã hủy', 'Đã hoàn vé', 'Hết hạn' => 'bg-[#FFF1F3] text-[#C6283B]',
                         default => 'bg-slate-100 text-slate-600',
                     };
                 @endphp
@@ -104,7 +107,6 @@
                             <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider {{ $badgeTone }}">
                                 {{ mb_strtoupper($status) }}
                             </span>
-
                             <div>
                                 <h2 class="text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#141620]">
                                     {{ $phim?->ten_phim ?? 'Đơn bắp nước F&B' }}
@@ -322,8 +324,8 @@
                 </div>
             @else
                 <div class="rounded-[20px] bg-[#141620] p-7 text-center space-y-3 border border-white/[0.05]">
-                    <p class="text-sm font-bold text-white">Bạn chưa có vé xem phim nào</p>
-                    <p class="text-xs text-slate-400">Hãy chọn phim và đặt suất chiếu đầu tiên để nhận vé điện tử QR tại đây.</p>
+                    <p class="text-sm font-bold text-white">Không tìm thấy vé phù hợp hoặc bạn chưa có vé nào</p>
+                    <p class="text-xs text-slate-400">Hãy thử chọn trạng thái Tất cả, xóa từ khóa tìm kiếm hoặc đặt suất chiếu mới.</p>
                     <a href="{{ route('home') }}" class="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold">
                         Khám phá phim ngay
                     </a>
@@ -349,7 +351,7 @@
             </div>
 
             <div class="rounded-[18px] bg-[#141620] p-5 space-y-3">
-                <h3 class="text-sm font-bold text-white">VVIP đang ở rất gần</h3>
+                <h3 class="text-sm font-bold text-white">{{ $nextTierLabel }} đang ở rất gần</h3>
                 <p class="text-[11px] text-slate-400">Chi tiêu năm 2026</p>
                 <p class="text-sm font-bold text-white tabular-nums">
                     {{ number_format($spend, 0, ',', '.') }} / {{ number_format($threshold, 0, ',', '.') }} đ
@@ -357,7 +359,13 @@
                 <div class="h-2 w-full rounded-full bg-[#242733] overflow-hidden">
                     <div class="h-full rounded-full bg-[#D4A853]" style="width: {{ $vipPercent }}%"></div>
                 </div>
-                <p class="text-[11px] text-slate-400">Còn {{ \App\Support\CgvFormat::vnd($remainingVip) }} để lên hạng VVIP.</p>
+                <p class="text-[11px] text-slate-400">
+                    @if ($tier === 'VIP')
+                        Bạn đã đạt hạng thành viên cao nhất (VIP).
+                    @else
+                        Còn {{ \App\Support\CgvFormat::vnd($remainingVip) }} để lên hạng {{ $nextTierLabel }}.
+                    @endif
+                </p>
             </div>
         </div>
     </div>
@@ -377,7 +385,7 @@
                         'id' => 'tickets-history-list',
                         'title' => 'Lịch sử đặt vé',
                         'empty' => 'Chưa có vé nào trong lịch sử đã sử dụng hoặc đã hủy.',
-                        'items' => $historyTickets ?? $tickets->filter(fn ($item) => in_array($item->display_status, ['Đã sử dụng', 'Đã hủy', 'Hết hạn'], true)),
+                        'items' => $historyTickets ?? $tickets->filter(fn ($item) => in_array($item->display_status, ['Đã sử dụng', 'Đã hủy', 'Đã hoàn vé', 'Hết hạn'], true)),
                     ],
                 ];
             @endphp
@@ -405,7 +413,7 @@
                                         'Sắp chiếu' => 'bg-[#1A3326] text-emerald-400',
                                         'Chờ thanh toán' => 'bg-amber-500/20 text-amber-300',
                                         'Chờ xác nhận cổng' => 'bg-sky-500/20 text-sky-300',
-                                        'Đã hủy', 'Hết hạn' => 'bg-[#3A1A22] text-rose-400',
+                                        'Đã hủy', 'Đã hoàn vé', 'Hết hạn' => 'bg-[#3A1A22] text-rose-400',
                                         default => 'bg-[#242733] text-slate-300',
                                     };
                                     $stBadgeText = match ($st) {
@@ -464,12 +472,12 @@
 
             <form method="POST" action="{{ route('promotions.redeem') }}" class="space-y-3">
                 @csrf
-                <select name="points_cost" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-xs outline-none cursor-pointer">
+                <select id="tickets-points-select" name="points_cost" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-xs outline-none cursor-pointer">
                     <option value="500">Voucher 50.000 đ (500 điểm)</option>
                     <option value="1000">Voucher 100.000 đ (1.000 điểm)</option>
                 </select>
-                <button type="submit" class="w-full h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
-                    Đổi điểm lấy voucher
+                <button id="tickets-redeem-btn" type="submit" class="w-full h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
+                    Đổi 500 điểm
                 </button>
             </form>
 
@@ -518,9 +526,10 @@
 @if ($activeTicket && ! ($isNoQr ?? false) && ! empty($activeQrItem))
 <div id="cgv-qr-zoom-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/70 backdrop-blur-[2px]">
     <div data-cgv-backdrop class="absolute inset-0"></div>
-    <div class="relative z-10 w-full max-w-sm rounded-2xl bg-[#141620] text-white p-6 text-center shadow-2xl border border-white/10 space-y-3">
+    <div class="relative z-10 w-full max-w-sm rounded-2xl bg-[#141620] text-white p-6 text-center shadow-2xl space-y-3">
+        <button type="button" onclick="window.cgvCloseModal('cgv-qr-zoom-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-white px-1 cursor-pointer" aria-label="Đóng">✕</button>
         <div>
-            <h3 class="text-base font-bold">{{ $activeTicket->suatChieu?->phim?->ten_phim }}</h3>
+            <h3 class="text-base font-bold">{{ $activeTicket->suatChieu?->phim?->ten_phim ?? 'Đơn bắp nước F&B' }}</h3>
             <p class="text-slate-400 text-xs mt-1">Đưa mã QR này cho nhân viên soát vé tại {{ $activeTicket->suatChieu?->phongChieu?->ten_phong ?? 'Phòng 03' }}</p>
         </div>
         <div class="mx-auto rounded-2xl bg-white p-6 inline-flex flex-col items-center gap-2">
@@ -582,3 +591,12 @@
 </script>
 @endif
 @endsection
+
+@push('scripts')
+<script>
+    document.getElementById('tickets-points-select')?.addEventListener('change', (e) => {
+        const btn = document.getElementById('tickets-redeem-btn');
+        if (btn) btn.textContent = e.target.value === '1000' ? 'Đổi 1.000 điểm' : 'Đổi 500 điểm';
+    });
+</script>
+@endpush

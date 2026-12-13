@@ -3,6 +3,7 @@
 @section('title', 'Bàn giao ca — CGV Workspace')
 
 @php
+    $isMorning = ! empty($metrics['isMorning']);
     $tb = $metrics['ticketByMethod'] ?? ['cash' => 0, 'qr' => 0, 'card' => 0];
     $cb = $metrics['comboByMethod'] ?? ['cash' => 0, 'qr' => 0, 'card' => 0];
     $rf = $metrics['refundByMethod'] ?? ['cash' => 0, 'qr' => 0, 'card' => 0];
@@ -19,11 +20,13 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Bàn giao ca, rõ từng khoản.</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Ca tối 14:00 – 22:00 · Quầy 02 · Trần Hùng</p>
+            <p class="text-xs text-slate-500 mt-0.5">
+                {{ $isMorning ? 'Ca sáng 08:00 – 14:00 · Quầy 01 · Trần Hùng' : 'Ca tối 14:00 – 22:00 · Quầy 02 · Trần Hùng' }}
+            </p>
         </div>
         <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EAF5EE] px-3 py-1 text-[11px] font-bold text-[#1F7A47]">
             <span class="size-1.5 rounded-full bg-[#1F7A47]"></span>
-            Ca đang mở từ 14:00
+            {{ $isMorning ? 'Ca sáng đã bàn giao 14:00' : 'Ca đang mở từ 14:00' }}
         </span>
     </div>
 
@@ -37,8 +40,8 @@
         </form>
 
         <div class="flex items-center gap-2.5">
-            <button type="button" onclick="window.cgvToast('Ca tối hiện tại đang hoạt động.', 'info')" class="h-9 px-4 rounded-lg bg-white text-xs font-semibold border border-slate-200 cursor-pointer">Mở ca mới</button>
-            <a href="{{ route('ops.shift') }}" class="h-9 px-4 rounded-lg bg-white text-xs font-semibold border border-slate-200 inline-flex items-center">
+            <button type="button" onclick="window.cgvToast('Ca tối hiện tại đang hoạt động.', 'info')" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs cursor-pointer">Mở ca mới</button>
+            <a href="{{ route('ops.shift') }}" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs inline-flex items-center">
                 <x-icon name="refresh-cw" class="size-3.5 mr-1.5" />
                 Làm mới
             </a>
@@ -163,12 +166,12 @@
                         <option value="Lê Thị Mai">Lê Thị Mai</option>
                         <option value="Phạm Tuấn">Phạm Tuấn</option>
                     </select>
-                    <p class="text-[10px] text-slate-400">Mã biên bản: BB-3011-C2</p>
+                    <p class="text-[10px] text-slate-400">Mã biên bản: {{ $metrics['maBb'] }}</p>
                 </div>
 
                 <div class="space-y-1.5">
                     <span class="text-[11px] font-medium text-slate-500">Giải trình chênh lệch</span>
-                    <input name="diff_explanation" value="Không phát sinh chênh lệch" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <input name="diff_explanation" value="{{ $metrics['savedNote'] }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                 </div>
 
                 <button type="submit" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">
@@ -178,7 +181,7 @@
             </div>
 
             <div class="flex justify-end">
-                <button type="button" onclick="window.print(); window.cgvToast('Đang tải biên bản giao ca BB-3011-C2.pdf', 'success')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#141620] cursor-pointer">
+                <button type="button" onclick="window.print(); window.cgvToast(@js('Đang tải biên bản giao ca '.$metrics['maBb'].'.pdf'), 'success')" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#141620] cursor-pointer">
                     In biên bản giao ca
                     <x-icon name="download" class="size-3.5" />
                 </button>
@@ -192,8 +195,8 @@
     <div class="relative z-10 w-full max-w-md rounded-2xl bg-white text-[#141620] p-6 shadow-2xl">
         <div class="flex items-start justify-between">
             <div>
-                <h3 class="text-base font-bold">Chi tiết hóa đơn ca tối (BB-3011-C2)</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Tổng hợp giao dịch từ 14:00 đến 22:00</p>
+                <h3 class="text-base font-bold">Chi tiết hóa đơn {{ $isMorning ? 'ca sáng' : 'ca tối' }} ({{ $metrics['maBb'] }})</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Tổng hợp giao dịch từ {{ $isMorning ? '08:00 đến 14:00' : '14:00 đến 22:00' }}</p>
             </div>
             <button type="button" onclick="window.cgvCloseModal('cgv-shift-detail-modal')" class="text-slate-400 hover:text-slate-700 px-1 cursor-pointer">✕</button>
         </div>
@@ -216,6 +219,7 @@
 @push('scripts')
 <script>
     const expectedCash = {{ (int) $metrics['cashExpected'] }};
+    const formatShiftVnd = (n) => (window.cgvFormatVnd ? window.cgvFormatVnd(n) : `${Math.round(Number(n) || 0).toLocaleString('vi-VN')} đ`);
     function recalcShift() {
         const n500 = Number(document.getElementById('cnt-500')?.value || 0);
         const n200 = Number(document.getElementById('cnt-200')?.value || 0);
@@ -226,11 +230,11 @@
         const total = s500 + s200 + s100;
         const diff = total - expectedCash;
 
-        document.getElementById('sub-500').textContent = window.cgvFormatVnd(s500);
-        document.getElementById('sub-200').textContent = window.cgvFormatVnd(s200);
-        document.getElementById('sub-100').textContent = window.cgvFormatVnd(s100);
-        document.getElementById('shift-actual-counted').textContent = window.cgvFormatVnd(total);
-        document.getElementById('shift-diff-kpi-val').textContent = window.cgvFormatVnd(diff);
+        document.getElementById('sub-500').textContent = formatShiftVnd(s500);
+        document.getElementById('sub-200').textContent = formatShiftVnd(s200);
+        document.getElementById('sub-100').textContent = formatShiftVnd(s100);
+        document.getElementById('shift-actual-counted').textContent = formatShiftVnd(total);
+        document.getElementById('shift-diff-kpi-val').textContent = formatShiftVnd(diff);
 
         const ok = diff === 0;
         const kpiCard = document.getElementById('shift-diff-kpi-card');
@@ -243,12 +247,12 @@
         kpiLabel.className = `text-[11px] font-medium ${ok ? 'text-[#1F7A47]' : 'text-[#C6283B]'}`;
         kpiVal.className = `text-xl font-extrabold tabular-nums ${ok ? 'text-[#1F7A47]' : 'text-[#C6283B]'}`;
         banner.className = `rounded-lg px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5 ${ok ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]'}`;
-        bannerTxt.textContent = ok ? 'Khớp số liệu hệ thống' : `Chênh lệch ${window.cgvFormatVnd(diff)} — cần ghi chú lý do`;
+        bannerTxt.textContent = ok ? 'Khớp số liệu hệ thống' : `Chênh lệch ${formatShiftVnd(diff)} — cần ghi chú lý do`;
     }
 
     ['cnt-500', 'cnt-200', 'cnt-100'].forEach((id) => {
         document.getElementById(id)?.addEventListener('input', recalcShift);
     });
-    recalcShift();
+    document.addEventListener('DOMContentLoaded', recalcShift);
 </script>
 @endpush

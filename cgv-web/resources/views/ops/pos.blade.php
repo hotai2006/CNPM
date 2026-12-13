@@ -9,8 +9,25 @@
     $membersJson = $members->map(fn ($m) => [
         'phone' => $m->so_dien_thoai,
         'name' => $m->ho_ten,
-        'tier' => $m->theHoiVien?->hang_the ?? 'Member',
+        'tier' => \App\Support\CgvFormat::tierShortLabel($m->theHoiVien?->hang_the ?? 'Member'),
     ])->values();
+    $posCombosJson = $combos->take(2)->mapWithKeys(fn ($c) => [
+        $c->ma_combo => [
+            'qty' => $c->ma_combo === 'CB01' ? 1 : 0,
+            'price' => (int) $c->don_gia,
+            'name' => $c->ten_combo,
+        ],
+    ]);
+    $posVouchersJson = ($vouchers ?? collect())->mapWithKeys(fn ($v) => [
+        strtoupper($v->ma_voucher) => [
+            'code' => strtoupper($v->ma_voucher),
+            'type' => $v->loai_giam,
+            'value' => (int) $v->gia_tri_giam,
+            'minOrder' => (int) $v->don_toi_thieu,
+            'remaining' => (int) $v->so_luot_con_lai,
+            'status' => $v->trang_thai,
+        ],
+    ]);
 @endphp
 
 @section('content')
@@ -80,7 +97,7 @@
         <div class="space-y-4">
             {{-- Showtime Selector Cards --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                @foreach ($featuredShowtimes as $st)
+                @forelse ($featuredShowtimes as $st)
                     @php $active = $st->ma_suat === $activeShowtime->ma_suat; @endphp
                     <a href="{{ route('ops.pos', ['showtime' => $st->ma_suat, 'q' => $search, 'date' => $selectedDate, 'cinema' => $cinemaFilter ?? 'ALL']) }}" class="rounded-2xl p-4 text-left transition-all block {{ $active ? 'bg-[#141620] text-white shadow-md' : 'bg-white text-[#141620]' }}">
                         <p class="text-sm font-bold truncate">{{ $st->phim?->ten_phim }}</p>
@@ -91,7 +108,11 @@
                             Từ {{ \App\Support\CgvFormat::vnd($st->min_price ?? $st->gia_co_ban) }} · {{ $st->available_seats }} ghế
                         </p>
                     </a>
-                @endforeach
+                @empty
+                    <div class="sm:col-span-3 rounded-2xl bg-white p-4 text-xs text-slate-500 shadow-xs">
+                        Không tìm thấy suất chiếu khớp từ khóa — đang hiển thị suất mặc định {{ $activeShowtime->phim?->ten_phim }}.
+                    </div>
+                @endforelse
             </div>
 
             {{-- Seat Picker Card --}}
@@ -117,8 +138,10 @@
                                         $info = $seatInventory[$code] ?? ['type' => 'Thường', 'status' => 'Trống', 'roomMaintenance' => false, 'price' => (int) $activeShowtime->gia_co_ban];
                                         $isMaint = (bool) ($info['roomMaintenance'] ?? false) || $info['status'] === 'Bảo trì';
                                         $sold = $info['status'] !== 'Trống' || $isMaint;
+                                        $seatPrice = (int) ($info['price'] ?? $activeShowtime->gia_co_ban);
+                                        $seatType = $info['type'] ?? 'Thường';
                                     @endphp
-                                    <button type="button" data-pos-seat="{{ $code }}" data-pos-price="{{ (int) ($info['price'] ?? $activeShowtime->gia_co_ban) }}" data-pos-type="{{ $info['type'] ?? 'Thường' }}" {{ $isMaint ? 'data-pos-maintenance=1' : '' }} {{ $sold ? 'disabled' : '' }} class="h-7 rounded-md text-[10px] font-semibold transition-all {{ $isMaint ? 'bg-amber-100 text-amber-700 cursor-not-allowed' : ($sold ? 'bg-[#F2F4F8] text-slate-400 cursor-not-allowed' : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100 cursor-pointer') }}">
+                                    <button type="button" data-pos-seat="{{ $code }}" data-pos-price="{{ $seatPrice }}" data-pos-type="{{ $seatType }}" title="{{ $code }} · {{ $seatType }} · {{ \App\Support\CgvFormat::vnd($seatPrice) }}" {{ $isMaint ? 'data-pos-maintenance=1' : '' }} {{ $sold ? 'disabled' : '' }} class="h-7 rounded-md text-[10px] font-semibold transition-all {{ $isMaint ? 'bg-amber-100 text-amber-700 cursor-not-allowed' : ($sold ? 'bg-[#F2F4F8] text-slate-400 cursor-not-allowed' : 'bg-[#F8FAFC] text-slate-600 hover:bg-slate-100 cursor-pointer') }}">
                                         {{ $isMaint ? '🔧' : ($sold ? '×' : $code) }}
                                     </button>
                                 @endforeach
@@ -190,7 +213,7 @@
                     <x-icon name="search" class="size-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
                 </div>
                 <span id="pos-member-badge" class="inline-flex rounded-full bg-[#EAF5EE] px-2.5 py-0.5 text-[10px] font-bold text-[#1F7A47]">
-                    Minh Anh · VIP
+                    Minh Anh · Gold
                 </span>
             </div>
 
@@ -270,9 +293,9 @@
     const seatInventoryMap = @json($seatInventory);
     const quoteUrl = @json(route('ops.pos.quote'));
     const membersList = @json($membersJson);
+    const posCombos = @json($posCombosJson);
+    const posVouchers = @json($posVouchersJson);
     let posSeats = [];
-    const posCombos = @json($combos->mapWithKeys(fn ($c) => [$c->ma_combo => ['qty' => $c->ma_combo === 'CB01' ? 1 : 0, 'price' => (int) $c->don_gia, 'name' => $c->ten_combo]]));
-
     function applyPosSummaryUi(ticketTotal, comboTotal, discount, grand, lines) {
         const cash = Number(document.getElementById('pos-cash-received')?.value || 0);
         const change = Math.max(0, cash - grand);
@@ -302,7 +325,6 @@
             const hidden = document.getElementById(`pos-hidden-${id}`);
             if (hidden) hidden.value = String(c.qty);
         });
-
         let discount = 0;
         let grand = Math.max(0, ticketTotal + comboTotal);
         applyPosSummaryUi(ticketTotal, comboTotal, discount, grand, lines);

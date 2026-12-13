@@ -41,7 +41,13 @@ class PhimRepository
 
     public function findOrFail(string $maPhim): Phim
     {
-        return Phim::findOrFail($maPhim);
+        return Phim::whereRaw('UPPER(ma_phim) = ?', [strtoupper(trim($maPhim))])->firstOrFail();
+    }
+
+    public function findOrFirst(string $maPhim): Phim
+    {
+        return Phim::whereRaw('UPPER(ma_phim) = ?', [strtoupper(trim($maPhim))])->first()
+            ?? Phim::orderBy('ma_phim')->firstOrFail();
     }
 
     public function upsert(array $data): Phim

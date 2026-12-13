@@ -292,4 +292,27 @@ class SuatChieuRepository
 
         return $suat->fresh(['phim', 'phongChieu.rapChieu']);
     }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function deleteShowtime(string $maSuat): array
+    {
+        $suat = SuatChieu::find($maSuat);
+        if (! $suat) {
+            return ['ok' => false, 'message' => 'Không tìm thấy suất chiếu cần xóa.'];
+        }
+        $hasSold = Ve::where('ma_suat', $maSuat)
+            ->whereIn('trang_thai', ['Đã bán', 'Đã sử dụng', 'Đang giữ'])
+            ->exists();
+        if ($hasSold) {
+            return ['ok' => false, 'message' => "Không thể xóa suất {$maSuat} vì đã có vé bán ra."];
+        }
+        DB::transaction(function () use ($maSuat, $suat) {
+            Ve::where('ma_suat', $maSuat)->delete();
+            $suat->delete();
+        });
+
+        return ['ok' => true, 'message' => "Đã xóa suất chiếu {$maSuat}."];
+    }
 }

@@ -47,6 +47,9 @@ class OperationsService
         }
 
         $displayStatus = $this->orderRepo->resolveTicketDisplayStatus($don);
+        if ((int) $don->tong_tien_ve <= 0 || ! $don->suatChieu) {
+            return ['eligible' => false, 'reason' => 'Đơn F&B không có vé xem phim để hoàn trả.', 'minHours' => $minHours, 'refundAmount' => 0];
+        }
         $hasUsedSeat = $don->ves()->where('trang_thai', 'Đã sử dụng')->exists();
         if ($displayStatus === 'Đã sử dụng' || $hasUsedSeat) {
             return ['eligible' => false, 'reason' => 'Vé hoặc ghế trong đơn đã qua cổng soát QR, không đủ điều kiện hoàn.', 'minHours' => $minHours, 'refundAmount' => 0];
@@ -199,18 +202,18 @@ class OperationsService
             return [
                 'stage' => 'denied',
                 'ok' => false,
-                'reason' => 'Khách chưa đủ 16 tuổi theo quy định nhãn T16.',
+                'reason' => 'Khách chưa đủ 16 tuổi theo quy định nhãn C16.',
                 'modal' => 'age-denied',
                 'result' => [
                     'code' => 'VE-88410',
                     'movieTitle' => 'Lật Mặt 8',
-                    'ageRating' => 'T16',
+                    'ageRating' => 'C16',
                     'time' => '19:45',
                     'seats' => 'C3',
                     'room' => 'Phòng 03 IMAX',
                     'holder' => 'Khách kiểm tra độ tuổi',
                     'birthYear' => 2012,
-                    'note' => 'Khách chưa đủ 16 tuổi theo quy định nhãn T16.',
+                    'note' => 'Khách chưa đủ 16 tuổi theo quy định nhãn C16.',
                 ],
                 'log' => $log,
             ];
@@ -376,7 +379,7 @@ class OperationsService
         }
 
         if (! $ve) {
-            $msg = "Mã vé {$clean} không hợp lệ hoặc không tồn tại trong hệ thống.";
+            $msg = "Không tìm thấy mã vé {$clean} hợp lệ trong hệ thống.";
 
             return [
                 'ok' => false,
@@ -665,8 +668,14 @@ class OperationsService
         $qrExpected = max(0, $qrReceipts - $refundByMethod['qr']);
         $cardExpected = max(0, $cardReceipts - $refundByMethod['card']);
         $systemRevenue = ($ticketTotal + $comboTotal) - $refundTotal;
+        $isMorningShift = $filterShift === 'Ca sáng';
+        $maBb = $isMorningShift ? 'BB-3011-C1' : 'BB-3011-C2';
+        $savedReport = \App\Models\BienBanBanGiaoCa::find($maBb);
 
         return [
+            'maBb' => $maBb,
+            'isMorning' => $isMorningShift,
+            'savedNote' => $savedReport?->ghi_chu ?? 'Không phát sinh chênh lệch',
             'openingCashFloat' => $openingCashFloat,
             'cashExpected' => $cashExpected,
             'qrExpected' => $qrExpected,
@@ -699,7 +708,7 @@ class OperationsService
             return [
                 'code' => $scannedCode ?? 'VE-88412',
                 'movieTitle' => 'Lật Mặt 8',
-                'ageRating' => 'T16',
+                'ageRating' => 'C16',
                 'time' => '19:45',
                 'seats' => 'D4 · D5',
                 'room' => '2 ghế VIP / Phòng 03 IMAX',
@@ -717,7 +726,7 @@ class OperationsService
         return [
             'code' => $scannedCode ?: ($don->ma_ve_hien_thi ?? $don->ma_don),
             'movieTitle' => $phim?->ten_phim ?? 'Lật Mặt 8',
-            'ageRating' => $phim?->nhan_do_tuoi ?? 'T16',
+            'ageRating' => $phim?->nhan_do_tuoi ?? 'C16',
             'time' => $suat?->bat_dau?->format('H:i') ?? '19:45',
             'seats' => $seatsFmt ?: 'D4 · D5',
             'room' => ($phong?->ten_phong ?? 'Phòng 03').' ('.($suat?->dinh_dang_chieu ?? 'IMAX').')',

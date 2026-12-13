@@ -39,6 +39,69 @@ class BookingService
     ) {}
 
     /**
+     * Xây dựng bản đồ ghế + đơn giá từng ghế cho một suất chiếu (dùng chung cho Đặt vé & POS).
+     *
+     * @return array<string, array{type: string, status: string, roomMaintenance: bool, price: int}>
+     */
+    public function buildSeatInventory(SuatChieu $showtime): array
+    {
+        $tickets = $this->orderRepo->ticketsForShowtime($showtime->ma_suat);
+        $inventory = [];
+
+        foreach ($tickets as $ve) {
+            if (! $ve->ghe) {
+                continue;
+            }
+            $code = $ve->ghe->hang_ghe.$ve->ghe->so_thu_tu;
+            $inventory[$code] = [
+                'type' => $ve->ghe->loai_ghe,
+                'status' => $ve->trang_thai,
+                'roomMaintenance' => $ve->ghe->trang_thai === 'Bảo trì',
+                'price' => $this->pricingRepo->resolveSeatPrice(
+                    $ve->ghe->loai_ghe,
+                    $showtime->dinh_dang_chieu,
+                    'Cuối tuần',
+                    'Sau 17:00',
+                    (int) $showtime->gia_co_ban
+                ),
+            ];
+        }
+
+        return $inventory;
+    }
+
+    /**
+     * Chọn mặc định tối đa 2 ghế trống hợp lệ (ưu tiên D4/D5 hoặc hàng D, không bao giờ trả về ghế đã bán).
+     *
+     * @param  array<string, array{type: string, status: string, roomMaintenance: bool, price: int}>  $seatInventory
+     * @return string[]
+     */
+    public function pickDefaultAvailableSeats(array $seatInventory): array
+    {
+        $isAvailable = fn (string $code): bool => isset($seatInventory[$code])
+            && $seatInventory[$code]['status'] === 'Trống'
+            && ! $seatInventory[$code]['roomMaintenance'];
+
+        foreach ([['D4', 'D5'], ['D6', 'D7'], ['C3', 'C4']] as $pair) {
+            if ($isAvailable($pair[0]) && $isAvailable($pair[1])) {
+                return $pair;
+            }
+        }
+
+        $picked = [];
+        foreach ($seatInventory as $code => $info) {
+            if ($info['status'] === 'Trống' && ! $info['roomMaintenance']) {
+                $picked[] = $code;
+                if (count($picked) >= 2) {
+                    break;
+                }
+            }
+        }
+
+        return $picked;
+    }
+
+    /**
      * Tính chi tiết giá vé theo bảng giá động, combo, voucher và đổi điểm (RB2, RB4, RB6).
      *
      * @param  string[]  $seatCodes
@@ -149,18 +212,30 @@ class BookingService
         }
 
         $card = $customer?->theHoiVien;
-        if ($redeemPoints && $card && $card->diem_tich_luy >= 500) {
-            $discount += 50000;
+        $redeemCost = ThamSo::intValue('REDEEM_POINTS_COST', 500);
+        $redeemDiscount = ThamSo::intValue('REDEEM_DISCOUNT_AMOUNT', 50000);
+        if ($redeemPoints && $card && $card->diem_tich_luy >= $redeemCost) {
+            $discount += $redeemDiscount;
         }
         $discount = min($discount, $ticketSubtotal);
         $totalPayable = max(0, $ticketSubtotal + $comboSubtotal - $discount);
         [$dayType, $timeSlot] = $this->pricingRepo->resolveScheduleRuleParams($showtime);
+
+        $uniquePrices = array_values(array_unique(array_values($seatPrices)));
+        $seatCount = count($seatCodes);
+        $unitPriceLabel = $seatCount === 0
+            ? '0 vé'
+            : (count($uniquePrices) === 1
+                ? $seatCount.' vé × '.CgvFormat::vnd($uniquePrices[0])
+                : $seatCount.' vé');
 
         return [
             'seats' => $seatCodes,
             'seatPrices' => $seatPrices,
             'seatBreakdown' => $seatBreakdown,
             'seatTierLabel' => $hasSweetbox ? 'SWEETBOX' : ($hasVip ? 'GHẾ VIP' : 'GHẾ THƯỜNG'),
+            'seatTierTicketBadge' => $hasSweetbox ? 'SWEETBOX' : ($hasVip ? 'GHẾ VIP' : 'GHẾ THƯỜNG'),
+            'unitPriceLabel' => $unitPriceLabel,
             'cinemaSurcharge' => (int) ($showtime->phongChieu?->rapChieu?->phu_thu_rap ?? 0),
             'pricingContext' => [
                 'dayType' => $dayType,
@@ -351,7 +426,7 @@ class BookingService
             $holdMinutes = ThamSo::intValue('THOI_GIAN_GIU_GHE', 10);
             $expiresAt = $existingHold?->han_giu_cho
                 ? $existingHold->han_giu_cho->copy()
-                : $now->copy()->addMinutes($holdMinutes);
+                : $now->copy()->ceilSecond()->addMinutes($holdMinutes);
 
             if ($existingHold) {
                 $holdOrder = $existingHold;
@@ -453,7 +528,9 @@ class BookingService
                 'order' => $holdOrder->fresh(['chiTietCombos']),
                 'summary' => $summary,
                 'expiresAt' => $expiresAt,
-                'remainingSeconds' => max(0, $now->diffInSeconds($expiresAt, false)),
+                'remainingSeconds' => $now->greaterThanOrEqualTo($expiresAt)
+                    ? 0
+                    : min($holdMinutes * 60, (int) ceil($now->diffInSeconds($expiresAt, false))),
             ];
         }, 3);
     }
@@ -705,10 +782,11 @@ class BookingService
 
             // Tích điểm & xét nâng hạng hội viên (Bảng 2.19, RB8)
             if ($customer && $customer->theHoiVien) {
+                $redeemCost = ThamSo::intValue('REDEEM_POINTS_COST', 500);
                 $this->applyLoyaltyChange(
                     $customer->theHoiVien,
                     $don->tong_thanh_toan,
-                    ! empty($params['redeem_points']) ? -500 : 0,
+                    ! empty($params['redeem_points']) ? -$redeemCost : 0,
                     ($params['is_pos'] ?? false) ? 'Tích điểm mua vé tại quầy' : 'Tích điểm đặt vé'
                 );
             }
@@ -851,18 +929,19 @@ class BookingService
 
     public function applyLoyaltyChange(TheHoiVien $card, int $spendDelta, int $redeemDelta, string $title): void
     {
-        $earned = $spendDelta >= 0 ? (int) round($spendDelta / 10000) : -(int) round(abs($spendDelta) / 10000);
+        $vndPerPoint = max(1000, ThamSo::intValue('LOYALTY_VND_PER_POINT', 10000));
+        $earned = $spendDelta >= 0 ? (int) round($spendDelta / $vndPerPoint) : -(int) round(abs($spendDelta) / $vndPerPoint);
         $newPoints = max(0, $card->diem_tich_luy + $earned + $redeemDelta);
         $newSpend = max(0, (int) $card->tong_chi_tieu_nam + $spendDelta);
 
-        $vipMin = ThamSo::intValue('NGUONG_VIP', 2500000);
-        $vvipMin = ThamSo::intValue('NGUONG_VVIP', 5000000);
+        $goldMin = ThamSo::intValue('NGUONG_GOLD', 4000000);
+        $vipMin = ThamSo::intValue('NGUONG_VIP', 10000000);
         $tier = $card->hang_the;
         if ($tier !== 'U22') {
-            if ($newSpend >= $vvipMin) {
-                $tier = 'VVIP';
-            } elseif ($newSpend >= $vipMin) {
+            if ($newSpend >= $vipMin) {
                 $tier = 'VIP';
+            } elseif ($newSpend >= $goldMin) {
+                $tier = 'Gold Member';
             } else {
                 $tier = 'Member';
             }
@@ -874,6 +953,9 @@ class BookingService
             'hang_the' => $tier,
         ]);
 
+        if ($redeemDelta !== 0) {
+            $this->customerRepo->addPointActivity($card->ma_the, 'Đổi điểm giảm giá đơn', $redeemDelta);
+        }
         if ($earned !== 0) {
             $this->customerRepo->addPointActivity($card->ma_the, $title, $earned);
         }

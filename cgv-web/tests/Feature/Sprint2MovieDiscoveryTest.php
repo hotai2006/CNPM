@@ -65,23 +65,26 @@ class Sprint2MovieDiscoveryTest extends TestCase
 
     public function test_ph03_movie_detail_metadata_trailer_playback_and_hide_when_missing(): void
     {
-        // Phim có nguồn trailer -> hiện mô tả, thời lượng, nhãn tuổi, ngôn ngữ, định dạng, nút Chọn suất & Xem trailer
+        // Phim có video hero MP4 -> hiện mô tả, thời lượng, nhãn tuổi, ngôn ngữ, định dạng, nút Chọn suất & nền video MP4 (không nhúng YouTube / không nút Xem trailer)
         $withTrailer = $this->get('/movie/PH01')->assertStatus(200);
         $withTrailer->assertSee('132 phút');
         $withTrailer->assertSee('T16');
         $withTrailer->assertSee('Tiếng Việt · Phụ đề Tiếng Anh');
-        $withTrailer->assertSee('Xem trailer');
+        $withTrailer->assertDontSee('Xem trailer');
         $withTrailer->assertSee('#showtimes-section');
-        $withTrailer->assertSee('r9SHyC3SKJ0');
-        $withTrailer->assertSee('Đóng trailer');
+        $withTrailer->assertDontSee('youtube.com/embed');
+        if (is_file(public_path('videos/ph01-gatto-1080p.mp4'))) {
+            $withTrailer->assertSee('/videos/ph01-gatto-1080p.mp4', false);
+        }
 
-        // Phim thiếu trailer (PH05: trailer_url = null) -> ẩn nút Xem trailer và không hiện Chọn suất chiếu
+        // Phim sắp chiếu chưa mở bán & không có trailer (PH05: trailer_url = null) -> ẩn nút Chọn suất chiếu & video
         $noTrailer = $this->get('/movie/PH05')->assertStatus(200);
         $noTrailer->assertSee('Thám Tử Lừng Danh Conan 28');
         $noTrailer->assertSee('Tiếng Nhật · Phụ đề Tiếng Việt');
         $noTrailer->assertSee('110 phút');
         $noTrailer->assertDontSee('Xem trailer');
         $noTrailer->assertDontSee('#showtimes-section');
+        $noTrailer->assertDontSee('data-hero-mode="video"', false);
     }
 
     public function test_ph04_cinema_or_movie_first_updates_by_cinema_and_vn_timezone(): void

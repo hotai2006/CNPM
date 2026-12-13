@@ -50,7 +50,8 @@ class DonHangVeRepository
                     $okSt = match ($status) {
                         'UPCOMING' => $displayStatus === 'Sắp chiếu',
                         'PENDING' => in_array($displayStatus, ['Chờ thanh toán', 'Chờ xác nhận cổng'], true),
-                        'HISTORY' => in_array($displayStatus, ['Đã sử dụng', 'Đã hủy', 'Hết hạn'], true),
+                        'HISTORY' => in_array($displayStatus, ['Đã sử dụng', 'Đã hoàn vé', 'Đã hủy', 'Hết hạn'], true),
+                        'Đã hủy' => in_array($displayStatus, ['Đã hoàn vé', 'Đã hủy'], true),
                         default => $displayStatus === $status,
                     };
                 }
@@ -63,10 +64,14 @@ class DonHangVeRepository
     public function findOrderByTicketOrOrderCode(string $code): ?DonHang
     {
         $clean = strtoupper(trim($code));
+        if ($clean === '') {
+            return null;
+        }
 
         $order = DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'chiTietCombos.combo', 'khachHang.theHoiVien', 'ves.ghe', 'giaoDichs'])
             ->whereRaw('UPPER(ma_don) = ?', [$clean])
             ->orWhereRaw('UPPER(ma_ve_hien_thi) = ?', [$clean])
+            ->orWhereRaw('UPPER(ma_fb_hien_thi) = ?', [$clean])
             ->orWhereRaw('UPPER(ma_yeu_cau) = ?', [$clean])
             ->first();
 
@@ -119,7 +124,7 @@ class DonHangVeRepository
     public function resolveTicketDisplayStatus(DonHang $don): string
     {
         if ($don->trang_thai === 'Đã hủy') {
-            return 'Đã hủy';
+            return 'Đã hoàn vé';
         }
         if ($don->trang_thai === 'Hết hạn') {
             return 'Hết hạn';

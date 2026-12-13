@@ -29,6 +29,12 @@
         :expiredRedirectUrl="route('booking.seats', $showtime->ma_suat)"
     />
 
+    @if (!($siteSettings['onlineBookingEnabled'] ?? true))
+        <div class="rounded-2xl bg-amber-500/15 px-5 py-3 text-xs text-amber-200 font-medium">
+            Đặt vé trực tuyến hiện đang tạm bảo trì theo cấu hình quản trị. Bạn vẫn có thể xem sơ đồ ghế, hoặc đặt vé trực tiếp tại quầy rạp.
+        </div>
+    @endif
+
     @if (! empty($holdExpiredNotice))
         <div id="seat-hold-expired-alert" role="alert" class="rounded-2xl bg-rose-500/12 border border-rose-500/35 px-4 py-3 text-xs text-rose-200 flex items-center gap-2.5">
             <x-icon name="clock" class="size-4 text-rose-300 shrink-0" />
@@ -43,7 +49,7 @@
     @endif
 
     {{-- RP03: Nhắc lại đầy đủ tên phim, rạp, ngày, giờ và phòng trước khi chọn ghế --}}
-    <div id="seat-showtime-confirmation" class="rounded-2xl bg-[#141620] border border-white/[0.06] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div id="seat-showtime-confirmation" class="rounded-2xl bg-[#141620] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div class="space-y-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="inline-flex rounded-full bg-[#D92D43]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6B7D] uppercase tracking-wider">
@@ -164,13 +170,13 @@
                     @endforeach
                 </div>
 
-                <div class="pt-2 space-y-2.5 border-t border-white/[0.05]">
+                <div class="pt-2 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-300">
-                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#202330] border border-white/10"></span>Trống</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#202330]"></span>Trống</span>
                         <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-[#D92D43]"></span>Đang chọn</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#2B2118] border border-amber-400/40 inline-flex items-center justify-center text-[9px] text-[#E6B85C]">◷</span>Đang giữ</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#2B2118] inline-flex items-center justify-center text-[9px] text-[#E6B85C]">◷</span>Đang giữ</span>
                         <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#181A24] inline-flex items-center justify-center text-[9px] text-slate-400">×</span>Đã bán</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#1E1620] border border-amber-500/35 inline-flex items-center justify-center text-[9px] text-amber-300">⊘</span>Bảo trì</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-4 rounded bg-[#1E1620] inline-flex items-center justify-center text-[9px] text-amber-300">⊘</span>Bảo trì</span>
                     </div>
                     <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400">
                         <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1D27] px-2.5 py-1">
@@ -207,12 +213,12 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                    @foreach ($combos->take(4) as $combo)
+                    @foreach ($combos as $idx => $combo)
                         @php
                             $qty = (int) ($draft['comboQuantities'][$combo->ma_combo] ?? 0);
                             $displayTitle = $combo->ma_combo === 'CB02' ? 'CGV Couple Combo' : $combo->ten_combo;
                         @endphp
-                        <div class="flex flex-col justify-between gap-3 rounded-xl bg-[#11131B] p-3.5 border border-white/[0.04]">
+                        <div class="flex flex-col justify-between gap-4 rounded-xl bg-[#181B26] p-4">
                             <div>
                                 <h3 class="text-sm font-bold text-white">{{ $displayTitle }}</h3>
                                 <p class="text-[11px] text-slate-400 mt-0.5">{{ $combo->mo_ta }}</p>
@@ -267,7 +273,7 @@
     function updateSummaryUi(summary) {
         document.getElementById('summary-seat-tier').textContent = summary.seatTierLabel;
         document.getElementById('summary-seats-list').textContent = summary.seats.length ? summary.seats.join(', ') : 'Chưa chọn ghế';
-        document.getElementById('summary-ticket-label').textContent = `${summary.seats.length} vé`;
+        document.getElementById('summary-ticket-label').textContent = summary.unitPriceLabel || `${summary.seats.length} vé`;
         document.getElementById('summary-ticket-subtotal').textContent = window.cgvFormatVnd(summary.ticketSubtotal);
         document.getElementById('summary-combo-subtotal').textContent = window.cgvFormatVnd(summary.comboSubtotal);
         document.getElementById('summary-discount').textContent = summary.discount > 0 ? '-' + window.cgvFormatVnd(summary.discount) : '0 đ';
@@ -292,7 +298,7 @@
         if (badge && badgeText) {
             if (summary.appliedVoucher) {
                 badge.classList.remove('hidden');
-                badgeText.textContent = `Đã giảm ${summary.appliedVoucher.hien_thi_giam} cho hội viên`;
+                badgeText.textContent = `Đã giảm ${summary.appliedVoucher.hien_thi_giam} cho hội viên Gold`;
             } else {
                 badge.classList.add('hidden');
             }
@@ -406,7 +412,6 @@
         window.cgvToast('Đã gỡ mã ưu đãi.', 'info');
     });
     document.getElementById('summary-redeem-checkbox')?.addEventListener('change', () => syncDraft());
-
     document.getElementById('summary-cta-btn')?.addEventListener('click', async () => {
         if (selectedSeats.length === 0) {
             window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi thanh toán.', 'error');

@@ -3,7 +3,14 @@
 @section('title', 'Thanh toán an toàn — CGV Cinemas')
 
 @php
-    $methods = ['VietQR / Ngân hàng (payOS)', 'MoMo / ZaloPay', 'ATM / Visa / Mastercard'];
+    $methods = array_values(array_filter([
+        ($siteSettings['payPayosEnabled'] ?? true) ? 'VietQR / Ngân hàng (payOS)' : null,
+        ($siteSettings['payWalletEnabled'] ?? true) ? 'MoMo / ZaloPay' : null,
+        ($siteSettings['payCardEnabled'] ?? true) ? 'ATM / Visa / Mastercard' : null,
+    ]));
+    if (empty($methods)) {
+        $methods = ['VietQR / Ngân hàng (payOS)'];
+    }
     $activeMethod = in_array($draft['paymentMethod'] ?? '', $methods, true) ? $draft['paymentMethod'] : $methods[0];
     $payosOk = ! empty($payos['ok']) && ! empty($payos['data']);
     $payosData = $payosOk ? $payos['data'] : [];
@@ -24,6 +31,12 @@
         :expiredRedirectUrl="route('booking.seats', $showtime->ma_suat)"
     />
 
+    @if (!($siteSettings['onlineBookingEnabled'] ?? true))
+        <div class="rounded-2xl bg-amber-500/15 px-5 py-3 text-xs text-amber-200 font-medium">
+            Thanh toán trực tuyến đang tạm đóng theo cấu hình quản trị. Vui lòng hoàn tất giao dịch trực tiếp tại quầy rạp.
+        </div>
+    @endif
+
     @if (! empty($holdOrder?->ly_do_cong))
         <div id="gateway-cancel-banner" role="status" class="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>{{ $holdOrder->ly_do_cong }}</span>
@@ -32,8 +45,8 @@
     @endif
 
     {{-- GH06: Kiểm tra đầy đủ thông tin trước khi thanh toán --}}
-    <section id="checkout-review-card" class="rounded-[18px] bg-[#141620] border border-white/[0.06] p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+    <section id="checkout-review-card" class="rounded-[18px] bg-[#141620] p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="inline-flex rounded-full bg-[#D92D43]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#FF6B7D] uppercase">
                     Kiểm tra trước khi trả
@@ -51,7 +64,7 @@
             <div class="rounded-xl bg-[#11131B] p-3 space-y-1">
                 <span class="text-[10px] uppercase tracking-wider text-slate-400">Phim &amp; Nhãn tuổi</span>
                 <p class="font-bold text-white">{{ $movie?->ten_phim }}</p>
-                <span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie?->nhan_do_tuoi ?? 'P') }}">
+                <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ \App\Support\CgvFormat::ageBadgeClass($movie?->nhan_do_tuoi ?? 'P') }}">
                     {{ $movie?->nhan_do_tuoi }}
                 </span>
                 <span class="text-[11px] text-slate-300 ml-1">{{ $showtime->dinh_dang_chieu }}</span>
@@ -85,6 +98,7 @@
             <form id="payment-complete-form" method="POST" action="{{ route('booking.complete', $showtime->ma_suat) }}" class="rounded-[18px] bg-[#141620] p-5 sm:p-6 space-y-5">
                 @csrf
                 <input type="hidden" name="payment_method" id="payment-method-input" value="{{ $activeMethod }}" />
+                <input type="hidden" name="seats" value="{{ implode(',', $summary['seats']) }}" />
                 <input type="hidden" name="voucher_code" id="payment-voucher-hidden" value="{{ $draft['voucherCode'] ?? '' }}" />
                 <input type="hidden" name="redeem_points" id="payment-redeem-hidden" value="{{ !empty($draft['redeemPoints']) ? '1' : '0' }}" />
                 <input type="hidden" name="payos_order_code" id="payos-order-code-input" value="{{ $payosData['orderCode'] ?? '' }}" />
@@ -103,6 +117,7 @@
                 </div>
 
                 {{-- Card Panel --}}
+                @if ($siteSettings['payCardEnabled'] ?? true)
                 <div id="payment-card-area" class="border-t border-white/[0.06] pt-5 space-y-4 {{ $activeMethod === 'ATM / Visa / Mastercard' ? '' : 'hidden' }}">
                     <h3 class="text-sm font-bold text-white">Thông tin thẻ thanh toán</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -116,6 +131,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
 
                 {{-- PayOS VietQR Panel --}}
                 <div id="payment-qr-area" class="border-t border-white/[0.06] pt-5 flex flex-col sm:flex-row items-center gap-6 {{ $activeMethod === 'ATM / Visa / Mastercard' ? 'hidden' : '' }}">
@@ -359,6 +375,8 @@
             refresh_payos: true,
         });
         if (data?.ok) {
+            const ticketLabel = document.getElementById('summary-ticket-label');
+            if (ticketLabel) ticketLabel.textContent = data.summary.unitPriceLabel || `${data.summary.seats.length} vé`;
             document.getElementById('summary-discount').textContent = data.summary.discount > 0 ? '-' + window.cgvFormatVnd(data.summary.discount) : '0 đ';
             document.getElementById('summary-total-payable').textContent = window.cgvFormatVnd(data.summary.totalPayable);
             const revDisc = document.getElementById('review-discount');

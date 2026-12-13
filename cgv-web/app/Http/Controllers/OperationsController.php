@@ -92,6 +92,10 @@ class OperationsController extends Controller
                 ? $requestedShowtimeId
                 : ($featuredShowtimes->firstWhere('ma_suat', 'SC-101')?->ma_suat ?? $featuredShowtimes->first()?->ma_suat ?? 'SC-101')
         );
+        if (! $featuredShowtimes->contains('ma_suat', $activeShowtime->ma_suat)) {
+            $featuredShowtimes->prepend($activeShowtime);
+        }
+
         $this->bookingService->releaseExpiredHolds($activeShowtime->ma_suat);
         $tickets = $this->orderRepo->ticketsForShowtime($activeShowtime->ma_suat);
 
@@ -114,6 +118,7 @@ class OperationsController extends Controller
         }
 
         $combos = $this->pricingRepo->allCombos()->where('trang_thai', 'Đang bán')->values();
+        $vouchers = $this->pricingRepo->filterVouchers(null, null, null, true);
         $members = $this->customerRepo->filterMembers(null, null);
         $lastPosOrderId = session('last_pos_order');
         $lastPosOrder = $lastPosOrderId
@@ -126,6 +131,7 @@ class OperationsController extends Controller
             'seatInventory' => $seatInventory,
             'seatPriceByType' => $seatPriceByType,
             'combos' => $combos,
+            'vouchers' => $vouchers,
             'members' => $members,
             'cinemas' => $this->roomRepo->allCinemas(),
             'dateOptions' => $dateOptions,
@@ -204,8 +210,8 @@ class OperationsController extends Controller
 
     public function concessions(Request $request): View
     {
-        $search = $request->input('q', '');
-        $combos = $this->pricingRepo->allCombos($search);
+        $search = (string) $request->input('q', '');
+        $combos = $this->pricingRepo->allCombos($search)->where('trang_thai', 'Đang bán')->values();
 
         return view('ops.concessions', [
             'combos' => $combos,
@@ -274,11 +280,18 @@ class OperationsController extends Controller
     public function submitConcessions(Request $request): RedirectResponse
     {
         $action = (string) $request->input('action', 'create');
-        if ($action === 'check_pickup') {
-            return back()->with('toast_info', 'Phiếu #FB019 · 1 × My Combo · Trạng thái: Đã thanh toán online');
-        }
-        if ($action === 'deliver_pickup') {
-            return back()->with('toast_success', 'Đã xác nhận giao bắp cho phiếu #FB019!');
+        if ($action === 'check_pickup' || $action === 'deliver_pickup') {
+            $pickupCode = trim((string) $request->input('pickup_code', '')) ?: '#FB019';
+            $order = $this->orderRepo->findOrderByTicketOrOrderCode($pickupCode);
+            if (! $order || (int) $order->tong_tien_combo <= 0) {
+                return back()->with('toast_error', "Không tìm thấy phiếu F&B hợp lệ cho mã {$pickupCode}.");
+            }
+            $label = $order->ma_fb_hien_thi ?: $order->ma_don;
+            if ($action === 'check_pickup') {
+                return back()->with('toast_info', "Phiếu {$label} · {$order->combo_tom_tat} · Trạng thái: {$order->trang_thai}");
+            }
+
+            return back()->with('toast_success', "Đã xác nhận giao bắp cho phiếu {$label}!");
         }
 
         try {
@@ -356,6 +369,7 @@ class OperationsController extends Controller
         return view('ops.shift', [
             'metrics' => $metrics,
             'shiftSelect' => $shiftSelect,
+            'shiftOrders' => $metrics['shiftOrders'] ?? \App\Models\DonHang::with('suatChieu.phim')->latest('thoi_gian_tao')->take(6)->get(),
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
@@ -370,9 +384,10 @@ class OperationsController extends Controller
             : (max(0, (int) $request->input('n500', 0)) * 500000
                 + max(0, (int) $request->input('n200', 0)) * 200000
                 + max(0, (int) $request->input('n100_50', 0)) * 50000);
+        $maBb = $metrics['maBb'] ?? (str_contains($shiftSelect, 'sáng') ? 'BB-3011-C1' : 'BB-3011-C2');
 
         $this->opsService->saveShiftHandover([
-            'ma_bb' => 'BB-3011-C2',
+            'ma_bb' => $maBb,
             'ma_nv' => session('auth_staff_id', 'NV01'),
             'ca_lam_viec' => $shiftSelect,
             'system_revenue' => $metrics['cashExpected'],
@@ -382,7 +397,8 @@ class OperationsController extends Controller
 
         $manager = $request->input('receiver_manager', 'Lê Thị Mai');
 
-        return back()->with('toast_success', "Đã chốt ca BB-3011-C2 và gửi kế toán ({$manager})");
+        return redirect()->route('ops.shift', ['shift' => $shiftSelect])
+            ->with('toast_success', "Đã chốt ca {$maBb} và gửi kế toán ({$manager})");
     }
 
     public function checkin(Request $request): View
@@ -398,7 +414,7 @@ class OperationsController extends Controller
             'result' => [
                 'code' => 'VE-88412',
                 'movieTitle' => 'Lật Mặt 8',
-                'ageRating' => 'T16',
+                'ageRating' => 'C16',
                 'time' => '19:45',
                 'seats' => 'D4',
                 'room' => 'Phòng 03 (IMAX)',

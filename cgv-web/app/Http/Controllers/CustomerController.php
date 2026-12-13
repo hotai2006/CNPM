@@ -69,18 +69,30 @@ class CustomerController extends Controller
         ]]);
 
         $allMovies = $this->phimRepo->allOrdered();
-        $heroMovies = $allMovies->where('trang_thai', 'Đang chiếu')->take(3)->values();
-        if ($heroMovies->isEmpty()) {
-            $heroMovies = $allMovies->take(3)->values();
+        $maxHeroSlides = max(1, ThamSo::intValue('HERO_MAX_SLIDES', 3));
+        $pinnedHeroCode = strtoupper(trim(ThamSo::strValue('HERO_PINNED_MOVIE', 'AUTO')));
+        $nowShowingForHero = $allMovies->where('trang_thai', 'Đang chiếu')->values();
+        $heroPool = $nowShowingForHero->isNotEmpty()
+            ? $nowShowingForHero
+            : $allMovies->where('trang_thai', '!=', 'Ngừng chiếu')->values();
+        if ($pinnedHeroCode !== '' && $pinnedHeroCode !== 'AUTO') {
+            $pinned = $heroPool->first(fn ($m) => strtoupper((string) $m->ma_phim) === $pinnedHeroCode)
+                ?? $allMovies->first(fn ($m) => strtoupper((string) $m->ma_phim) === $pinnedHeroCode);
+            if ($pinned) {
+                $heroPool = collect([$pinned])
+                    ->concat($heroPool->reject(fn ($m) => strtoupper((string) $m->ma_phim) === $pinnedHeroCode))
+                    ->values();
+            }
         }
+        $heroMovies = $heroPool->take($maxHeroSlides)->values();
 
         $filteredMovies = $allMovies->filter(function ($m) use ($statusFilter, $search, $formatFilter, $genreFilter) {
             if ($m->trang_thai !== $statusFilter) {
                 return false;
             }
             if ($search !== '') {
-                $needle = mb_strtolower($search);
-                $hay = mb_strtolower($m->ten_phim.' '.($m->dien_vien ?? '').' '.$m->the_loai.' '.($m->ngon_ngu ?? ''));
+                $needle = mb_strtolower(trim($search));
+                $hay = mb_strtolower($m->ten_phim.' '.($m->dien_vien ?? '').' '.($m->dao_dien ?? '').' '.$m->the_loai.' '.($m->ngon_ngu ?? ''));
                 if (! str_contains($hay, $needle)) {
                     return false;
                 }
@@ -91,7 +103,7 @@ class CustomerController extends Controller
                     return false;
                 }
             }
-            if ($genreFilter !== 'ALL' && ! str_contains($m->the_loai, $genreFilter)) {
+            if ($genreFilter !== 'ALL' && ! str_contains(mb_strtolower($m->the_loai), mb_strtolower($genreFilter))) {
                 return false;
             }
 
@@ -116,6 +128,14 @@ class CustomerController extends Controller
         }
 
         $upcomingMovies = $allMovies->where('trang_thai', 'Sắp chiếu')->values();
+        $dynamicGenres = $allMovies->where('trang_thai', '!=', 'Ngừng chiếu')
+            ->pluck('the_loai')
+            ->filter()
+            ->flatMap(fn (string $g) => array_map('trim', explode(',', $g)))
+            ->filter()
+            ->merge(['Tâm lý', 'Hoạt hình', 'Khoa học viễn tưởng'])
+            ->unique()
+            ->values();
 
         return view('customer.explore', [
             'heroMovies' => $heroMovies,
@@ -125,6 +145,7 @@ class CustomerController extends Controller
             'allShowtimes' => $allShowtimes,
             'bookableByMovie' => $bookableByMovie,
             'dateOptions' => $dateOptions,
+            'dynamicGenres' => $dynamicGenres,
             'tab' => $tab,
             'search' => $search,
             'formatFilter' => $formatFilter,
@@ -821,6 +842,7 @@ class CustomerController extends Controller
         $combos = $this->pricingRepo->allCombos()->where('trang_thai', 'Đang bán')->values();
         $vouchers = $this->pricingRepo->filterVouchers(null, null, null, true);
         $customer = $this->customerRepo->findCustomerWithCard(session('auth_customer_id'));
+        $seatInventory = $this->bookingService->buildSeatInventory($showtime);
 
         $activeHold = $this->bookingService->findActiveHold(
             session('active_hold_order_id'),
@@ -831,12 +853,22 @@ class CustomerController extends Controller
 
         $draft = session('booking_draft', [
             'showtimeId' => $showtime->ma_suat,
-            'selectedSeats' => ['D4', 'D5'],
+            'selectedSeats' => [],
             'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
             'voucherCode' => 'CGV-GOLD-50K',
             'redeemPoints' => false,
             'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
         ]);
+        $validSelected = array_values(array_filter(
+            $draft['selectedSeats'] ?? [],
+            fn (string $code) => ($seatInventory[$code]['status'] ?? '') === 'Trống'
+                && empty($seatInventory[$code]['roomMaintenance'])
+        ));
+        if (($draft['showtimeId'] ?? '') !== $showtime->ma_suat || empty($validSelected)) {
+            $draft['selectedSeats'] = $this->bookingService->pickDefaultAvailableSeats($seatInventory);
+        } else {
+            $draft['selectedSeats'] = $validSelected;
+        }
         $draft['showtimeId'] = $showtime->ma_suat;
 
         if (! $activeHold) {
@@ -900,8 +932,11 @@ class CustomerController extends Controller
             : ['ok' => false, 'configured' => $this->payosService->configStatus()['configured']];
 
         $nowVn = Carbon::now('Asia/Ho_Chi_Minh');
+        $maxHoldSeconds = max(60, ThamSo::intValue('THOI_GIAN_GIU_GHE', 10) * 60);
         $remainingSeconds = $activeHold->han_giu_cho
-            ? max(0, $nowVn->diffInSeconds($activeHold->han_giu_cho, false))
+            ? ($nowVn->greaterThanOrEqualTo($activeHold->han_giu_cho)
+                ? 0
+                : min($maxHoldSeconds, (int) ceil($nowVn->diffInSeconds($activeHold->han_giu_cho, false))))
             : 0;
 
         return view('customer.payment', [
@@ -921,6 +956,10 @@ class CustomerController extends Controller
 
     public function completePayment(Request $request, string $showtimeId): RedirectResponse
     {
+        if (! ThamSo::boolValue('ONLINE_BOOKING_ENABLED', true)) {
+            return back()->with('toast_error', 'Đặt vé trực tuyến đang tạm bảo trì theo cấu hình quản trị. Vui lòng đặt vé trực tiếp tại quầy rạp.');
+        }
+
         $draft = session('booking_draft', [
             'showtimeId' => $showtimeId,
             'selectedSeats' => ['D4', 'D5'],
@@ -1022,7 +1061,7 @@ class CustomerController extends Controller
         $tickets = $this->orderRepo->ordersForMemberOrAll($customer->ma_kh, $query, $status);
         $activeTicket = ($selectedId !== '' ? $tickets->firstWhere('ma_don', $selectedId) : null) ?? $tickets->first();
         $upcomingTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Sắp chiếu', 'Chờ thanh toán', 'Chờ xác nhận cổng'], true))->values();
-        $historyTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Đã sử dụng', 'Đã hủy', 'Hết hạn'], true))->values();
+        $historyTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Đã sử dụng', 'Đã hủy', 'Đã hoàn vé', 'Hết hạn'], true))->values();
         $selectedQr = trim((string) $request->input('qr', ''));
         $supportReasons = [
             'Hủy vé và hoàn tiền trước giờ chiếu',
@@ -1187,7 +1226,7 @@ class CustomerController extends Controller
         $tierFilter = $request->input('tier', 'ALL');
         $typeFilter = $request->input('type', 'ALL');
 
-        $vouchers = $this->pricingRepo->filterVouchers($search, $tierFilter, $typeFilter, true)->take(3)->values();
+        $vouchers = $this->pricingRepo->filterVouchers($search, $tierFilter, $typeFilter, true);
         $selectedId = $request->input('voucher');
         $featuredVoucher = $vouchers->firstWhere('ma_voucher', $selectedId) ?? $vouchers->first();
 
@@ -1223,7 +1262,8 @@ class CustomerController extends Controller
             return redirect()->route('auth.login');
         }
 
-        $cost = (int) $request->input('points_cost', 500);
+        $defaultCost = ThamSo::intValue('REDEEM_POINTS_COST', 500);
+        $cost = (int) $request->input('points_cost', $defaultCost);
         $res = $this->adminService->redeemPointsForVoucher($customerId, $cost);
 
         return back()->with($res['ok'] ? 'toast_success' : 'toast_error', $res['message']);
