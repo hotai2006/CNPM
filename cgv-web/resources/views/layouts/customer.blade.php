@@ -4,11 +4,19 @@
 
 @php
     $navActive = $navActive ?? 'explore';
+    $isStaffPreview = ($authType ?? session('auth_type')) === 'staff'
+        && in_array('QUAN_LY_RAP', $authPermissions ?? session('auth_permissions', []), true);
+    $staffFullName = $staffName ?? session('auth_staff_name') ?? 'Quản lý rạp';
+    $staffShort = collect(explode(' ', $staffFullName))->slice(-2)->implode(' ');
     $memberName = $currentMember?->ho_ten ?? 'Hội viên CGV';
-    $memberShort = collect(explode(' ', $memberName))->slice(-2)->implode(' ');
+    $memberShort = $isStaffPreview
+        ? $staffShort
+        : collect(explode(' ', $memberName))->slice(-2)->implode(' ');
     $memberCard = $currentMember?->theHoiVien;
     $memberTier = $memberCard?->hang_the ?? 'Member';
-    $memberBadge = \App\Support\CgvFormat::tierBadge($memberTier);
+    $memberBadge = $isStaffPreview
+        ? 'QUẢN LÝ'
+        : \App\Support\CgvFormat::tierBadge($memberTier);
     $memberShortTier = \App\Support\CgvFormat::tierShortLabel($memberTier);
     $memberPoints = number_format((int) ($memberCard?->diem_tich_luy ?? 0), 0, ',', '.');
 @endphp
@@ -26,17 +34,24 @@
                     <a href="{{ route('customer.schedule') }}" data-cgv-nav-active="{{ $navActive === 'schedule' ? '1' : '0' }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'schedule' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
                         Lịch chiếu
                     </a>
-                    <a href="{{ route('tickets.index') }}" data-cgv-nav-active="{{ $navActive === 'tickets' ? '1' : '0' }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'tickets' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
-                        Vé của tôi
-                    </a>
-                    <a href="{{ route('promotions.index') }}" data-cgv-nav-active="{{ $navActive === 'promotions' ? '1' : '0' }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'promotions' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
-                        Ưu đãi
-                    </a>
+                    @if (! $isStaffPreview)
+                        <a href="{{ route('tickets.index') }}" data-cgv-nav-active="{{ $navActive === 'tickets' ? '1' : '0' }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'tickets' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
+                            Vé của tôi
+                        </a>
+                        <a href="{{ route('promotions.index') }}" data-cgv-nav-active="{{ $navActive === 'promotions' ? '1' : '0' }}" class="relative h-full inline-flex items-center text-[13px] transition-colors {{ $navActive === 'promotions' ? 'text-white font-semibold' : 'text-slate-400 hover:text-slate-200 font-medium' }}">
+                            Ưu đãi
+                        </a>
+                    @endif
                     <span id="cgv-customer-nav-indicator" class="pointer-events-none absolute bottom-0 h-[2.5px] rounded-full bg-[#D92D43] transition-all duration-300 ease-out opacity-0"></span>
                 </nav>
             </div>
 
             <div class="flex items-center gap-2 sm:gap-6 shrink-0">
+                @if ($isStaffPreview)
+                    <a href="{{ route('admin.movies') }}" class="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[13px] font-medium text-[#ADB2C2] hover:text-white transition-colors">
+                        Quản trị ↗
+                    </a>
+                @endif
                 <button type="button" onclick="window.cgvOpenModal('cgv-city-modal')" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-1.5 text-[13px] font-normal text-[#ADB2C2] hover:text-white transition-colors cursor-pointer">
                     <x-icon name="map-pin" class="size-3.5 text-slate-400" />
                     <span>{{ $selectedCity }}</span>
@@ -55,18 +70,29 @@
                             <x-icon name="map-pin" class="size-3.5 text-slate-400" />
                             <span class="truncate">Khu vực: {{ $selectedCity }}</span>
                         </button>
-                        <button type="button" onclick="document.getElementById('cgv-account-dropdown').classList.add('hidden'); window.cgvOpenModal('cgv-member-profile-modal')" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors cursor-pointer">
-                            <x-icon name="user" class="size-3.5 text-slate-400" />
-                            Hồ sơ hội viên
-                        </button>
-                        <a href="{{ route('tickets.index') }}" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
-                            <x-icon name="ticket" class="size-3.5 text-slate-400" />
-                            Vé của tôi
-                        </a>
-                        <a href="{{ route('admin.movies') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
-                            <span>Quản trị hệ thống</span>
-                            <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                        </a>
+                        @if ($isStaffPreview)
+                            <a href="{{ route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
+                                <span>Vận hành rạp</span>
+                                <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                            </a>
+                            <a href="{{ route('admin.movies') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
+                                <span>Quản trị hệ thống</span>
+                                <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                            </a>
+                        @else
+                            <button type="button" onclick="document.getElementById('cgv-account-dropdown').classList.add('hidden'); window.cgvOpenModal('cgv-member-profile-modal')" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors cursor-pointer">
+                                <x-icon name="user" class="size-3.5 text-slate-400" />
+                                Hồ sơ hội viên
+                            </button>
+                            <a href="{{ route('tickets.index') }}" class="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
+                                <x-icon name="ticket" class="size-3.5 text-slate-400" />
+                                Vé của tôi
+                            </a>
+                            <a href="{{ route('admin.movies') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
+                                <span>Quản trị hệ thống</span>
+                                <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                            </a>
+                        @endif
                         <div class="my-1 h-px bg-white/10"></div>
                         <form method="POST" action="{{ route('auth.logout') }}">
                             @csrf
@@ -82,11 +108,13 @@
 
         {{-- Thanh điều hướng nhanh trên điện thoại 390px (PH01, PH06) --}}
         <nav aria-label="Điều hướng di động" class="md:hidden border-t border-white/[0.06] bg-[#101117]">
-            <div class="mx-auto max-w-[1200px] px-3 py-2 grid grid-cols-4 gap-1 text-center text-[11px]">
+            <div class="mx-auto max-w-[1200px] px-3 py-2 grid {{ $isStaffPreview ? 'grid-cols-2' : 'grid-cols-4' }} gap-1 text-center text-[11px]">
                 <a href="{{ route('home') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'explore' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Khám phá</a>
                 <a href="{{ route('customer.schedule') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'schedule' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Lịch chiếu</a>
-                <a href="{{ route('tickets.index') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'tickets' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Vé của tôi</a>
-                <a href="{{ route('promotions.index') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'promotions' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Ưu đãi</a>
+                @if (! $isStaffPreview)
+                    <a href="{{ route('tickets.index') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'tickets' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Vé của tôi</a>
+                    <a href="{{ route('promotions.index') }}" class="py-1.5 rounded-lg transition-colors {{ $navActive === 'promotions' ? 'bg-[#D92D43]/15 text-white font-semibold' : 'text-slate-400 hover:text-white' }}">Ưu đãi</a>
+                @endif
             </div>
         </nav>
     </header>
@@ -139,6 +167,7 @@
 </div>
 
 {{-- Member Profile Modal --}}
+@if (! $isStaffPreview)
 <div id="cgv-member-profile-modal" data-cgv-modal class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]">
     <div data-cgv-backdrop class="absolute inset-0"></div>
     <div class="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-[#141620] text-white p-6 shadow-2xl">
@@ -197,6 +226,7 @@
         @endif
     </div>
 </div>
+@endif
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {

@@ -19,6 +19,8 @@ class CgvRequireRole
 
         $allowed = match ($scope) {
             'customer' => $authType === 'customer',
+            'customer_public' => $authType === 'customer'
+                || ($authType === 'staff' && in_array('QUAN_LY_RAP', $perms, true)),
             'ops' => $authType === 'staff',
             'pos' => $authType === 'staff' && (in_array('BAN_VE_HOAN_VE', $perms, true) || in_array('QUAN_LY_RAP', $perms, true)),
             'checkin' => $authType === 'staff' && (in_array('SOAT_VE', $perms, true) || in_array('BAN_VE_HOAN_VE', $perms, true) || in_array('QUAN_LY_RAP', $perms, true)),

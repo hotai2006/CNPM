@@ -4,7 +4,6 @@
 
 @php
     $mode = $mode ?? 'ops';
-    $mode = $mode ?? 'ops';
     $perms = $authPermissions ?? session('auth_permissions', []);
     $hasManagerPerm = in_array('QUAN_LY_RAP', $perms, true);
     $hasPosPerm = $hasManagerPerm || in_array('BAN_VE_HOAN_VE', $perms, true);
@@ -101,6 +100,10 @@
                         <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
                             {{ $mode === 'ops' ? 'Không gian quản trị ↗' : 'Không gian vận hành ↗' }}
                         </a>
+                        <span class="hidden sm:inline text-slate-300">·</span>
+                        <a href="{{ route('home') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
+                            Trang khách hàng ↗
+                        </a>
                     @elseif ($hasReportPerm)
                         <span class="hidden sm:inline text-slate-300">·</span>
                         <a href="{{ $mode === 'ops' ? route('admin.reports') : route('ops.overview') }}" class="text-xs font-medium text-[#5E667A] hover:text-[#141620] transition-colors">
@@ -126,6 +129,10 @@
                             @if ($hasManagerPerm)
                                 <a href="{{ $mode === 'ops' ? route('admin.movies') : route('ops.overview') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
                                     <span>{{ $mode === 'ops' ? 'Chuyển Quản trị' : 'Chuyển Vận hành' }}</span>
+                                    <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
+                                </a>
+                                <a href="{{ route('home') }}" class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-slate-700 hover:bg-slate-50">
+                                    <span>Trang khách hàng</span>
                                     <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
                                 </a>
                             @elseif ($hasReportPerm)

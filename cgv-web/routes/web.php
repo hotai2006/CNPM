@@ -45,11 +45,15 @@ Route::middleware('auth.cgv')->group(function () {
         Route::get('/cancel', [PayosController::class, 'handleCancel'])->name('payos.cancel');
     });
 
-    // 01 KHÁCH HÀNG - Đặt vé & Hội viên (chỉ tài khoản khách hàng)
-    Route::middleware('role.cgv:customer')->group(function () {
+    // 01 KHÁCH HÀNG - Trang công khai (Khách hàng + Quản lý rạp xem trước giao diện web)
+    Route::middleware('role.cgv:customer_public')->group(function () {
         Route::get('/', [CustomerController::class, 'explore'])->name('home');
         Route::get('/schedule', [CustomerController::class, 'schedule'])->name('customer.schedule');
         Route::get('/movie/{id}', [CustomerController::class, 'movieDetail'])->name('movie.detail');
+    });
+
+    // 01 KHÁCH HÀNG - Đặt vé & Hội viên (chỉ tài khoản khách hàng)
+    Route::middleware('role.cgv:customer')->group(function () {
         Route::get('/booking/{showtimeId}/seats', [CustomerController::class, 'seats'])->name('booking.seats');
         Route::post('/booking/draft', [CustomerController::class, 'saveDraft'])->name('booking.draft');
         Route::post('/booking/{showtimeId}/hold', [CustomerController::class, 'holdSeats'])->name('booking.hold');

@@ -326,12 +326,21 @@ class Sprint1AuthTest extends TestCase
         $this->get('/admin/reports')->assertStatus(200);
         $this->get('/admin/people')->assertStatus(403);
 
-        // Quản lý rạp QL01 -> vào được toàn bộ /admin/* và /ops/*
+        // Quản lý rạp QL01 -> vào được toàn bộ /admin/*, /ops/* và xem trước trang công khai (/, /schedule, /movie/PH01)
         $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
             ->assertRedirect(route('admin.movies'));
-        $this->get('/admin/movies')->assertStatus(200);
+        $this->get('/admin/movies')
+            ->assertStatus(200)
+            ->assertSee('Trang khách hàng');
         $this->get('/admin/people')->assertStatus(200);
         $this->get('/ops')->assertStatus(200);
+
+        $this->get('/')->assertStatus(200)->assertSee('Quản trị hệ thống');
+        $this->get('/schedule')->assertStatus(200);
+        $this->get('/movie/PH01')->assertStatus(200);
+        $this->get('/tickets')->assertStatus(403);
+        $this->get('/promotions')->assertStatus(403);
+        $this->get('/booking/SC-101/seats')->assertStatus(403);
     }
 
     public function test_tk04_mail_failure_does_not_claim_otp_was_sent_and_rolls_back(): void

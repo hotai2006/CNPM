@@ -72,6 +72,9 @@ class AppServiceProvider extends ServiceProvider
             $perms = session('auth_permissions', []);
             $view->with([
                 'currentMember' => $currentMember,
+                'authType' => session('auth_type'),
+                'staffName' => session('auth_staff_name'),
+                'staffSub' => session('auth_staff_sub'),
                 'selectedCinema' => session('selected_cinema', $activeCinema?->ten_rap ?? 'CGV Hùng Vương Plaza'),
                 'selectedCity' => session('selected_city', $activeCinema?->thanh_pho ?? 'TP. Hồ Chí Minh'),
                 'portalRole' => session('auth_role'),
