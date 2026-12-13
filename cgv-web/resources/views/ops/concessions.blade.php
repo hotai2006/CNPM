@@ -98,7 +98,7 @@
             </button>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onclick="window.cgvToast(@js('Đang in phiếu F&B '.($lastFbOrder ?? 'HD-FB-2091').'...'), 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                <button type="button" onclick="window.print(); window.cgvToast(@js('Đang in phiếu F&B '.($lastFbOrder ?? '')), 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                     In phiếu F&amp;B
                 </button>
                 <button type="button" id="fb-reset-btn" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">

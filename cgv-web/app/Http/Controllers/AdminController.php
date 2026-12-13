@@ -876,41 +876,30 @@ class AdminController extends Controller
 
         $orderQuery = trim((string) $request->input('oq', ''));
         $orderStatus = (string) $request->input('ostatus', 'ALL');
-        $cinemaF = trim((string) ($filters['cinema'] ?? 'ALL'));
-        $channelF = trim((string) ($filters['channel'] ?? 'ALL'));
-        $dateFromF = $this->showtimeRepo->normalizeDateYmd($filters['date_from'] ?? ($filters['date'] ?? null));
-        $dateToF = $this->showtimeRepo->normalizeDateYmd($filters['date_to'] ?? ($filters['date'] ?? null));
 
-        $recentOrders = $this->orderRepo->ordersForMemberOrAll(null, $orderQuery ?: null, $orderStatus)
-            ->filter(function ($don) use ($cinemaF, $channelF, $dateFromF, $dateToF) {
-                $rapObj = $don->suatChieu?->phongChieu?->rapChieu ?? $don->nhanVien?->rapChieu;
-                $rapName = $rapObj?->ten_rap ?? 'CGV Hùng Vương Plaza';
-                $rapCode = $rapObj?->ma_rap ?? 'RAP01';
-
-                if ($cinemaF !== '' && strtoupper($cinemaF) !== 'ALL' && $cinemaF !== 'Tất cả rạp') {
-                    if ($rapName !== $cinemaF && $rapCode !== $cinemaF) {
+        $filteredTransactions = $analytics['transactions']
+            ->filter(function ($don) use ($orderQuery, $orderStatus): bool {
+                if ($orderStatus !== '' && strtoupper($orderStatus) !== 'ALL') {
+                    if ($don->display_status !== $orderStatus && $don->trang_thai !== $orderStatus) {
                         return false;
                     }
                 }
-                if ($channelF !== '' && strtoupper($channelF) !== 'ALL' && $channelF !== 'Tất cả kênh') {
-                    if ($don->kenh_ban !== $channelF) {
-                        return false;
-                    }
-                }
-                $createdVn = ($don->thoi_gian_tao ?? $don->created_at)?->copy()->timezone('Asia/Ho_Chi_Minh');
-                if ($createdVn) {
-                    $dYmd = $createdVn->format('Y-m-d');
-                    if ($dateFromF && $dYmd < $dateFromF) {
-                        return false;
-                    }
-                    if ($dateToF && $dYmd > $dateToF) {
+                if ($orderQuery !== '') {
+                    $needle = mb_strtolower($orderQuery);
+                    $hay = mb_strtolower(
+                        $don->ma_don.' '
+                        .($don->ma_ve_hien_thi ?? '').' '
+                        .($don->ten_nguoi_giu ?? '').' '
+                        .($don->ghe_tom_tat ?? '').' '
+                        .($don->suatChieu?->phim?->ten_phim ?? '')
+                    );
+                    if (! str_contains($hay, $needle)) {
                         return false;
                     }
                 }
 
                 return true;
             })
-            ->take(12)
             ->values();
 
         return view('admin.reports', [
@@ -918,15 +907,13 @@ class AdminController extends Controller
             'reconciliations' => $reconciliations,
             'selectedRecon' => $selectedRecon,
             'kpis' => $analytics['kpis'],
-            'transactions' => $analytics['transactions'],
+            'transactions' => $filteredTransactions,
             'pendingOrders' => $analytics['pendingOrders'],
             'chartBars' => $analytics['chartBars'],
             'roomOccupancy' => $analytics['roomOccupancy'],
             'analytics' => $analytics,
-            'recentOrders' => $recentOrders,
             'orderQuery' => $orderQuery,
             'orderStatus' => $orderStatus,
-            'dateRange' => (string) $request->input('range', '01/11 – 30/11/2026'),
             'dateFrom' => (string) $filters['date_from'],
             'dateTo' => (string) $filters['date_to'],
             'shiftFilter' => (string) $filters['shift'],

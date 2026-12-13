@@ -13,9 +13,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <button type="button" onclick="window.cgvToast('Đã đối chiếu {{ $kpis['showtimeCount'] ?? 0 }} suất chiếu &amp; {{ ($reconciliations ?? collect())->count() }} biên bản ca.', 'info')" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 shadow-xs text-xs font-semibold cursor-pointer">
-                Đối chiếu số liệu
-            </button>
+            <a href="{{ route('admin.reports', ['cinema' => $cinemaFilter, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'shift' => $shiftFilter, 'channel' => $channelFilter, 'pending_q' => $pendingQuery ?? '']) }}" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 shadow-xs text-xs font-semibold inline-flex items-center">
+                Làm mới đối soát
+            </a>
             <a href="{{ route('admin.reports.export', ['cinema' => $cinemaFilter, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'shift' => $shiftFilter, 'channel' => $channelFilter]) }}" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 shadow-xs text-xs font-semibold inline-flex items-center">
                 Xuất CSV / Excel
                 <x-icon name="download" class="size-3.5 ml-1.5" />
@@ -144,7 +144,7 @@
                             $neg = $rec->chenh_lech < 0;
                             $sel = $selectedRecon && $rec->ma_bb === $selectedRecon->ma_bb;
                         @endphp
-                        <tr onclick="window.location='{{ route('admin.reports', ['bb' => $rec->ma_bb, 'range' => $dateRange, 'shift' => $shiftFilter, 'cinema' => $cinemaFilter]) }}'" class="cursor-pointer {{ $neg ? 'bg-[#FFF1F3]' : ($sel ? 'bg-[#F8F9FC]' : 'hover:bg-slate-50') }}">
+                        <tr onclick="window.location='{{ route('admin.reports', ['bb' => $rec->ma_bb, 'cinema' => $cinemaFilter, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'shift' => $shiftFilter, 'channel' => $channelFilter, 'pending_q' => $pendingQuery ?? '', 'oq' => $orderQuery ?? '', 'ostatus' => $orderStatus ?? 'ALL']) }}'" class="cursor-pointer {{ $neg ? 'bg-[#FFF1F3]' : ($sel ? 'bg-[#F8F9FC]' : 'hover:bg-slate-50') }}">
                             <td class="py-2.5 px-3 text-xs font-medium text-[#141620]">{{ str_contains($rec->ca_lam_viec, 'tối') ? 'Tối' : 'Sáng' }} · {{ $rec->ma_bb }}</td>
                             <td class="py-2.5 px-3 text-xs text-slate-600">{{ $rec->nhanVienLap?->ho_ten ?? $rec->ma_nv }}</td>
                             <td class="py-2.5 px-3 text-xs font-semibold tabular-nums">{{ \App\Support\CgvFormat::vnd($rec->doanh_thu_he_thong) }}</td>
@@ -223,33 +223,79 @@
     </div>
 
     {{-- Tra cứu đơn chờ thanh toán / chờ đối soát cổng + Chi tiết giao dịch thực tế (VH04) --}}
-    <div class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
         <div id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-            <h2 class="text-base font-bold text-[#141620]">Chi tiết giao dịch khớp báo cáo ({{ $transactions->count() }} đơn)</h2>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-base font-bold text-[#141620]">Chi tiết giao dịch &amp; đơn hàng ({{ $transactions->count() }} đơn)</h2>
+                <form method="GET" action="{{ route('admin.reports') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <input type="hidden" name="cinema" value="{{ $cinemaFilter }}" />
+                    <input type="hidden" name="date_from" value="{{ $dateFrom }}" />
+                    <input type="hidden" name="date_to" value="{{ $dateTo }}" />
+                    <input type="hidden" name="shift" value="{{ $shiftFilter }}" />
+                    <input type="hidden" name="channel" value="{{ $channelFilter }}" />
+                    <input type="hidden" name="pending_q" value="{{ $pendingQuery ?? '' }}" />
+                    <input name="oq" value="{{ $orderQuery ?? '' }}" placeholder="Tìm mã đơn / mã vé..." class="h-9 w-full sm:w-44 min-w-0 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <select name="ostatus" onchange="this.form.submit()" class="h-9 w-full sm:w-auto px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        <option value="ALL" {{ ($orderStatus ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Tất cả trạng thái</option>
+                        <option value="Sắp chiếu" {{ ($orderStatus ?? '') === 'Sắp chiếu' ? 'selected' : '' }}>Sắp chiếu</option>
+                        <option value="Đã sử dụng" {{ ($orderStatus ?? '') === 'Đã sử dụng' ? 'selected' : '' }}>Đã sử dụng</option>
+                        <option value="Đã hoàn vé" {{ ($orderStatus ?? '') === 'Đã hoàn vé' ? 'selected' : '' }}>Đã hoàn vé</option>
+                    </select>
+                </form>
+            </div>
             <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[600px]">
+            <table class="w-full text-left border-collapse min-w-[640px]">
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
-                        <th class="py-2 px-3 font-medium">Mã đơn</th>
-                        <th class="py-2 px-3 font-medium">Kênh / Rạp</th>
+                        <th class="py-2 px-3 font-medium">Mã đơn / Vé</th>
+                        <th class="py-2 px-3 font-medium">Phim / Kênh / Rạp</th>
+                        <th class="py-2 px-3 font-medium">Khách / Ghế</th>
                         <th class="py-2 px-3 font-medium">Phương thức</th>
                         <th class="py-2 px-3 font-medium text-right">Thực thu / Hoàn</th>
                         <th class="py-2 px-3 font-medium text-right">Trạng thái</th>
+                        <th class="py-2 px-3 font-medium text-right">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @foreach ($transactions->take(25) as $tx)
+                    @forelse ($transactions->take(25) as $tx)
                         @php $isRef = $tx->trang_thai === 'Đã hủy'; @endphp
                         <tr>
-                            <td class="py-2 px-3 text-xs font-bold text-[#141620]">{{ $tx->ma_don }}</td>
-                            <td class="py-2 px-3 text-xs text-slate-600">{{ $tx->kenh_ban }} · {{ $tx->suatChieu?->phongChieu?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza' }}</td>
-                            <td class="py-2 px-3 text-xs text-slate-600">{{ $tx->phuong_thuc }}</td>
-                            <td class="py-2 px-3 text-xs font-bold text-right tabular-nums {{ $isRef ? 'text-[#C6283B]' : 'text-[#141620]' }}">
+                            <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">
+                                {{ $tx->ma_don }}
+                                @if ($tx->ma_ve_hien_thi)
+                                    <span class="block text-[11px] font-normal text-slate-400">{{ $tx->ma_ve_hien_thi }}</span>
+                                @endif
+                            </td>
+                            <td class="py-2.5 px-3 text-xs text-slate-600">
+                                {{ $tx->suatChieu?->phim?->ten_phim ?? 'Đơn F&B' }}
+                                <span class="block text-[11px] text-slate-400">{{ $tx->kenh_ban }} · {{ $tx->suatChieu?->phongChieu?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza' }}</span>
+                            </td>
+                            <td class="py-2.5 px-3 text-xs text-slate-600">
+                                {{ $tx->ten_nguoi_giu ?? 'Khách lẻ' }}
+                                <span class="block text-[11px] text-slate-400">{{ $tx->ghe_tom_tat ?: $tx->combo_tom_tat }}</span>
+                            </td>
+                            <td class="py-2.5 px-3 text-xs text-slate-600">{{ $tx->phuong_thuc }}</td>
+                            <td class="py-2.5 px-3 text-xs font-bold text-right tabular-nums {{ $isRef ? 'text-[#C6283B]' : 'text-[#141620]' }}">
                                 {{ $isRef ? '-'.\App\Support\CgvFormat::vnd($tx->so_tien_da_hoan ?: $tx->tong_thanh_toan) : \App\Support\CgvFormat::vnd($tx->tong_thanh_toan) }}
                             </td>
-                            <td class="py-2 px-3 text-[11px] font-semibold text-right">{{ $tx->trang_thai }}</td>
+                            <td class="py-2.5 px-3 text-[11px] font-semibold text-right {{ $tx->display_status === 'Đã hoàn vé' ? 'text-rose-600' : 'text-[#1F7A47]' }}">{{ $tx->display_status }}</td>
+                            <td class="py-2.5 px-3 text-right">
+                                @if ($tx->display_status === 'Sắp chiếu' && (int) $tx->tong_tien_ve > 0)
+                                    <form method="POST" action="{{ route('admin.reports.refund') }}">
+                                        @csrf
+                                        <input type="hidden" name="ticket_code" value="{{ $tx->ma_ve_hien_thi ?: $tx->ma_don }}" />
+                                        <button type="submit" class="h-8 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-[11px] font-semibold cursor-pointer">
+                                            Hoàn vé
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="text-[11px] text-slate-400">—</span>
+                                @endif
+                            </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Không tìm thấy giao dịch phù hợp.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
             </div>
@@ -315,77 +361,6 @@
                     <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">{{ str_replace('.', ',', number_format($kpis['avgOccupancy'], 1)) }}%</td>
                     <td class="py-2.5 px-3 text-xs font-extrabold text-right text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($kpis['netRevenue']) }}</td>
                 </tr>
-            </tbody>
-        </table>
-        </div>
-    </div>
-
-    {{-- Live Orders & Refunds Management --}}
-    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="text-base font-bold text-[#141620]">Đơn hàng &amp; giao dịch trên web</h2>
-            <form method="GET" action="{{ route('admin.reports') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <input type="hidden" name="range" value="{{ $dateRange }}" />
-                <input type="hidden" name="shift" value="{{ $shiftFilter }}" />
-                <input type="hidden" name="cinema" value="{{ $cinemaFilter }}" />
-                <input name="oq" value="{{ $orderQuery ?? '' }}" placeholder="Tìm mã đơn / mã vé..." class="h-9 w-full sm:w-44 min-w-0 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
-                <select name="ostatus" onchange="this.form.submit()" class="h-9 w-full sm:w-auto px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
-                    <option value="ALL" {{ ($orderStatus ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Tất cả trạng thái</option>
-                    <option value="Sắp chiếu" {{ ($orderStatus ?? '') === 'Sắp chiếu' ? 'selected' : '' }}>Sắp chiếu</option>
-                    <option value="Đã sử dụng" {{ ($orderStatus ?? '') === 'Đã sử dụng' ? 'selected' : '' }}>Đã sử dụng</option>
-                    <option value="Đã hoàn vé" {{ ($orderStatus ?? '') === 'Đã hoàn vé' ? 'selected' : '' }}>Đã hoàn vé</option>
-                </select>
-            </form>
-        </div>
-
-        <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse min-w-[680px]">
-            <thead>
-                <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
-                    <th class="py-2 px-3 font-medium">Mã đơn / Vé</th>
-                    <th class="py-2 px-3 font-medium">Phim / Kênh</th>
-                    <th class="py-2 px-3 font-medium">Khách / Ghế</th>
-                    <th class="py-2 px-3 font-medium">Thanh toán</th>
-                    <th class="py-2 px-3 font-medium">Trạng thái</th>
-                    <th class="py-2 px-3 font-medium text-right">Thao tác</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @forelse ($recentOrders ?? [] as $ord)
-                    <tr>
-                        <td class="py-2.5 px-3 text-xs font-semibold text-[#141620]">
-                            {{ $ord->ma_don }}
-                            @if ($ord->ma_ve_hien_thi)
-                                <span class="block text-[11px] font-normal text-slate-400">{{ $ord->ma_ve_hien_thi }}</span>
-                            @endif
-                        </td>
-                        <td class="py-2.5 px-3 text-xs text-slate-600">
-                            {{ $ord->suatChieu?->phim?->ten_phim ?? 'Đơn F&B' }}
-                            <span class="block text-[11px] text-slate-400">{{ $ord->kenh_ban }} · {{ $ord->phuong_thuc }}</span>
-                        </td>
-                        <td class="py-2.5 px-3 text-xs text-slate-600">
-                            {{ $ord->ten_nguoi_giu ?? 'Khách lẻ' }}
-                            <span class="block text-[11px] text-slate-400">{{ $ord->ghe_tom_tat ?: $ord->combo_tom_tat }}</span>
-                        </td>
-                        <td class="py-2.5 px-3 text-xs font-bold tabular-nums">{{ \App\Support\CgvFormat::vnd($ord->tong_thanh_toan) }}</td>
-                        <td class="py-2.5 px-3 text-xs font-semibold {{ $ord->display_status === 'Đã hoàn vé' ? 'text-rose-600' : 'text-[#1F7A47]' }}">{{ $ord->display_status }}</td>
-                        <td class="py-2.5 px-3 text-right">
-                            @if ($ord->display_status === 'Sắp chiếu' && (int) $ord->tong_tien_ve > 0)
-                                <form method="POST" action="{{ route('admin.reports.refund') }}">
-                                    @csrf
-                                    <input type="hidden" name="ticket_code" value="{{ $ord->ma_ve_hien_thi ?: $ord->ma_don }}" />
-                                    <button type="submit" class="h-8 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-[11px] font-semibold cursor-pointer">
-                                        Hoàn vé
-                                    </button>
-                                </form>
-                            @else
-                                <span class="text-[11px] text-slate-400">—</span>
-                            @endif
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">Không tìm thấy đơn hàng phù hợp.</td></tr>
-                @endforelse
             </tbody>
         </table>
         </div>

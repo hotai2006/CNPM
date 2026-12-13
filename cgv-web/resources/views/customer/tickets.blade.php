@@ -379,7 +379,7 @@
                     <div class="flex items-start justify-between pb-2.5 last:pb-0">
                         <div>
                             <p class="text-slate-300">{{ $act->ngay_giao_dich }} · {{ $act->tieu_de }}</p>
-                            <p class="text-[10px] text-slate-500 mt-0.5">Hết hạn: {{ $act->het_han ?? '31/12/2027' }}</p>
+                            <p class="text-[10px] text-slate-500 mt-0.5">Hết hạn: {{ $act->het_han ?? '—' }}</p>
                         </div>
                         <span class="font-bold tabular-nums {{ $act->diem_thay_doi > 0 ? 'text-emerald-400' : 'text-slate-400' }}">
                             {{ $act->diem_thay_doi > 0 ? '+'.$act->diem_thay_doi : $act->diem_thay_doi }} điểm
@@ -388,41 +388,19 @@
                 @endforeach
             </div>
 
-            <form method="POST" action="{{ route('promotions.redeem') }}" class="space-y-3">
-                @csrf
-                <select id="tickets-points-select" name="points_cost" class="w-full h-10 px-3 bg-[#1B1D27] text-white rounded-xl text-xs outline-none cursor-pointer">
-                    <option value="500">Voucher 50.000 đ (500 điểm)</option>
-                    <option value="1000">Voucher 100.000 đ (1.000 điểm)</option>
-                </select>
-                <button id="tickets-redeem-btn" type="submit" class="w-full h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
-                    Đổi 500 điểm
-                </button>
-            </form>
-
             @if (! empty($customer->pending_email))
-                <div id="pending-email-verification-box" class="rounded-xl bg-amber-500/12 p-3 space-y-2 text-xs">
-                    <p class="font-semibold text-amber-300">Đang chờ xác thực email mới: {{ $customer->pending_email }}</p>
-                    <form method="POST" action="{{ route('tickets.profile.verify_email') }}" class="flex gap-2">
-                        @csrf
-                        <input name="otp" placeholder="Mã OTP 6 số..." maxlength="6" class="flex-1 h-8 px-2.5 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
-                        <button type="submit" class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">Xác nhận OTP</button>
-                    </form>
-                    <div class="flex items-center justify-between text-[11px]">
-                        <form method="POST" action="{{ route('tickets.profile.resend_email_otp') }}">
-                            @csrf
-                            <button type="submit" class="text-slate-300 hover:text-white underline cursor-pointer">Gửi lại mã OTP</button>
-                        </form>
-                        <form method="POST" action="{{ route('tickets.profile.cancel_email') }}">
-                            @csrf
-                            <button type="submit" class="text-rose-400 hover:text-rose-300 cursor-pointer">Hủy đổi email</button>
-                        </form>
-                    </div>
-                </div>
+                <button type="button" onclick="window.cgvOpenModal('cgv-member-profile-modal')" class="w-full rounded-xl bg-amber-500/12 px-3.5 py-2.5 text-left text-[11px] text-amber-300 hover:bg-amber-500/18 transition-colors cursor-pointer">
+                    Email mới chờ xác thực: <strong>{{ $customer->pending_email }}</strong> · Nhập mã OTP →
+                </button>
             @endif
 
-            <div class="text-center pt-1">
-                <button type="button" onclick="window.cgvOpenModal('cgv-member-profile-modal')" class="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white cursor-pointer">
-                    Cập nhật hồ sơ hội viên
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                <a href="{{ route('promotions.index') }}" class="inline-flex items-center gap-1 font-semibold text-[#D92D43] hover:underline">
+                    Đổi điểm tại Ưu đãi
+                    <x-icon name="arrow-right" class="size-3" />
+                </a>
+                <button type="button" onclick="window.cgvOpenModal('cgv-member-profile-modal')" class="inline-flex items-center gap-1 text-slate-400 hover:text-white cursor-pointer">
+                    Cập nhật hồ sơ
                     <x-icon name="arrow-right" class="size-3" />
                 </button>
             </div>

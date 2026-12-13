@@ -79,11 +79,11 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="space-y-1.5">
                             <label class="text-xs text-slate-400 block">Số thẻ</label>
-                            <input type="text" value="4214 •••• •••• 8819" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
+                            <input type="text" placeholder="4214 •••• •••• 8819" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-xs placeholder:text-slate-500 outline-none" />
                         </div>
                         <div class="space-y-1.5">
                             <label class="text-xs text-slate-400 block">Tên chủ thẻ</label>
-                            <input type="text" value="{{ strtoupper($currentMember?->ho_ten ?? 'NGUYEN MINH ANH') }}" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-xs outline-none" />
+                            <input type="text" placeholder="NGUYEN VAN A" class="w-full h-10 px-3 rounded-lg bg-[#1B1D27] text-white text-xs placeholder:text-slate-500 outline-none" />
                         </div>
                     </div>
                 </div>
@@ -164,32 +164,20 @@
                     </div>
                 </div>
 
-                {{-- Waiting Banner & Compact Sandbox Trigger --}}
-                <div class="border-t border-white/[0.06] pt-4 space-y-2">
-                    <p class="inline-flex items-center gap-2 text-xs font-bold text-white">
-                        <x-icon name="clock" class="size-3.5 text-[#E6B85C]" />
-                        Đang chờ xác nhận giao dịch
-                    </p>
-                    <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Vé sẽ xuất tự động sau khi thanh toán thành công qua VietQR payOS hoặc cổng thanh toán.
-                    </p>
-                    <div class="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
-                        <button type="submit" formaction="{{ route('booking.gateway', $showtime->ma_suat) }}" class="text-[#FF6B7D] hover:underline font-semibold cursor-pointer">
-                            Trả tiền qua cổng thử nghiệm
-                        </button>
-                        <span class="text-slate-600">·</span>
-                        <button type="button" onclick="window.cgvOpenSystemModal('payment-pending')" class="text-[#E6B85C] hover:underline cursor-pointer">
-                            Xem trạng thái xử lý
-                        </button>
-                        <span class="text-slate-600">·</span>
-                        <button type="button" onclick="window.cgvOpenSystemModal('payment-error')" class="text-slate-400 hover:text-white cursor-pointer">
-                            Mô phỏng lỗi ERR-PAY-03
-                        </button>
-                        <span class="text-slate-600">·</span>
-                        <button type="submit" name="demo_simulate" value="1" class="text-emerald-400 hover:underline cursor-pointer">
-                            Hoàn tất mô phỏng (Demo)
-                        </button>
+                {{-- Waiting Banner & Unified Sandbox Gateway Trigger --}}
+                <div class="border-t border-white/[0.06] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <p class="inline-flex items-center gap-2 text-xs font-bold text-white">
+                            <x-icon name="clock" class="size-3.5 text-[#E6B85C]" />
+                            Đang chờ xác nhận giao dịch
+                        </p>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            Vé được xuất tự động sau khi thanh toán thành công qua VietQR payOS hoặc cổng thanh toán.
+                        </p>
                     </div>
+                    <button type="submit" formaction="{{ route('booking.gateway', $showtime->ma_suat) }}" class="h-9 px-4 rounded-xl bg-[#1B1D27] hover:bg-[#242733] text-[#FF6B7D] text-xs font-semibold shrink-0 cursor-pointer">
+                        Trả tiền qua cổng thử nghiệm →
+                    </button>
                 </div>
             </form>
 

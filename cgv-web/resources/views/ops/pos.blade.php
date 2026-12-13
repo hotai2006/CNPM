@@ -280,7 +280,7 @@
                 <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
             </button>
 
-            <button type="button" onclick="window.cgvToast('Đang in phiếu F&B tại quầy...', 'success')" class="w-full h-11 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
+            <button type="button" onclick="window.print(); window.cgvToast('Đang in phiếu F&B tại quầy...', 'success')" class="w-full h-11 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
                 In phiếu F&amp;B
             </button>
         </form>

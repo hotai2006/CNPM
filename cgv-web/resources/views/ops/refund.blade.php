@@ -142,7 +142,7 @@
                 Xác nhận hoàn vé
             </button>
 
-            <button type="button" onclick="window.cgvToast(@js('Đang in phiếu hoàn vé '.$ticket->ma_ve_hien_thi), 'success')" class="w-full h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
+            <button type="button" onclick="window.print(); window.cgvToast(@js('Đang in phiếu hoàn vé '.($ticket->ma_ve_hien_thi ?: $ticket->ma_don)), 'success')" class="w-full h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
                 In phiếu hoàn
             </button>
         </form>

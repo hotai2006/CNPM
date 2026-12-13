@@ -52,7 +52,7 @@ class CinemaAdminService
         if (! $normalizedDate || ! preg_match('/^\d{1,2}:\d{2}$/', trim($gioBatDau))) {
             return [
                 'ok' => false,
-                'message' => 'Ngày hoặc giờ chiếu chưa đúng định dạng (VD: 30/11/2026 và 19:45).',
+                'message' => 'Ngày hoặc giờ chiếu chưa đúng định dạng (VD: '.now('Asia/Ho_Chi_Minh')->format('d/m/Y').' và 19:45).',
                 'conflict' => null,
                 'start' => now('Asia/Ho_Chi_Minh'),
                 'end' => now('Asia/Ho_Chi_Minh'),
@@ -223,6 +223,8 @@ class CinemaAdminService
             $label = $discountValue >= 1000 ? ((int) round($discountValue / 1000)).'K' : ((string) $discountValue);
             $code = "CGV-{$label}-".random_int(100, 899);
 
+            $expiryDate = now('Asia/Ho_Chi_Minh')->addDays(90);
+
             $this->pricingRepo->upsertVoucher([
                 'ma_voucher' => $code,
                 'tieu_de' => "VOUCHER ĐỔI ĐIỂM {$label}",
@@ -231,14 +233,14 @@ class CinemaAdminService
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => $discountValue,
                 'don_toi_thieu' => $discountValue * 3,
-                'han_su_dung' => '2026-12-31',
+                'han_su_dung' => $expiryDate->toDateString(),
                 'so_luot_con_lai' => 1,
                 'quy_tac' => ['Áp dụng cho mọi suất chiếu 2D, 3D, IMAX, 4DX.'],
                 'trang_thai' => 'Còn hiệu lực',
                 'da_luu' => true,
             ]);
 
-            $this->customerRepo->addPointActivity($card->ma_the, "Đổi voucher {$label}", -$pointsCost, '30/11/2026');
+            $this->customerRepo->addPointActivity($card->ma_the, "Đổi voucher {$label}", -$pointsCost, $expiryDate->format('d/m/Y'));
 
             return ['ok' => true, 'message' => "Đổi {$pointsCost} điểm lấy Voucher {$code} thành công!", 'code' => $code];
         });

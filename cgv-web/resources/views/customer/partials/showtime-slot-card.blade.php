@@ -26,14 +26,9 @@
         @endif
     </div>
 
-    <div class="space-y-1">
-        <div class="flex items-baseline justify-between gap-2">
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-2xl font-extrabold tracking-tight text-white tabular-nums">{{ $st->bat_dau->format('H:i') }}</span>
-                <span class="text-xs font-medium text-slate-400 tabular-nums">~ {{ $st->ket_thuc->format('H:i') }}</span>
-            </div>
-            <span class="text-[11px] text-slate-500">{{ $st->dinh_dang_chieu }}</span>
-        </div>
+    <div class="flex items-baseline gap-1.5">
+        <span class="text-2xl font-extrabold tracking-tight text-white tabular-nums">{{ $st->bat_dau->format('H:i') }}</span>
+        <span class="text-xs font-medium text-slate-400 tabular-nums">~ {{ $st->ket_thuc->format('H:i') }}</span>
     </div>
 
     <div class="flex items-center justify-between gap-3 pt-1">

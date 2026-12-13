@@ -7,17 +7,19 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Đón khách vào suất chiếu.</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Phòng 03 · IMAX / Lê Hoàng / 30/11/2026</p>
+            <p class="text-xs text-slate-500 mt-0.5">{{ $cinemaName ?? 'CGV Cinemas' }} · {{ $roomFilter }} · {{ $staffName }} · {{ $todayDmy ?? now('Asia/Ho_Chi_Minh')->format('d/m/Y') }}</p>
         </div>
 
-        <div class="inline-flex rounded-xl bg-white p-1 gap-1 shadow-xs">
-            <a href="{{ route('ops.checkin', ['stage' => 'pending', 'room' => $roomFilter, 'status' => $statusFilter]) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ $scanStage === 'pending' ? 'bg-[#141620] text-white' : 'text-slate-600 hover:bg-slate-100' }}">
-                14b · Trước ghi nhận
-            </a>
-            <a href="{{ route('ops.checkin', ['stage' => 'admitted', 'room' => $roomFilter, 'status' => $statusFilter]) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ $scanStage === 'admitted' ? 'bg-[#1F7A47] text-white' : 'text-slate-600 hover:bg-slate-100' }}">
-                14 · Đã ghi nhận
-            </a>
-        </div>
+        @if (! empty($lastResult))
+            <div class="inline-flex rounded-xl bg-white p-1 gap-1 shadow-xs">
+                <a href="{{ route('ops.checkin', ['stage' => 'pending', 'room' => $roomFilter, 'status' => $statusFilter]) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ $scanStage === 'pending' ? 'bg-[#141620] text-white' : 'text-slate-600 hover:bg-slate-100' }}">
+                    Chờ kiểm tra
+                </a>
+                <a href="{{ route('ops.checkin', ['stage' => 'admitted', 'room' => $roomFilter, 'status' => $statusFilter]) }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors {{ $scanStage === 'admitted' ? 'bg-[#1F7A47] text-white' : 'text-slate-600 hover:bg-slate-100' }}">
+                    Đã ghi nhận
+                </a>
+            </div>
+        @endif
     </div>
 
     <div class="space-y-3">
@@ -43,9 +45,12 @@
 
         <form method="GET" action="{{ route('ops.checkin') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <select name="room" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-                <option value="Phòng 03 (IMAX)" {{ $roomFilter === 'Phòng 03 (IMAX)' ? 'selected' : '' }}>Phòng chiếu: Phòng 03 (IMAX)</option>
-                <option value="Phòng 01 (2D)" {{ $roomFilter === 'Phòng 01 (2D)' ? 'selected' : '' }}>Phòng chiếu: Phòng 01 (2D)</option>
-                <option value="Phòng 04 (4DX)" {{ $roomFilter === 'Phòng 04 (4DX)' ? 'selected' : '' }}>Phòng chiếu: Phòng 04 (4DX)</option>
+                @forelse ($roomsList ?? [] as $rmOpt)
+                    @php $rmLabel = "{$rmOpt->ten_phong} ({$rmOpt->dinh_dang_phong})"; @endphp
+                    <option value="{{ $rmLabel }}" {{ $roomFilter === $rmLabel ? 'selected' : '' }}>Phòng chiếu: {{ $rmLabel }}</option>
+                @empty
+                    <option value="Phòng 03 (IMAX)" {{ $roomFilter === 'Phòng 03 (IMAX)' ? 'selected' : '' }}>Phòng chiếu: Phòng 03 (IMAX)</option>
+                @endforelse
             </select>
 
             <select name="status" onchange="this.form.submit()" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
@@ -59,19 +64,39 @@
     {{-- Scanner Split Card --}}
     <div class="grid grid-cols-1 lg:grid-cols-[0.8fr_1.3fr] gap-4 items-stretch">
         <div class="rounded-2xl bg-[#141620] text-white p-5 flex flex-col items-center justify-between text-center gap-4">
-            <p class="self-start text-[10px] font-bold tracking-[0.14em] text-slate-400 uppercase">VÉ VỪA QUÉT</p>
-            <div class="rounded-xl bg-white p-2.5 text-[#141620]">
-                <x-qr-code :value="$lastResult['code']" :size="112" />
-            </div>
-            <div>
-                <p class="text-base font-extrabold">{{ $lastResult['code'] }}</p>
-                <p class="text-[11px] text-slate-400 mt-0.5">
-                    {{ $scanStage === 'pending' ? 'Vé đang kiểm tra · Chưa ghi nhận vào phòng (14b)' : 'Máy quét sẵn sàng cho vé tiếp theo' }}
-                </p>
-            </div>
+            <p class="self-start text-[10px] font-bold tracking-[0.14em] text-slate-400 uppercase">VÉ ĐANG KIỂM TRA</p>
+            @if (! empty($lastResult['code']))
+                <div class="rounded-xl bg-white p-2.5 text-[#141620]">
+                    <x-qr-code :value="$lastResult['code']" :size="112" />
+                </div>
+                <div>
+                    <p class="text-base font-extrabold">{{ $lastResult['code'] }}</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">
+                        {{ $scanStage === 'pending' ? 'Vé đang kiểm tra · Chưa ghi nhận vào phòng' : 'Đã xử lý lượt quét · Sẵn sàng vé tiếp theo' }}
+                    </p>
+                </div>
+            @else
+                <div class="rounded-xl bg-white/8 p-5 text-slate-300">
+                    <x-icon name="qr-code" class="size-12 mx-auto opacity-75" />
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-white">Chưa có vé nào được quét</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Quét mã QR hoặc nhập mã vé phía trên</p>
+                </div>
+            @endif
         </div>
 
-        @if ($scanStage === 'pending')
+        @if (empty($lastResult))
+            <div class="rounded-2xl bg-white p-6 flex flex-col justify-center gap-2.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+                <h2 class="text-lg font-bold tracking-tight text-[#141620]">Sẵn sàng đón khách vào phòng chiếu</h2>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Quét mã QR trên vé điện tử hoặc vé in tại quầy để hệ thống kiểm tra tính hợp lệ, đúng suất chiếu và độ tuổi theo quy định trước khi cho khách vào phòng.
+                </p>
+                <p class="text-[11px] text-slate-400">
+                    Phòng đang chọn: <strong class="text-[#141620]">{{ $roomFilter }}</strong> · Đã có <strong class="text-[#141620]">{{ $logs->count() }}</strong> lượt soát ghi nhận gần đây.
+                </p>
+            </div>
+        @elseif ($scanStage === 'pending')
             <div class="rounded-2xl bg-white p-6 flex flex-col justify-between gap-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div class="space-y-3">
                     <h2 class="text-xl font-bold tracking-tight text-[#141620]">Kiểm tra vé trước khi vào phòng</h2>
@@ -81,12 +106,11 @@
                     <div class="space-y-1 text-xs text-slate-600 leading-relaxed">
                         <p>{{ $lastResult['room'] }} · {{ $lastResult['time'] }} · Ghế {{ str_replace(' · ', ', ', $lastResult['seats']) }}</p>
                         <p>Khách hàng: {{ $lastResult['holder'] }} · Sinh năm {{ $lastResult['birthYear'] }}</p>
-                        <p>Kính 3D / Kèm: Không (Suất IMAX 2D)</p>
                     </div>
 
                     <div class="space-y-1.5 pt-2 text-xs text-[#141620]">
                         <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Mã QR hợp lệ &amp; đúng suất</p>
-                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Đủ độ tuổi theo nhãn {{ $lastResult['ageRating'] }}</p>
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Kiểm tra độ tuổi theo nhãn {{ $lastResult['ageRating'] }}</p>
                         <label class="flex items-center gap-2 cursor-pointer pt-0.5">
                             <input type="checkbox" class="size-4 rounded accent-[#D92D43] cursor-pointer" />
                             Phát kính 3D (nếu suất 3D)
@@ -173,7 +197,7 @@
         </div>
     </div>
 
-    <a href="{{ route('ops.checkin', ['stage' => 'pending']) }}" class="w-full sm:w-48 h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs inline-flex items-center justify-center">
+    <a href="{{ route('ops.checkin', ['reset' => 1]) }}" class="w-full sm:w-48 h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs inline-flex items-center justify-center">
         Làm mới
     </a>
 </div>

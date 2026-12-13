@@ -93,7 +93,7 @@ class Sprint4CinemaComparisonTest extends TestCase
         //    - Nhóm IMAX: SC-101 (19:45 ~ 21:57, ghế Thường IMAX => Từ 120.000 đ dù gia_co_ban là 135.000 đ)
         $ph01Schedule = $this->get('/schedule?cinema='.urlencode('CGV Hùng Vương Plaza').'&movie=PH01&date='.$tomorrowYmd);
         $ph01Schedule->assertOk();
-        $ph01Schedule->assertSeeInOrder(['2D', '16:30', '~ 18:42', 'Phụ đề', '75.000 đ']);
+        $ph01Schedule->assertSeeInOrder(['2D', 'Phụ đề', '16:30', '~ 18:42', '75.000 đ']);
         $ph01Schedule->assertSeeInOrder(['21:15', '~ 23:27', '95.000 đ']);
         $ph01Schedule->assertSeeInOrder(['IMAX', '19:45', '~ 21:57', '120.000 đ']);
 

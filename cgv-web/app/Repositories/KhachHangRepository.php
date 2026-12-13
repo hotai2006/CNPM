@@ -95,14 +95,16 @@ class KhachHangRepository
         return $kh->fresh('theHoiVien.lichSuDiems');
     }
 
-    public function addPointActivity(string $maThe, string $title, int $delta, string $hetHan = '31/12/2027'): void
+    public function addPointActivity(string $maThe, string $title, int $delta, ?string $hetHan = null): void
     {
+        $nowVn = now('Asia/Ho_Chi_Minh');
+
         LichSuDiem::create([
             'ma_the' => $maThe,
-            'ngay_giao_dich' => now()->format('d/m'),
+            'ngay_giao_dich' => $nowVn->format('d/m'),
             'tieu_de' => $title,
             'diem_thay_doi' => $delta,
-            'het_han' => $hetHan,
+            'het_han' => $hetHan ?? $nowVn->copy()->endOfYear()->addYear()->format('d/m/Y'),
         ]);
     }
 

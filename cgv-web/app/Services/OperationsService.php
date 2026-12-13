@@ -246,7 +246,7 @@ class OperationsService
         return [
             'stage' => 'pending',
             'ok' => true,
-            'reason' => 'Vé hợp lệ cho từng ghế · Chưa ghi nhận vào phòng (14b).',
+            'reason' => 'Vé hợp lệ · Chưa ghi nhận vào phòng.',
             'modal' => null,
             'result' => $this->formatCheckInTicketCard($ve, 'Vé hợp lệ · Chưa ghi nhận vào phòng'),
             'log' => null,
@@ -543,11 +543,13 @@ class OperationsService
         $actual = (int) $data['actual_counted'];
         $diff = $actual - $systemRevenue;
 
+        $nowVn = now('Asia/Ho_Chi_Minh');
+
         return $this->pricingRepo->upsertReconciliation([
             'ma_bb' => $data['ma_bb'] ?? 'BB-3011-C2',
             'ma_nv' => $data['ma_nv'] ?? 'NV01',
-            'ngay_doi_soat' => '2026-11-30',
-            'ca_lam_viec' => $data['ca_lam_viec'] ?? 'Ca tối · 30/11/2026',
+            'ngay_doi_soat' => $nowVn->toDateString(),
+            'ca_lam_viec' => $data['ca_lam_viec'] ?? ('Ca tối · '.$nowVn->format('d/m/Y')),
             'doanh_thu_he_thong' => $systemRevenue,
             'tien_mat_thuc_te' => $actual,
             'chenh_lech' => $diff,

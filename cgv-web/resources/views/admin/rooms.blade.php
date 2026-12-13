@@ -203,9 +203,9 @@
             <p class="text-[11px] text-slate-400">Chọn cọ loại ghế phía trên rồi nhấp vào từng ghế để cập nhật ngay vào CSDL.</p>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button type="button" onclick="window.cgvToast(@js('Đã lưu sơ đồ ghế '.$room->ten_phong.'!'), 'success')" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
-                    Lưu sơ đồ ghế
-                </button>
+                <a href="{{ route('admin.rooms', ['room' => $room->ma_phong, 'cinema' => $cinemaFilter]) }}" class="h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold inline-flex items-center justify-center">
+                    Đồng bộ &amp; kiểm tra sơ đồ
+                </a>
                 <button type="button" id="quick-maint-brush-btn" class="h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                     Khóa ghế bảo trì
                 </button>

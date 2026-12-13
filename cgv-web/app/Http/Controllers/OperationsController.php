@@ -38,11 +38,87 @@ class OperationsController extends Controller
     public function overview(): View
     {
         $metrics = $this->opsService->computeShiftMetrics();
+        $activeCinemaId = (string) session('auth_cinema_id', \App\Models\ThamSo::strValue('ACTIVE_CINEMA_ID', 'RAP01'));
+        $cinemas = $this->roomRepo->allCinemas();
+        $activeCinema = $cinemas->firstWhere('ma_rap', $activeCinemaId)
+            ?? $cinemas->firstWhere('ten_rap', (string) session('selected_cinema', ''))
+            ?? $cinemas->first();
+        $cinemaId = $activeCinema?->ma_rap ?? 'RAP01';
+        $todayYmd = now('Asia/Ho_Chi_Minh')->toDateString();
+
+        $cinemaRooms = $this->roomRepo->allRooms()->where('ma_rap', $cinemaId)->values();
+        $allCinemaShows = $this->showtimeRepo->allWithRelations()
+            ->filter(fn ($st) => $st->phongChieu?->ma_rap === $cinemaId)
+            ->values();
+        $todayShows = $allCinemaShows
+            ->filter(fn ($st) => $st->ngay_chieu?->format('Y-m-d') === $todayYmd)
+            ->values();
+
+        $checkedInCount = (int) \App\Models\Ve::where('trang_thai', 'Đã sử dụng')
+            ->whereHas('suatChieu.phongChieu', fn ($q) => $q->where('ma_rap', $cinemaId))
+            ->count();
+        $soldInCinemaCount = (int) \App\Models\Ve::whereIn('trang_thai', ['Đã bán', 'Đã sử dụng'])
+            ->whereHas('suatChieu.phongChieu', fn ($q) => $q->where('ma_rap', $cinemaId))
+            ->count();
+        $checkedPercent = $soldInCinemaCount > 0 ? round(($checkedInCount / $soldInCinemaCount) * 100, 1) : 0.0;
+
+        $liveRooms = $cinemaRooms->map(function ($room) use ($allCinemaShows, $todayYmd) {
+            $roomShows = $allCinemaShows->where('ma_phong', $room->ma_phong)->values();
+            $st = $roomShows->first(fn ($s) => $s->ngay_chieu?->format('Y-m-d') === $todayYmd && $s->isBookable())
+                ?? $roomShows->first(fn ($s) => $s->isBookable())
+                ?? $roomShows->sortByDesc('bat_dau')->first();
+
+            $roomMaintenance = $room->trang_thai !== 'Hoạt động';
+            if ($roomMaintenance || ! $st) {
+                return [
+                    'room' => "{$room->ma_phong} · {$room->dinh_dang_phong}",
+                    'movie' => $roomMaintenance ? 'Đang bảo trì phòng' : 'Chưa xếp suất chiếu',
+                    'time' => '—',
+                    'sold' => "0 / {$room->so_ghe} · 0,0%",
+                    'checked' => '0 / 0',
+                    'status' => $roomMaintenance ? ($room->trang_thai ?: 'Bảo trì') : 'Trống lịch',
+                    'ok' => ! $roomMaintenance,
+                    'action' => $roomMaintenance ? 'Cấu hình phòng' : 'Xếp lịch chiếu',
+                    'route' => $roomMaintenance ? 'admin.rooms' : 'admin.movies',
+                ];
+            }
+
+            $totalSeats = max(1, (int) ($st->total_seats ?: $room->so_ghe));
+            $soldSeats = (int) ($st->ves->whereIn('trang_thai', ['Đã bán', 'Đã sử dụng'])->count());
+            $checkedSeats = (int) ($st->ves->where('trang_thai', 'Đã sử dụng')->count());
+            $pctStr = str_replace('.', ',', number_format(min(100, ($soldSeats / $totalSeats) * 100), 1));
+            $statusLabel = $st->isPast()
+                ? 'Đã chiếu / Kết thúc'
+                : ($st->isClosed()
+                    ? 'Ngừng mở bán'
+                    : ($st->isSoldOut() ? 'Đã hết ghế' : 'Đang mở bán'));
+
+            return [
+                'room' => "{$room->ma_phong} · {$st->baseFormatLabel()}",
+                'movie' => ($st->phim?->ten_phim ?? 'Suất chiếu').' · '.($st->phim?->nhan_do_tuoi ?? 'P'),
+                'time' => $st->bat_dau->format('H:i').' – '.$st->ket_thuc->format('H:i').' ('.$st->ngay_chieu->format('d/m').')',
+                'sold' => "{$soldSeats} / {$totalSeats} · {$pctStr}%",
+                'checked' => "{$checkedSeats} / {$soldSeats}",
+                'status' => $statusLabel,
+                'ok' => $st->isBookable(),
+                'action' => 'Soát QR · POS',
+                'route' => $st->isBookable() ? 'ops.pos' : 'ops.checkin',
+            ];
+        })->values();
 
         return view('ops.overview', [
             'metrics' => $metrics,
+            'cinemaName' => $activeCinema?->ten_rap ?? 'CGV Cinemas',
+            'todayDmy' => now('Asia/Ho_Chi_Minh')->format('d/m/Y'),
+            'roomsCount' => $cinemaRooms->count(),
+            'todayShowtimesCount' => $todayShows->count(),
+            'activeShowsCount' => $allCinemaShows->filter->isBookable()->count(),
+            'checkedInCount' => $checkedInCount,
+            'soldInCinemaCount' => $soldInCinemaCount,
+            'checkedPercent' => $checkedPercent,
+            'liveRooms' => $liveRooms,
             'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
-            'staffSub' => session('auth_staff_sub', 'Quản lý · Ca tối'),
+            'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
         ]);
     }
 
@@ -403,28 +479,26 @@ class OperationsController extends Controller
 
     public function checkin(Request $request): View
     {
+        if ($request->boolean('reset')) {
+            session()->forget('checkin_state');
+        }
+
         $statusFilter = $request->input('status', 'Tất cả lượt soát');
-        $roomFilter = $request->input('room', 'Phòng 03 (IMAX)');
+        $roomsList = $this->roomRepo->allRooms();
+        $defaultRoomLabel = $roomsList->first()
+            ? "{$roomsList->first()->ten_phong} ({$roomsList->first()->dinh_dang_phong})"
+            : 'Phòng 03 (IMAX)';
+        $roomFilter = $request->input('room', $defaultRoomLabel);
         $expectedShowtimeId = (string) $request->input('showtime_id', 'ALL');
         $logs = $this->orderRepo->recentCheckInLogs($statusFilter);
         $showtimesList = $this->showtimeRepo->allWithRelations();
 
         $state = session('checkin_state', [
-            'stage' => 'admitted',
-            'result' => [
-                'code' => 'VE-88412',
-                'movieTitle' => 'Lật Mặt 8',
-                'ageRating' => 'C16',
-                'time' => '19:45',
-                'seats' => 'D4',
-                'room' => 'Phòng 03 (IMAX)',
-                'holder' => 'Nguyễn Minh Anh',
-                'birthYear' => 2004,
-                'note' => 'Đã ghi nhận lúc 19:32 · Không ghi nhận trùng lần nữa.',
-            ],
+            'stage' => 'idle',
+            'result' => null,
         ]);
 
-        if ($request->filled('stage')) {
+        if ($request->filled('stage') && ! empty($state['result'])) {
             $state['stage'] = $request->input('stage');
             session(['checkin_state' => $state]);
         }
@@ -433,12 +507,15 @@ class OperationsController extends Controller
             'scanStage' => $state['stage'],
             'lastResult' => $state['result'],
             'logs' => $logs,
+            'roomsList' => $roomsList,
             'showtimesList' => $showtimesList,
             'expectedShowtimeId' => $expectedShowtimeId,
             'roomFilter' => $roomFilter,
             'statusFilter' => $statusFilter,
+            'cinemaName' => session('selected_cinema', 'CGV Hùng Vương Plaza'),
+            'todayDmy' => now('Asia/Ho_Chi_Minh')->format('d/m/Y'),
             'staffName' => session('auth_staff_name', 'Lê Hoàng'),
-            'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
+            'staffSub' => session('auth_staff_sub', 'Nhân viên soát vé'),
         ]);
     }
 

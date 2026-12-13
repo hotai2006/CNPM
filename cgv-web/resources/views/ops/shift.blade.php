@@ -21,7 +21,7 @@
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#141620]">Bàn giao ca, rõ từng khoản.</h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                {{ $isMorning ? 'Ca sáng 08:00 – 14:00 · Quầy 01 · Trần Hùng' : 'Ca tối 14:00 – 22:00 · Quầy 02 · Trần Hùng' }}
+                {{ $isMorning ? "Ca sáng 08:00 – 14:00 · {$staffName}" : "Ca tối 14:00 – 22:00 · {$staffName}" }}
             </p>
         </div>
         <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EAF5EE] px-3 py-1 text-[11px] font-bold text-[#1F7A47]">
@@ -40,10 +40,9 @@
         </form>
 
         <div class="flex items-center gap-2.5">
-            <button type="button" onclick="window.cgvToast('Ca tối hiện tại đang hoạt động.', 'info')" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs cursor-pointer">Mở ca mới</button>
-            <a href="{{ route('ops.shift') }}" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs inline-flex items-center">
+            <a href="{{ route('ops.shift', ['shift' => $shiftSelect]) }}" class="h-9 px-4 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs inline-flex items-center">
                 <x-icon name="refresh-cw" class="size-3.5 mr-1.5" />
-                Làm mới
+                Làm mới số liệu
             </a>
         </div>
     </div>
@@ -113,10 +112,6 @@
                     Xem chi tiết hóa đơn ca
                 </button>
             </div>
-
-            <button type="button" onclick="window.cgvToast('Đã lưu nháp biên bản đóng ca.', 'success')" class="text-xs text-slate-500 hover:text-[#141620] cursor-pointer">
-                Đóng ca &amp; lưu
-            </button>
         </div>
 
         <form method="POST" action="{{ route('ops.shift.post') }}" class="space-y-3">
