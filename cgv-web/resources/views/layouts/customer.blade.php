@@ -79,10 +79,6 @@
                                 <x-icon name="user" class="size-3.5 text-slate-400" />
                                 Hồ sơ hội viên
                             </button>
-                            <a href="{{ route('admin.movies') }}" class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-white/8 transition-colors">
-                                <span>Quản trị hệ thống</span>
-                                <x-icon name="arrow-up-right" class="size-3.5 text-slate-400" />
-                            </a>
                         @endif
                         <div class="my-1 h-px bg-white/10"></div>
                         <form method="POST" action="{{ route('auth.logout') }}">

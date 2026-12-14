@@ -68,7 +68,10 @@ class CgvRoutesAndRulesTest extends TestCase
 
         $this->get('/')
             ->assertStatus(200)
-            ->assertSee('Quản trị hệ thống');
+            ->assertDontSee('Quản trị hệ thống')
+            ->assertDontSee(route('admin.movies'), false);
+
+        $this->get('/admin/movies')->assertStatus(403);
     }
 
     public function test_booking_and_refund_update_seat_inventory_atomically(): void
