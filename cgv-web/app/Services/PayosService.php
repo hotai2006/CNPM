@@ -233,6 +233,24 @@ class PayosService
     }
 
     /**
+     * Nhận diện payload kiểm thử xác minh Webhook URL từ trang quản trị my.payos.vn
+     * (payOS gửi mẫu orderCode=123 / description=VQRIO123 và yêu cầu HTTP 200).
+     *
+     * @param  array<string, mixed>  $webhookBody
+     */
+    public function isVerificationWebhook(array $webhookBody): bool
+    {
+        $data = is_array($webhookBody['data'] ?? null) ? $webhookBody['data'] : [];
+        $orderCode = (int) ($data['orderCode'] ?? 0);
+        $description = trim((string) ($data['description'] ?? ''));
+        $paymentLinkId = trim((string) ($data['paymentLinkId'] ?? ''));
+
+        return $orderCode === 123
+            || in_array($description, ['VQRIO123', 'Ma giao dich thu nghiem'], true)
+            || $paymentLinkId === '124c33293c43417ab7879e14c8d9eb18';
+    }
+
+    /**
      * @param  array<string, mixed>  $context
      */
     public function rememberPendingContext(int|string $orderCode, array $context): void
@@ -393,8 +411,8 @@ class PayosService
             }
 
             Cache::put("payos_done:{$orderCode}", $don->ma_don, now()->addHours(3));
-            if ($flow === 'booking' && session()->has('booking_draft')) {
-                session()->forget('booking_draft');
+            if ($flow === 'booking') {
+                session()->forget(['booking_draft', 'active_hold_order_id']);
             }
             if ((string) session('payos_pending_order.orderCode') === (string) $orderCode) {
                 session()->forget('payos_pending_order');

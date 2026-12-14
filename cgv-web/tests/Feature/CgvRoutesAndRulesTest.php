@@ -376,6 +376,68 @@ class CgvRoutesAndRulesTest extends TestCase
             'so_tien' => 158000,
             'trang_thai' => 'Thành công',
         ]);
+
+        // Webhook kiểm thử xác minh URL từ trang quản trị my.payos.vn (orderCode=123 / VQRIO123) phải trả 200
+        $probeData = [
+            'accountNumber' => '12345678',
+            'amount' => 3000,
+            'code' => '00',
+            'counterAccountBankId' => '',
+            'counterAccountBankName' => '',
+            'counterAccountName' => '',
+            'counterAccountNumber' => '',
+            'currency' => 'VND',
+            'desc' => 'Thành công',
+            'description' => 'VQRIO123',
+            'orderCode' => 123,
+            'paymentLinkId' => '124c33293c43417ab7879e14c8d9eb18',
+            'reference' => 'TF230204212323',
+            'transactionDateTime' => '2023-02-04 18:25:00',
+            'virtualAccountName' => '',
+            'virtualAccountNumber' => '',
+        ];
+        ksort($probeData);
+        $probeSigStr = implode('&', array_map(fn ($k, $v) => $k.'='.$v, array_keys($probeData), $probeData));
+        $probeSig = hash_hmac('sha256', $probeSigStr, $checksumKey);
+
+        $this->postJson('/payos/webhook', [
+            'code' => '00',
+            'desc' => 'success',
+            'success' => true,
+            'data' => $probeData,
+            'signature' => $probeSig,
+        ])->assertStatus(200)->assertJson([
+            'success' => true,
+            'error' => 0,
+            'message' => 'Webhook verified',
+        ]);
+
+        // Webhook chữ ký hợp lệ nhưng mã đơn không có trong cache chờ vẫn trả 200 để payOS không tắt webhook
+        $unknownData = [
+            'accountNumber' => '1012345678',
+            'amount' => 50000,
+            'code' => '00',
+            'currency' => 'VND',
+            'desc' => 'success',
+            'description' => 'CGV999999',
+            'orderCode' => 999888777,
+            'paymentLinkId' => 'link-unknown-999',
+        ];
+        ksort($unknownData);
+        $unknownSigStr = implode('&', array_map(fn ($k, $v) => $k.'='.$v, array_keys($unknownData), $unknownData));
+        $unknownSig = hash_hmac('sha256', $unknownSigStr, $checksumKey);
+
+        $this->postJson('/payos/webhook', [
+            'code' => '00',
+            'desc' => 'success',
+            'success' => true,
+            'data' => $unknownData,
+            'signature' => $unknownSig,
+        ])->assertStatus(200)->assertJson([
+            'success' => true,
+            'error' => 0,
+            'ignored' => true,
+        ]);
     }
 
     public function test_auth_login_rejection_and_password_reset_flow(): void

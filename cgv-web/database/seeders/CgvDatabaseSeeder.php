@@ -440,7 +440,9 @@ class CgvDatabaseSeeder extends Seeder
             : $tomorrow->copy()->setTime(10, 30, 0);
         $pastShowStart = $nowVn->hour >= 2
             ? $nowVn->copy()->subHours(2)->startOfMinute()
-            : $yesterday->copy()->setTime(19, 0, 0);
+            : ($nowVn->gt($today->copy()->startOfDay())
+                ? $today->copy()->startOfDay()
+                : $yesterday->copy()->setTime(19, 0, 0));
 
         $showtimes = [
             // Suất chuẩn P03 IMAX ngày mai (luôn mở bán để đặt & test RB1)

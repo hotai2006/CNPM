@@ -169,6 +169,21 @@ class PayosController extends Controller
             $context = $this->payosService->getPendingContext($orderCode);
             $flow = $context['flow'] ?? 'booking';
 
+            if ($flow === 'booking') {
+                session()->forget(['booking_draft', 'active_hold_order_id']);
+            }
+            if ((string) session('payos_pending_order.orderCode') === (string) $orderCode) {
+                session()->forget('payos_pending_order');
+            }
+
+            session()->flash('toast_success', 'Thanh toán VietQR payOS thành công! Mã đơn '.$existing->ma_don.'.');
+            if ($flow === 'concessions') {
+                session()->flash('last_fb_order', $existing->ma_don);
+            }
+            if ($flow === 'booking') {
+                session()->flash('active_modal', 'payment-success');
+            }
+
             return response()->json([
                 'ok' => true,
                 'paid' => true,
@@ -244,6 +259,12 @@ class PayosController extends Controller
         if (($res['ok'] ?? false) && $status === 'PAID') {
             try {
                 $don = $this->payosService->finalizePaidOrder($orderCode);
+                if ($flow === 'booking') {
+                    session()->forget(['booking_draft', 'active_hold_order_id']);
+                }
+                if ((string) session('payos_pending_order.orderCode') === (string) $orderCode) {
+                    session()->forget('payos_pending_order');
+                }
                 $url = $this->redirectUrlForFlow($flow, $don?->ma_don, $don?->ma_suat);
 
                 return redirect($url)
@@ -286,26 +307,48 @@ class PayosController extends Controller
     {
         $payload = $request->all();
         if (! $this->payosService->verifyWebhookSignature($payload)) {
-            return response()->json(['error' => 1, 'message' => 'Invalid signature'], 400);
+            return response()->json(['success' => false, 'error' => 1, 'message' => 'Invalid signature'], 400);
+        }
+
+        if ($this->payosService->isVerificationWebhook($payload)) {
+            return response()->json([
+                'success' => true,
+                'error' => 0,
+                'message' => 'Webhook verified',
+            ]);
         }
 
         $orderCode = $payload['data']['orderCode'] ?? null;
         $code = (string) ($payload['code'] ?? '');
         if ($orderCode && ($code === '00' || ! empty($payload['success']))) {
+            $orderCodeStr = (string) $orderCode;
+            $hasExisting = (bool) $this->orderRepo->findOrderByPaymentReference('PAYOS-'.$orderCodeStr);
+            $hasPending = $this->payosService->getPendingContext($orderCodeStr) !== null;
+
+            if (! $hasExisting && ! $hasPending) {
+                return response()->json([
+                    'success' => true,
+                    'error' => 0,
+                    'ignored' => true,
+                    'message' => 'Webhook acknowledged (no matching pending order)',
+                ]);
+            }
+
             try {
-                $don = $this->payosService->finalizePaidOrder((string) $orderCode);
+                $don = $this->payosService->finalizePaidOrder($orderCodeStr);
 
                 return response()->json([
+                    'success' => true,
                     'error' => 0,
                     'message' => 'Webhook processed',
                     'orderId' => $don?->ma_don,
                 ]);
             } catch (Throwable $e) {
-                return response()->json(['error' => 1, 'message' => $e->getMessage()], 422);
+                return response()->json(['success' => false, 'error' => 1, 'message' => $e->getMessage()], 422);
             }
         }
 
-        return response()->json(['error' => 0, 'message' => 'Ignored']);
+        return response()->json(['success' => true, 'error' => 0, 'message' => 'Ignored']);
     }
 
     private function redirectUrlForFlow(string $flow, ?string $orderId, ?string $showtimeId): string
