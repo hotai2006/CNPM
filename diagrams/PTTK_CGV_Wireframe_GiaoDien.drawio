@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" modified="2026-11-30T22:45:00.000Z" agent="Antigravity-Wireframe-Generator" version="24.7.0" type="device">
   <diagram id="cgv_01" name="01_DangNhap_DangKy_QuenMK">
-    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="670" math="0" shadow="0">
+    <mxGraphModel dx="1422" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="670" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -101,6 +101,15 @@
         <mxCell id="cgv_01_btn_39" value="Gửi mã xác thực OTP →" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D92D43;strokeColor=#D92D43;fontColor=#FFFFFF;fontStyle=1;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="510" y="394" width="480" height="38" as="geometry" />
         </mxCell>
+        <mxCell id="cgv_01_otp_panel" value="" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="20" width="440" height="630" as="geometry" />
+        </mxCell>
+        <mxCell id="cgv_01_otp_hdr" value="&lt;b style='font-size:15px;letter-spacing:0.3px'&gt;XÁC THỰC SỐ ĐIỆN THOẠI (OTP) — BƯỚC 02 / 02&lt;/b&gt;" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="20" width="440" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="cgv_01_otp_back" value="← Quay lại chỉnh sửa thông tin" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="1068" y="78" width="384" height="22" as="geometry" />
+        </mxCell>
         <mxCell id="cgv_01_txt_41" value="Xác thực số điện thoại" style="text;html=1;whiteSpace=wrap;fillColor=none;strokeColor=none;fontColor=#0f172a;fontSize=12;align=left;verticalAlign=top;spacingLeft=0;spacingRight=4;spacingTop=2;spacingBottom=2;" vertex="1" parent="1">
           <mxGeometry x="1068" y="114" width="384" height="26" as="geometry" />
         </mxCell>
@@ -149,7 +158,7 @@
         <mxCell id="cgv_01_txt_56" value="&lt;u&gt;← Quay lại Đăng nhập&lt;/u&gt;" style="text;html=1;whiteSpace=wrap;fillColor=none;strokeColor=none;fontColor=#334155;fontSize=11.5;align=center;verticalAlign=top;spacingLeft=4;spacingRight=4;spacingTop=2;spacingBottom=2;" vertex="1" parent="1">
           <mxGeometry x="1568.0" y="468" width="384" height="22" as="geometry" />
         </mxCell>
-      <mxCell id="cgv_01_otp_panel" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#cbd5e1;" vertex="1" parent="1"><mxGeometry x="1040" y="20" width="440" height="590" as="geometry" /></mxCell><mxCell id="cgv_01_otp_hdr" value="XÁC THỰC SỐ ĐIỆN THOẠI (OTP) — BƯỚC 02 / 02" style="rounded=0;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.4;fontColor=#0f172a;fontSize=14;align=left;verticalAlign=middle;spacingLeft=16;spacingRight=8;" vertex="1" parent="1"><mxGeometry x="1040" y="20" width="440" height="38" as="geometry" /></mxCell><mxCell id="cgv_01_otp_back" value="← Quay lại chỉnh sửa thông tin" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1"><mxGeometry x="1068" y="78" width="384" height="22" as="geometry" /></mxCell></root>
+      </root>
     </mxGraphModel>
   </diagram>
   <diagram id="cgv_02" name="02_TrangChu_TraCuuPhim">
