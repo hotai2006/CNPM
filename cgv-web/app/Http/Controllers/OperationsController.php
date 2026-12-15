@@ -198,7 +198,10 @@ class OperationsController extends Controller
         $members = $this->customerRepo->filterMembers(null, null);
         $lastPosOrderId = session('last_pos_order');
         $lastPosOrder = $lastPosOrderId
-            ? DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'ves.ghe', 'chiTietCombos.combo'])->find($lastPosOrderId)
+            ? DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'ves.ghe', 'chiTietCombos.combo', 'nhanVien'])->find($lastPosOrderId)
+            : null;
+        $lastPosFbReceipt = $lastPosOrder && $lastPosOrder->chiTietCombos->isNotEmpty()
+            ? $this->buildFbReceiptPayload($lastPosOrder)
             : null;
 
         return view('ops.pos', [
@@ -215,6 +218,7 @@ class OperationsController extends Controller
             'search' => $search,
             'selectedDate' => $selectedDate,
             'lastPosOrder' => $lastPosOrder,
+            'lastPosFbReceipt' => $lastPosFbReceipt,
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
@@ -288,15 +292,66 @@ class OperationsController extends Controller
     {
         $search = (string) $request->input('q', '');
         $combos = $this->pricingRepo->allCombos($search)->where('trang_thai', 'Đang bán')->values();
+        $lastFbOrderId = session('last_fb_order');
+        $lastFbOrderModel = $lastFbOrderId
+            ? DonHang::with(['chiTietCombos.combo', 'nhanVien', 'suatChieu.phim', 'suatChieu.phongChieu.rapChieu'])->find($lastFbOrderId)
+            : null;
+        $lastFbReceipt = $lastFbOrderModel ? $this->buildFbReceiptPayload($lastFbOrderModel) : null;
 
         return view('ops.concessions', [
             'combos' => $combos,
             'search' => $search,
-            'lastFbOrder' => session('last_fb_order'),
+            'lastFbOrder' => $lastFbOrderId,
+            'lastFbOrderModel' => $lastFbOrderModel,
+            'lastFbReceipt' => $lastFbReceipt,
             'inventory' => $this->inventoryService->summary(),
             'staffName' => session('auth_staff_name', 'Trần Hùng'),
             'staffSub' => session('auth_staff_sub', 'Ca tối · 14:00 – 22:00'),
         ]);
+    }
+
+    /**
+     * Tạo payload phiếu in nhiệt F&B (khổ K80) từ đơn hàng đã thanh toán.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildFbReceiptPayload(DonHang $order): array
+    {
+        $activeCinemaId = \App\Models\ThamSo::allAsMap()['ACTIVE_CINEMA_ID'] ?? 'RAP01';
+        $cinemaName = $order->suatChieu?->phongChieu?->rapChieu?->ten_rap
+            ?? $this->roomRepo->allCinemas()->firstWhere('ma_rap', $activeCinemaId)?->ten_rap
+            ?? session('selected_cinema', 'CGV Hùng Vương Plaza');
+
+        $pickupCode = $order->ma_fb_hien_thi ?: $order->ma_don;
+        $items = $order->chiTietCombos->map(fn ($line) => [
+            'name' => $line->combo?->ten_combo ?? $line->ma_combo,
+            'qty' => (int) $line->so_luong,
+            'unitPrice' => (int) $line->don_gia,
+            'subtotal' => (int) $line->thanh_tien,
+        ])->values()->all();
+
+        $movieLine = null;
+        if ($order->suatChieu) {
+            $movieLine = trim(implode(' · ', array_filter([
+                $order->suatChieu->phim?->ten_phim,
+                $order->suatChieu->bat_dau?->format('H:i d/m'),
+                $order->ghe_tom_tat ? 'Ghế '.$order->ghe_tom_tat : null,
+            ])));
+        }
+
+        return [
+            'paid' => $order->trang_thai === 'Đã thanh toán',
+            'orderId' => $order->ma_don,
+            'pickupCode' => $pickupCode,
+            'cinemaName' => $cinemaName,
+            'staffName' => $order->nhanVien?->ho_ten ?? session('auth_staff_name', 'Nhân viên quầy'),
+            'createdAt' => ($order->thoi_gian_tao ?? now('Asia/Ho_Chi_Minh'))->copy()->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i'),
+            'paymentMethod' => $order->phuong_thuc ?: 'Tiền mặt tại quầy F&B',
+            'movieLine' => $movieLine,
+            'items' => $items,
+            'total' => (int) $order->tong_tien_combo,
+            'qrSvg' => \App\Support\CgvFormat::qrSvg("CGV-FB|{$pickupCode}|{$order->ma_don}", 112, 1),
+        ];
     }
 
     public function saveInventoryRecipe(Request $request): RedirectResponse

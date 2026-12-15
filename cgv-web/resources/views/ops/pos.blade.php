@@ -280,12 +280,13 @@
                 <x-icon name="arrow-right" class="size-3.5 ml-1.5" />
             </button>
 
-            <button type="button" onclick="window.print(); window.cgvToast('Đang in phiếu F&B tại quầy...', 'success')" class="w-full h-11 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
+            <button type="button" id="pos-print-fb-btn" class="w-full h-11 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">
                 In phiếu F&amp;B
             </button>
         </form>
     </div>
 </div>
+<x-fb-receipt-printer />
 @endsection
 
 @push('scripts')
@@ -295,6 +296,10 @@
     const membersList = @json($membersJson);
     const posCombos = @json($posCombosJson);
     const posVouchers = @json($posVouchersJson);
+    const lastPosFbReceipt = @json($lastPosFbReceipt ?? null);
+    const posCinemaName = @json($activeShowtime?->phongChieu?->rapChieu?->ten_rap ?? $selectedCinema ?? 'CGV Hùng Vương Plaza');
+    const posStaffName = @json($staffName ?? 'Nhân viên bán vé');
+    const posMovieLineBase = @json(($activeShowtime?->phim?->ten_phim ?? '').($activeShowtime?->bat_dau ? ' · '.$activeShowtime->bat_dau->format('H:i d/m') : ''));
     let posSeats = [];
     function applyPosSummaryUi(ticketTotal, comboTotal, discount, grand, lines) {
         const cash = Number(document.getElementById('pos-cash-received')?.value || 0);
@@ -372,13 +377,52 @@
         });
     });
 
+    let posComboDirty = false;
     document.querySelectorAll('[data-pos-combo-btn]').forEach((btn) => {
         btn.addEventListener('click', () => {
+            posComboDirty = true;
             const id = btn.dataset.id;
             const delta = Number(btn.dataset.posComboBtn);
             posCombos[id].qty = Math.max(0, posCombos[id].qty + delta);
             document.getElementById(`pos-cqty-${id}`).textContent = String(posCombos[id].qty);
             recalcPos(false);
+        });
+    });
+
+    document.getElementById('pos-print-fb-btn')?.addEventListener('click', () => {
+        if (lastPosFbReceipt && !posComboDirty && posSeats.length === 0) {
+            window.cgvPrintFbReceipt(lastPosFbReceipt);
+            return;
+        }
+
+        const items = Object.values(posCombos)
+            .filter((c) => Number(c.qty || 0) > 0)
+            .map((c) => ({
+                name: c.name,
+                qty: Number(c.qty),
+                unitPrice: Number(c.price),
+                subtotal: Number(c.price) * Number(c.qty),
+            }));
+
+        if (items.length === 0 && lastPosFbReceipt) {
+            window.cgvPrintFbReceipt(lastPosFbReceipt);
+            return;
+        }
+
+        const total = items.reduce((acc, it) => acc + it.subtotal, 0);
+        const seatSuffix = posSeats.length ? ` · Ghế ${posSeats.join(', ')}` : '';
+
+        window.cgvPrintFbReceipt({
+            paid: false,
+            orderId: 'Đơn POS nháp (chưa thu tiền)',
+            pickupCode: 'PHIẾU NHÁP',
+            cinemaName: posCinemaName,
+            staffName: posStaffName,
+            createdAt: new Date().toLocaleString('vi-VN', { hour12: false }),
+            paymentMethod: document.getElementById('pos-payment-method')?.value || 'Tiền mặt tại quầy',
+            movieLine: (posMovieLineBase + seatSuffix).trim() || null,
+            items,
+            total,
         });
     });
 

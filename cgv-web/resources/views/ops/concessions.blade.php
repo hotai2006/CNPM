@@ -63,8 +63,21 @@
             @csrf
             <input type="hidden" name="action" value="create" />
             <div class="space-y-2">
-                <h2 class="text-base font-bold text-[#141620]">Hóa đơn bắp nước</h2>
-                <p class="text-[11px] text-slate-400">{{ $lastFbOrder ?? 'HD-FB-2091' }}</p>
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-base font-bold text-[#141620]">Hóa đơn bắp nước</h2>
+                    @if (! empty($lastFbOrderModel))
+                        <span class="rounded-full bg-[#EAF5EE] px-2.5 py-0.5 text-[10px] font-bold text-[#1F7A47]">
+                            Đã lập {{ $lastFbOrderModel->ma_fb_hien_thi ?: $lastFbOrderModel->ma_don }}
+                        </span>
+                    @endif
+                </div>
+                <p id="fb-receipt-subtitle" class="text-[11px] text-slate-400">
+                    @if (! empty($lastFbOrderModel))
+                        Đơn vừa lập: {{ $lastFbOrderModel->ma_don }} · {{ \App\Support\CgvFormat::vnd($lastFbOrderModel->tong_tien_combo) }} (bấm In phiếu F&amp;B để in)
+                    @else
+                        Đơn mới (chưa lập hóa đơn)
+                    @endif
+                </p>
                 <select id="fb-paid-select" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                     <option value="unpaid" {{ empty($lastFbOrder) ? 'selected' : '' }}>Chưa thanh toán (Mua mới)</option>
                     <option value="paid" {{ !empty($lastFbOrder) ? 'selected' : '' }}>Đã thanh toán (Nhận tại quầy)</option>
@@ -98,7 +111,7 @@
             </button>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" onclick="window.print(); window.cgvToast(@js('Đang in phiếu F&B '.($lastFbOrder ?? '')), 'success')" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
+                <button type="button" id="fb-print-receipt-btn" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
                     In phiếu F&amp;B
                 </button>
                 <button type="button" id="fb-reset-btn" class="h-9 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] text-xs font-semibold cursor-pointer">
@@ -224,12 +237,17 @@
     </section>
     @endif
 </div>
+<x-fb-receipt-printer />
 @endsection
 
 @push('scripts')
 <script>
     const catalog = @json($combos->mapWithKeys(fn ($c) => [$c->ma_combo => ['name' => $c->ten_combo, 'price' => (int) $c->don_gia]]));
+    const lastPaidFbReceipt = @json($lastFbReceipt ?? null);
+    const fbCinemaName = @json($selectedCinema ?? 'CGV Hùng Vương Plaza');
+    const fbStaffName = @json($staffName ?? 'Nhân viên quầy');
     let fbCart = { CB01: 1, CB04: 1 };
+    let fbCartDirty = false;
 
     function renderFbCart() {
         const entries = Object.entries(fbCart).filter(([, qty]) => qty > 0);
@@ -267,6 +285,7 @@
     }
 
     window.fbUpdateQty = function (id, delta) {
+        fbCartDirty = true;
         fbCart[id] = Math.max(0, (fbCart[id] || 0) + delta);
         renderFbCart();
     };
@@ -278,10 +297,43 @@
     });
     document.getElementById('fb-reset-btn')?.addEventListener('click', () => {
         fbCart = {};
+        fbCartDirty = true;
         document.getElementById('fb-paid-select').value = 'unpaid';
         window.cgvStopPayosPoll();
         document.getElementById('fb-payos-result')?.classList.add('hidden');
         renderFbCart();
+    });
+
+    document.getElementById('fb-print-receipt-btn')?.addEventListener('click', () => {
+        if (lastPaidFbReceipt && !fbCartDirty) {
+            window.cgvPrintFbReceipt(lastPaidFbReceipt);
+            return;
+        }
+
+        const items = Object.entries(fbCart)
+            .filter(([id, qty]) => qty > 0 && catalog[id])
+            .map(([id, qty]) => ({
+                name: catalog[id].name,
+                qty,
+                unitPrice: catalog[id].price,
+                subtotal: catalog[id].price * qty,
+            }));
+
+        const total = items.reduce((acc, it) => acc + it.subtotal, 0);
+        const isMarkedPaid = document.getElementById('fb-paid-select')?.value === 'paid';
+        const nowStr = new Date().toLocaleString('vi-VN', { hour12: false });
+
+        window.cgvPrintFbReceipt({
+            paid: isMarkedPaid,
+            orderId: isMarkedPaid && lastPaidFbReceipt ? lastPaidFbReceipt.orderId : 'Đơn nháp chưa lập',
+            pickupCode: isMarkedPaid && lastPaidFbReceipt ? lastPaidFbReceipt.pickupCode : 'PHIẾU NHÁP',
+            cinemaName: fbCinemaName,
+            staffName: fbStaffName,
+            createdAt: nowStr,
+            paymentMethod: document.getElementById('fb-payment-method')?.value || 'Tiền mặt tại quầy F&B',
+            items,
+            total,
+        });
     });
 
     const fbSearchInput = document.getElementById('fb-search-input');
