@@ -83,6 +83,13 @@
                 <span id="summary-ticket-label">{{ $summary['unitPriceLabel'] ?? (count($summary['seats']).' vé') }}</span>
                 <span id="summary-ticket-subtotal" class="font-semibold text-white">{{ \App\Support\CgvFormat::vnd($summary['ticketSubtotal']) }}</span>
             </div>
+            @if ((int) ($summary['cinemaSurcharge'] ?? 0) !== 0)
+                @php $surcharge = (int) $summary['cinemaSurcharge']; @endphp
+                <div class="flex justify-between text-[11px] {{ $surcharge > 0 ? 'text-amber-300' : 'text-emerald-400' }}">
+                    <span>{{ $surcharge > 0 ? 'Đã gồm phụ thu rạp' : 'Đã gồm ưu đãi khu vực' }}</span>
+                    <span class="font-semibold tabular-nums">{{ ($surcharge > 0 ? '+' : '').\App\Support\CgvFormat::vnd($surcharge) }}/vé</span>
+                </div>
+            @endif
             <div class="flex justify-between text-slate-300">
                 <span>Combo bắp nước</span>
                 <span id="summary-combo-subtotal" class="font-semibold text-white">{{ \App\Support\CgvFormat::vnd($summary['comboSubtotal']) }}</span>

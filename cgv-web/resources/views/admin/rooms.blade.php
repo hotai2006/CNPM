@@ -220,7 +220,7 @@
         <div class="flex items-start justify-between gap-2">
             <div>
                 <h3 class="text-base font-bold">Quản lý cụm rạp trên hệ thống</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Thêm, sửa địa chỉ, thành phố để cập nhật ngay danh sách rạp trên toàn web.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Thêm, sửa địa chỉ, thành phố và phụ thu rạp (VNĐ/vé: số dương tăng giá, số âm giảm giá, 0 không phụ thu).</p>
             </div>
             <button type="button" onclick="window.cgvCloseModal('cgv-cinema-manager-modal')" class="text-slate-400 hover:text-slate-700 px-1 cursor-pointer">✕</button>
         </div>
@@ -231,14 +231,32 @@
                     @csrf
                     <input type="hidden" name="ma_rap" value="{{ $cn->ma_rap }}" />
                     <div class="grid grid-cols-1 sm:grid-cols-[0.55fr_1fr_0.9fr] gap-2">
-                        <input value="{{ $cn->ma_rap }}" readonly class="h-9 px-2.5 bg-white rounded-lg text-xs font-bold text-slate-500 outline-none" />
-                        <input name="ten_rap" value="{{ $cn->ten_rap }}" class="h-9 px-2.5 bg-white rounded-lg text-xs font-semibold outline-none" />
-                        <input name="thanh_pho" value="{{ $cn->thanh_pho }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                        <div class="space-y-1">
+                            <label class="block text-[10px] font-medium text-slate-500">Mã rạp</label>
+                            <input value="{{ $cn->ma_rap }}" readonly class="w-full h-9 px-2.5 bg-white rounded-lg text-xs font-bold text-slate-500 outline-none" />
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-[10px] font-medium text-slate-500">Tên cụm rạp</label>
+                            <input name="ten_rap" value="{{ $cn->ten_rap }}" class="w-full h-9 px-2.5 bg-white rounded-lg text-xs font-semibold outline-none" />
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-[10px] font-medium text-slate-500">Thành phố</label>
+                            <input name="thanh_pho" value="{{ $cn->thanh_pho }}" class="w-full h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                        </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[1.25fr_0.65fr_0.6fr_auto_auto] gap-2 items-center">
-                        <input name="dia_chi" value="{{ $cn->dia_chi }}" placeholder="Địa chỉ rạp" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
-                        <input name="so_dien_thoai" value="{{ $cn->so_dien_thoai }}" placeholder="Hotline" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
-                        <input name="phu_thu_rap" type="number" value="{{ (int) $cn->phu_thu_rap }}" placeholder="Phụ thu (đ)" title="Phụ thu rạp (đ)" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none tabular-nums" />
+                    <div class="grid grid-cols-1 sm:grid-cols-[1.25fr_0.65fr_0.6fr_auto_auto] gap-2 items-end">
+                        <div class="space-y-1">
+                            <label class="block text-[10px] font-medium text-slate-500">Địa chỉ rạp</label>
+                            <input name="dia_chi" value="{{ $cn->dia_chi }}" placeholder="Địa chỉ rạp" class="w-full h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-[10px] font-medium text-slate-500">Hotline</label>
+                            <input name="so_dien_thoai" value="{{ $cn->so_dien_thoai }}" placeholder="Hotline" class="w-full h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block text-[10px] font-medium text-slate-500">Phụ thu rạp (đ/vé)</label>
+                            <input name="phu_thu_rap" type="number" value="{{ (int) $cn->phu_thu_rap }}" placeholder="0" title="Phụ thu rạp (VNĐ/vé)" class="w-full h-9 px-2.5 bg-white rounded-lg text-xs font-semibold outline-none tabular-nums" />
+                        </div>
                         <button type="submit" name="action" value="save_cinema" class="h-9 px-3.5 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu</button>
                         <button type="submit" name="action" value="delete_cinema" class="h-9 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>
                     </div>

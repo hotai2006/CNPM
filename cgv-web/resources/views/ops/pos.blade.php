@@ -226,6 +226,13 @@
                     <span id="pos-ticket-count-label" class="text-slate-500">0 vé × {{ \App\Support\CgvFormat::vnd($activeShowtime->gia_co_ban) }}</span>
                     <span id="pos-ticket-total" class="font-semibold text-[#141620]">0 đ</span>
                 </div>
+                @php $posCinemaSurcharge = (int) ($activeShowtime->phongChieu?->rapChieu?->phu_thu_rap ?? 0); @endphp
+                @if ($posCinemaSurcharge !== 0)
+                    <div class="flex justify-between text-[11px] {{ $posCinemaSurcharge > 0 ? 'text-amber-600' : 'text-emerald-700' }}">
+                        <span>{{ $posCinemaSurcharge > 0 ? 'Đã gồm phụ thu rạp' : 'Đã gồm ưu đãi khu vực' }} ({{ $activeShowtime->phongChieu?->rapChieu?->ten_rap }})</span>
+                        <span class="font-semibold tabular-nums">{{ ($posCinemaSurcharge > 0 ? '+' : '').\App\Support\CgvFormat::vnd($posCinemaSurcharge) }}/vé</span>
+                    </div>
+                @endif
                 <div id="pos-combo-summary-list" class="space-y-1">
                     <div class="flex justify-between">
                         <span class="text-slate-500">1 × My Combo</span>
