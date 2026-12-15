@@ -289,7 +289,14 @@ class PayosService
     {
         $amount = (int) ($summary['totalPayable'] ?? 0);
         if ($amount <= 0) {
-            return ['ok' => false, 'configured' => true, 'message' => 'Đơn hàng 0 đ không cần thanh toán qua VietQR.'];
+            session()->forget('payos_pending_order');
+
+            return [
+                'ok' => false,
+                'configured' => true,
+                'zero_amount' => true,
+                'message' => 'Đơn hàng 0 đ không cần thanh toán qua VietQR.',
+            ];
         }
 
         $seats = array_values($summary['seats'] ?? []);

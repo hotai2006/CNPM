@@ -440,6 +440,61 @@ class CgvRoutesAndRulesTest extends TestCase
         ]);
     }
 
+    public function test_zero_amount_voucher_clears_payos_qr_and_completes_free_order(): void
+    {
+        \App\Models\Voucher::create([
+            'ma_voucher' => 'FREE-FULL-100',
+            'tieu_de' => 'MIỄN PHÍ 100%',
+            'badge' => 'MIỄN PHÍ',
+            'hien_thi_giam' => '200.000 đ',
+            'loai_giam' => 'fixed',
+            'gia_tri_giam' => 200000,
+            'don_toi_thieu' => 0,
+            'han_su_dung' => now()->addMonth()->toDateString(),
+            'so_luot_con_lai' => 10,
+            'quy_tac' => ['Giảm tối đa 200.000 đ cho đơn test.'],
+            'trang_thai' => 'Còn hiệu lực',
+            'da_luu' => false,
+        ]);
+
+        $this->post('/auth/login', ['identifier' => '0909123456', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+        $this->postJson('/booking/SC-101/hold', [
+            'seats' => ['F1'],
+            'combo_quantities' => [],
+        ])->assertStatus(200);
+
+        $draftRes = $this->postJson('/booking/draft', [
+            'showtime_id' => 'SC-101',
+            'voucher_code' => 'FREE-FULL-100',
+            'refresh_payos' => true,
+        ])->assertStatus(200)
+            ->assertJsonPath('summary.totalPayable', 0)
+            ->assertJsonPath('payos.ok', false)
+            ->assertJsonPath('payos.zero_amount', true);
+
+        $this->assertNull(session('payos_pending_order'));
+
+        $this->get('/booking/SC-101/payment')
+            ->assertStatus(200)
+            ->assertSee('Đơn hàng miễn phí (0 đ)')
+            ->assertSee('Xác nhận xuất vé (0 đ)');
+
+        $this->post('/booking/SC-101/complete', [
+            'seats' => 'F1',
+            'voucher_code' => 'FREE-FULL-100',
+            'payment_method' => 'VietQR / Ngân hàng (payOS)',
+            'payos_order_code' => '',
+        ])->assertRedirectContains('/tickets?ticket=');
+
+        $this->assertDatabaseHas('don_hang', [
+            'ma_suat' => 'SC-101',
+            'ma_voucher' => 'FREE-FULL-100',
+            'tong_thanh_toan' => 0,
+            'trang_thai' => 'Đã thanh toán',
+        ]);
+    }
+
     public function test_auth_login_rejection_and_password_reset_flow(): void
     {
         $this->post('/auth/login', [

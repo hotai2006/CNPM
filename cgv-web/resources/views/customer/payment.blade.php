@@ -12,7 +12,8 @@
         $methods = ['VietQR / Ngân hàng (payOS)'];
     }
     $activeMethod = in_array($draft['paymentMethod'] ?? '', $methods, true) ? $draft['paymentMethod'] : $methods[0];
-    $payosOk = ! empty($payos['ok']) && ! empty($payos['data']);
+    $isFreeOrder = (int) ($summary['totalPayable'] ?? 0) <= 0;
+    $payosOk = ! $isFreeOrder && ! empty($payos['ok']) && ! empty($payos['data']);
     $payosData = $payosOk ? $payos['data'] : [];
     $movie = $showtime->phim;
     $room = $showtime->phongChieu;
@@ -62,7 +63,7 @@
                 </div>
 
                 {{-- Method Pills --}}
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div id="payment-methods-wrap" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 {{ $isFreeOrder ? 'hidden' : '' }}">
                     @foreach ($methods as $method)
                         @php $selected = $activeMethod === $method; @endphp
                         <button type="button" data-pay-method="{{ $method }}" class="h-10 rounded-full px-4 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer {{ $selected ? 'bg-[#D92D43] text-white' : 'bg-[#1B1D27] text-slate-300' }}">
@@ -72,9 +73,27 @@
                     @endforeach
                 </div>
 
+                {{-- Free 0 VND Order Panel --}}
+                <div id="payment-free-area" class="pt-2 {{ $isFreeOrder ? '' : 'hidden' }}">
+                    <div class="rounded-2xl bg-emerald-500/15 border border-emerald-500/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <p class="inline-flex items-center gap-2 text-sm font-bold text-emerald-300">
+                                <x-icon name="check" class="size-4" />
+                                Đơn hàng miễn phí (0 đ) — Không cần quét mã VietQR
+                            </p>
+                            <p class="text-xs text-slate-300 leading-relaxed">
+                                Mã ưu đãi / điểm thưởng đã thanh toán 100% giá trị đơn hàng. Bấm <strong>Xác nhận xuất vé (0 đ)</strong> để nhận mã vé QR ngay lập tức.
+                            </p>
+                        </div>
+                        <button type="submit" class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 cursor-pointer">
+                            Xác nhận xuất vé (0 đ) →
+                        </button>
+                    </div>
+                </div>
+
                 {{-- Card Panel --}}
                 @if ($siteSettings['payCardEnabled'] ?? true)
-                <div id="payment-card-area" class="pt-4 space-y-4 {{ $activeMethod === 'ATM / Visa / Mastercard' ? '' : 'hidden' }}">
+                <div id="payment-card-area" class="pt-4 space-y-4 {{ (! $isFreeOrder && $activeMethod === 'ATM / Visa / Mastercard') ? '' : 'hidden' }}">
                     <h3 class="text-sm font-bold text-white">Thông tin thẻ thanh toán</h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="space-y-1.5">
@@ -90,7 +109,7 @@
                 @endif
 
                 {{-- PayOS VietQR Panel --}}
-                <div id="payment-qr-area" class="pt-4 flex flex-col sm:flex-row items-center gap-6 {{ $activeMethod === 'ATM / Visa / Mastercard' ? 'hidden' : '' }}">
+                <div id="payment-qr-area" class="pt-4 flex flex-col sm:flex-row items-center gap-6 {{ ($isFreeOrder || $activeMethod === 'ATM / Visa / Mastercard') ? 'hidden' : '' }}">
                     <div class="flex flex-col items-center gap-2 shrink-0">
                         <div id="payos-qr-svg-wrap" class="rounded-xl bg-white p-2.5 w-[176px] h-[176px] flex items-center justify-center [&_svg]:w-full [&_svg]:h-full">
                             @if ($payosOk && ! empty($payosData['qrSvg']))
@@ -165,7 +184,7 @@
                 </div>
 
                 {{-- Waiting Banner & Unified Sandbox Gateway Trigger --}}
-                <div class="border-t border-white/[0.06] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div id="payment-waiting-bar" class="border-t border-white/[0.06] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 {{ $isFreeOrder ? 'hidden' : '' }}">
                     <div class="space-y-1">
                         <p class="inline-flex items-center gap-2 text-xs font-bold text-white">
                             <x-icon name="clock" class="size-3.5 text-[#E6B85C]" />
@@ -202,8 +221,8 @@
             :showtime="$showtime"
             :summary="$summary"
             :draft="$draft"
-            ctaLabel="Kiểm tra giao dịch"
-            ctaIcon="refresh-cw"
+            :ctaLabel="$isFreeOrder ? 'Xác nhận xuất vé (0 đ)' : 'Kiểm tra giao dịch'"
+            :ctaIcon="$isFreeOrder ? 'check' : 'refresh-cw'"
             ctaFormId="payment-complete-form"
             footerNote="Thanh toán thành công được cộng điểm hội viên tự động."
         />
@@ -214,6 +233,23 @@
 @push('scripts')
 <script>
     const payosStatusUrlTemplate = @json(route('payos.status', ['orderCode' => '__ORDER__']));
+
+    function updatePaymentModeForAmount(totalPayable) {
+        const isFree = Number(totalPayable || 0) <= 0;
+        const activeMethod = document.getElementById('payment-method-input')?.value || '';
+        const isCard = activeMethod === 'ATM / Visa / Mastercard';
+
+        document.getElementById('payment-methods-wrap')?.classList.toggle('hidden', isFree);
+        document.getElementById('payment-free-area')?.classList.toggle('hidden', !isFree);
+        document.getElementById('payment-waiting-bar')?.classList.toggle('hidden', isFree);
+        document.getElementById('payment-card-area')?.classList.toggle('hidden', isFree || !isCard);
+        document.getElementById('payment-qr-area')?.classList.toggle('hidden', isFree || isCard);
+
+        const ctaLabel = document.getElementById('summary-cta-label');
+        if (ctaLabel) {
+            ctaLabel.textContent = isFree ? 'Xác nhận xuất vé (0 đ)' : 'Kiểm tra giao dịch';
+        }
+    }
 
     function applyPayosResponse(payos) {
         const orderInput = document.getElementById('payos-order-code-input');
@@ -248,11 +284,21 @@
         } else if (payos) {
             if (orderInput) orderInput.value = '';
             window.cgvStopPayosPoll();
+            if (qrWrap) {
+                qrWrap.innerHTML = '<div class="text-center px-3 text-[11px] font-semibold text-slate-500 leading-relaxed">Không có mã VietQR hiệu lực cho số tiền hiện tại</div>';
+            }
+            if (bankEl) bankEl.textContent = '—';
+            if (accNumEl) accNumEl.textContent = '—';
+            if (accNameEl) accNameEl.textContent = '—';
+            if (descEl) descEl.textContent = '—';
             if (statusLabel) {
                 statusLabel.textContent = payos.message || 'Chưa tạo được mã VietQR payOS';
                 statusLabel.className = 'text-[10px] text-center max-w-[200px] text-amber-400';
             }
-            if (linkEl) linkEl.classList.add('hidden');
+            if (linkEl) {
+                linkEl.href = '#';
+                linkEl.classList.add('hidden');
+            }
         }
     }
 
@@ -340,6 +386,7 @@
             const qrStep2 = document.getElementById('qr-step2-amount');
             if (qrAmt) qrAmt.textContent = window.cgvFormatVnd(data.summary.totalPayable);
             if (qrStep2) qrStep2.textContent = window.cgvFormatVnd(data.summary.totalPayable);
+            updatePaymentModeForAmount(data.summary.totalPayable);
             if (data.payos) applyPayosResponse(data.payos);
             if (notify) {
                 window.cgvToast(
