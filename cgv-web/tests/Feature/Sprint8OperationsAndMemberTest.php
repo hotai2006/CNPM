@@ -462,4 +462,94 @@ class Sprint8OperationsAndMemberTest extends TestCase
         $page->assertSee('5400');
         $page->assertSee('Lệch kho (-50)');
     }
+
+    public function test_hv02_vip_only_vouchers_block_regular_and_gold_accounts_from_saving_and_applying(): void
+    {
+        // 1. Tài khoản Thường (KH03 - Member): không lưu được & không dùng được CGV-VIP-80K hay CGV-GOLD-50K
+        $this->post('/auth/logout');
+        $this->post('/auth/login', ['identifier' => 'thuthao@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->post('/promotions/CGV-VIP-80K/toggle')
+            ->assertRedirect()
+            ->assertSessionHas('toast_error');
+        $this->assertDatabaseMissing('khach_hang_voucher', ['ma_kh' => 'KH03', 'ma_voucher' => 'CGV-VIP-80K']);
+
+        $this->post('/promotions/CGV-GOLD-50K/toggle')
+            ->assertRedirect()
+            ->assertSessionHas('toast_error');
+        $this->assertDatabaseMissing('khach_hang_voucher', ['ma_kh' => 'KH03', 'ma_voucher' => 'CGV-GOLD-50K']);
+
+        // Mã cho mọi thành viên (IMAX-COMBO-30) thì Member lưu được cho riêng KH03
+        $this->post('/promotions/IMAX-COMBO-30/toggle')
+            ->assertRedirect()
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('khach_hang_voucher', ['ma_kh' => 'KH03', 'ma_voucher' => 'IMAX-COMBO-30']);
+
+        $memberDraft = $this->postJson('/booking/draft', [
+            'showtime_id' => 'SC-101',
+            'seats' => ['A1', 'A2'],
+            'voucher_code' => 'CGV-VIP-80K',
+        ])->assertOk();
+        $memberDraft->assertJsonPath('summary.discount', 0);
+        $this->assertStringContainsString('VIP', (string) $memberDraft->json('summary.voucherError'));
+
+        // 2. Tài khoản Gold Member (KH01): dùng được CGV-GOLD-50K nhưng không lưu & không dùng được CGV-VIP-80K
+        $this->post('/auth/logout');
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->post('/promotions/CGV-VIP-80K/toggle')
+            ->assertRedirect()
+            ->assertSessionHas('toast_error');
+        $this->assertDatabaseMissing('khach_hang_voucher', ['ma_kh' => 'KH01', 'ma_voucher' => 'CGV-VIP-80K']);
+
+        $goldDraft = $this->postJson('/booking/draft', [
+            'showtime_id' => 'SC-101',
+            'seats' => ['A1', 'A2'],
+            'voucher_code' => 'CGV-VIP-80K',
+        ])->assertOk();
+        $goldDraft->assertJsonPath('summary.discount', 0);
+        $this->assertStringContainsString('VIP', (string) $goldDraft->json('summary.voucherError'));
+
+        // Không nhìn thấy trạng thái Đã lưu của IMAX-COMBO-30 từ KH03 (lưu riêng theo từng tài khoản)
+        $goldPromoHtml = $this->get('/promotions?voucher=IMAX-COMBO-30')->assertOk()->getContent();
+        $this->assertStringNotContainsString('Sao chép mã', $goldPromoHtml);
+
+        // 3. Tài khoản VIP (KH02): lưu được và áp dụng được CGV-VIP-80K (-80.000 đ)
+        $this->post('/auth/logout');
+        $this->post('/auth/login', ['identifier' => 'quocbao@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $this->post('/promotions/CGV-VIP-80K/toggle')
+            ->assertRedirect()
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('khach_hang_voucher', ['ma_kh' => 'KH02', 'ma_voucher' => 'CGV-VIP-80K']);
+
+        $vipPromoHtml = $this->get('/promotions?voucher=CGV-VIP-80K')->assertOk()->getContent();
+        $this->assertStringContainsString('Sao chép mã', $vipPromoHtml);
+
+        $vipDraft = $this->postJson('/booking/draft', [
+            'showtime_id' => 'SC-101',
+            'seats' => ['A1', 'A2'], // 240.000 đ >= 200.000 đ
+            'voucher_code' => 'CGV-VIP-80K',
+        ])->assertOk();
+        $vipDraft->assertJsonPath('summary.discount', 80000);
+        $vipDraft->assertJsonPath('summary.totalPayable', 160000);
+
+        // Kiểm tra POS: cùng mã CGV-VIP-80K bị chặn với SĐT Member (0987654321), hợp lệ với SĐT VIP (0912888999)
+        $this->post('/auth/logout');
+        $this->post('/auth/login', ['identifier' => 'NV01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('ops.overview'));
+
+        $posMember = $this->getJson('/ops/pos/quote?ma_suat=SC-101&seats=A1,A2&voucher_code=CGV-VIP-80K&member_phone=0987654321')
+            ->assertOk();
+        $posMember->assertJsonPath('summary.discount', 0);
+        $this->assertStringContainsString('VIP', (string) $posMember->json('summary.voucherError'));
+
+        $posVip = $this->getJson('/ops/pos/quote?ma_suat=SC-101&seats=A1,A2&voucher_code=CGV-VIP-80K&member_phone=0912888999')
+            ->assertOk();
+        $posVip->assertJsonPath('summary.discount', 80000);
+        $posVip->assertJsonPath('summary.totalPayable', 160000);
+    }
 }

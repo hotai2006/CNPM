@@ -9,6 +9,7 @@ use App\Models\RapChieu;
 use App\Models\SuatChieu;
 use App\Models\ThamSo;
 use App\Models\Ve;
+use App\Models\Voucher;
 use App\Repositories\BangGiaKhuyenMaiRepository;
 use App\Repositories\DonHangVeRepository;
 use App\Repositories\KhachHangRepository;
@@ -43,6 +44,18 @@ class CustomerController extends Controller
         private PayosService $payosService,
         private AuthService $authService,
     ) {}
+
+    private function defaultBookingDraft(string $showtimeId): array
+    {
+        return [
+            'showtimeId' => $showtimeId,
+            'selectedSeats' => [],
+            'comboQuantities' => [],
+            'voucherCode' => '',
+            'redeemPoints' => false,
+            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
+        ];
+    }
 
     public function explore(Request $request): View
     {
@@ -508,14 +521,7 @@ class CustomerController extends Controller
             'Sweetbox' => $this->pricingRepo->resolveSeatPriceForShowtime('Sweetbox', $showtime),
         ];
 
-        $draft = session('booking_draft', [
-            'showtimeId' => $showtime->ma_suat,
-            'selectedSeats' => [],
-            'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
-            'voucherCode' => 'CGV-GOLD-50K',
-            'redeemPoints' => false,
-            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
-        ]);
+        $draft = session('booking_draft') ?: $this->defaultBookingDraft($showtime->ma_suat);
 
         if ($holdExpiredNotice) {
             $draft['selectedSeats'] = [];
@@ -533,26 +539,24 @@ class CustomerController extends Controller
                 fn (string $c) => ($seatInventory[$c]['status'] ?? '') === 'Trống'
             ));
             session(['booking_draft' => $draft]);
-        } elseif ((($draft['showtimeId'] ?? '') !== $showtime->ma_suat || empty($draft['selectedSeats'])) && ! session('conflict_seats')) {
-            $defaults = [];
-            foreach (['D4', 'D5', 'D6', 'D7', 'C7', 'C8', 'A1', 'A2'] as $cand) {
-                if (($seatInventory[$cand]['status'] ?? '') === 'Trống') {
-                    $defaults[] = $cand;
-                    if (count($defaults) >= 2) {
-                        break;
-                    }
-                }
-            }
-            $draft['showtimeId'] = $showtime->ma_suat;
-            $draft['selectedSeats'] = $defaults;
-            unset($draft['holdOrderId']);
-            session(['booking_draft' => $draft]);
-        } else {
+        } elseif (session('conflict_seats')) {
             // Loại bỏ các ghế không còn khả dụng khỏi draft để người dùng chọn lại ngay
+            $draft['showtimeId'] = $showtime->ma_suat;
             $draft['selectedSeats'] = array_values(array_filter(
-                $draft['selectedSeats'],
+                $draft['selectedSeats'] ?? [],
                 fn (string $c) => ($seatInventory[$c]['status'] ?? '') === 'Trống'
             ));
+            session(['booking_draft' => $draft]);
+        } else {
+            // Mới vào phần chọn ghế (chưa giữ đơn): không tự chọn sẵn ghế, combo hay mã giảm giá
+            $draft = $this->defaultBookingDraft($showtime->ma_suat);
+            $promoVoucher = strtoupper(trim((string) session()->pull('applied_promo_voucher', '')));
+            if ($promoVoucher !== '') {
+                $vObj = $this->pricingRepo->findVoucher($promoVoucher);
+                if ($vObj && $vObj->checkEligibility($customer)['ok']) {
+                    $draft['voucherCode'] = $vObj->ma_voucher;
+                }
+            }
             session(['booking_draft' => $draft]);
         }
 
@@ -597,14 +601,7 @@ class CustomerController extends Controller
 
     public function saveDraft(Request $request): JsonResponse|RedirectResponse
     {
-        $draft = session('booking_draft', [
-            'showtimeId' => 'SC-101',
-            'selectedSeats' => [],
-            'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
-            'voucherCode' => 'CGV-GOLD-50K',
-            'redeemPoints' => false,
-            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
-        ]);
+        $draft = session('booking_draft') ?: $this->defaultBookingDraft((string) $request->input('showtime_id', 'SC-101'));
 
         if ($request->filled('showtime_id')) {
             $draft['showtimeId'] = $request->input('showtime_id');
@@ -735,6 +732,21 @@ class CustomerController extends Controller
             ]);
         }
 
+        if ($request->boolean('from_promotions') && ($draft['voucherCode'] ?? '') !== '') {
+            $customer = $this->customerRepo->findCustomerWithCard(session('auth_customer_id'));
+            $vObj = $this->pricingRepo->findVoucher((string) $draft['voucherCode']);
+            if ($vObj) {
+                $elig = $vObj->checkEligibility($customer);
+                if (! $elig['ok']) {
+                    $draft['voucherCode'] = '';
+                    session(['booking_draft' => $draft]);
+
+                    return back()->with('toast_error', $elig['message']);
+                }
+                session()->flash('applied_promo_voucher', $vObj->ma_voucher);
+            }
+        }
+
         return redirect()->route('booking.seats', $draft['showtimeId']);
     }
 
@@ -743,14 +755,7 @@ class CustomerController extends Controller
      */
     public function holdSeats(Request $request, string $showtimeId): JsonResponse|RedirectResponse
     {
-        $draft = session('booking_draft', [
-            'showtimeId' => $showtimeId,
-            'selectedSeats' => [],
-            'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
-            'voucherCode' => '',
-            'redeemPoints' => false,
-            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
-        ]);
+        $draft = session('booking_draft') ?: $this->defaultBookingDraft($showtimeId);
 
         $seats = $request->has('seats')
             ? (is_array($request->input('seats'))
@@ -909,14 +914,7 @@ class CustomerController extends Controller
             $this->holdToken()
         );
 
-        $draft = session('booking_draft', [
-            'showtimeId' => $showtime->ma_suat,
-            'selectedSeats' => [],
-            'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
-            'voucherCode' => 'CGV-GOLD-50K',
-            'redeemPoints' => false,
-            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
-        ]);
+        $draft = session('booking_draft') ?: $this->defaultBookingDraft($showtime->ma_suat);
 
         if ($activeHold) {
             $heldSeats = Ve::with('ghe')
@@ -1023,14 +1021,7 @@ class CustomerController extends Controller
             return back()->with('toast_error', 'Đặt vé trực tuyến đang tạm bảo trì theo cấu hình quản trị. Vui lòng đặt vé trực tiếp tại quầy rạp.');
         }
 
-        $draft = session('booking_draft', [
-            'showtimeId' => $showtimeId,
-            'selectedSeats' => ['D4', 'D5'],
-            'comboQuantities' => ['CB01' => 1],
-            'voucherCode' => '',
-            'redeemPoints' => false,
-            'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
-        ]);
+        $draft = session('booking_draft') ?: $this->defaultBookingDraft($showtimeId);
 
         try {
             $payosOrderCode = trim((string) $request->input('payos_order_code', ''));
@@ -1337,12 +1328,18 @@ class CustomerController extends Controller
         $vouchers = $this->pricingRepo->filterVouchers($search, $tierFilter, $typeFilter, true);
         $selectedId = $request->input('voucher');
         $featuredVoucher = $vouchers->firstWhere('ma_voucher', $selectedId) ?? $vouchers->first();
+        $savedVoucherCodes = $this->pricingRepo->savedVoucherCodesForCustomer($customer->ma_kh);
+        $promoShowtimeId = $this->showtimeRepo->allWithRelations()
+            ->first(fn (SuatChieu $st) => $st->isBookable())
+            ?->ma_suat ?? 'SC-101';
 
         return view('customer.promotions', [
             'customer' => $customer,
             'card' => $customer->theHoiVien,
             'vouchers' => $vouchers,
             'featuredVoucher' => $featuredVoucher,
+            'savedVoucherCodes' => $savedVoucherCodes,
+            'promoShowtimeId' => $promoShowtimeId,
             'promoSearch' => $search ?? '',
             'tierFilter' => $tierFilter,
             'typeFilter' => $typeFilter,
@@ -1352,15 +1349,25 @@ class CustomerController extends Controller
 
     public function toggleVoucher(string $voucherId): RedirectResponse
     {
-        $v = $this->pricingRepo->findVoucher($voucherId);
-        if ($v) {
-            $next = ! $v->da_luu;
-            $v->update(['da_luu' => $next]);
-
-            return back()->with('toast_success', $next ? "Đã lưu mã {$v->ma_voucher}" : "Đã bỏ lưu {$v->ma_voucher}");
+        $customer = $this->customerRepo->findCustomerWithCard(session('auth_customer_id'));
+        if (! $customer) {
+            return redirect()->route('auth.login');
         }
 
-        return back();
+        $v = $this->pricingRepo->findVoucher($voucherId);
+        if (! $v) {
+            return back()->with('toast_error', 'Không tìm thấy mã ưu đãi.');
+        }
+
+        $alreadySaved = $this->pricingRepo->isVoucherSavedByCustomer($customer->ma_kh, $v->ma_voucher);
+        $elig = $v->checkEligibility($customer);
+        if (! $alreadySaved && ! $elig['ok']) {
+            return back()->with('toast_error', $elig['message']);
+        }
+
+        $saved = $this->pricingRepo->toggleSavedVoucherForCustomer($customer->ma_kh, $v->ma_voucher);
+
+        return back()->with('toast_success', $saved ? "Đã lưu mã {$v->ma_voucher} vào ví voucher của bạn." : "Đã bỏ lưu mã {$v->ma_voucher}.");
     }
 
     public function redeemPoints(Request $request): RedirectResponse

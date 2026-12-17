@@ -11,6 +11,7 @@ use App\Models\SuatChieu;
 use App\Models\ThamSo;
 use App\Models\Voucher;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tầng truy cập dữ liệu (DAL / DB): Bảng giá, Combo, Voucher, Tham số & Biên bản đối soát ca.
@@ -211,11 +212,14 @@ class BangGiaKhuyenMaiRepository
                 }
                 $okTier = true;
                 if ($tier && $tier !== 'ALL') {
-                    $upperBadge = strtoupper($v->badge);
                     $upperTier = strtoupper($tier);
-                    $okTier = $upperTier === 'GOLD'
-                        ? (str_contains($upperBadge, 'GOLD') || str_contains($upperBadge, 'VIP'))
-                        : str_contains($upperBadge, $upperTier);
+                    $reqCode = $v->requiredTierCode();
+                    $okTier = match ($upperTier) {
+                        'VIP' => $reqCode === Voucher::TIER_VIP,
+                        'GOLD' => in_array($reqCode, [Voucher::TIER_GOLD, Voucher::TIER_VIP], true),
+                        'ALL_MEMBERS' => $reqCode === Voucher::TIER_ALL,
+                        default => $reqCode === $upperTier || str_contains(strtoupper($v->badge), $upperTier),
+                    };
                 }
                 $okType = true;
                 if ($type && $type !== 'ALL') {
@@ -225,6 +229,52 @@ class BangGiaKhuyenMaiRepository
                 return $okQ && $okTier && $okType;
             })
             ->values();
+    }
+
+    /**
+     * @return string[]
+     */
+    public function savedVoucherCodesForCustomer(string $maKh): array
+    {
+        return DB::table('khach_hang_voucher')
+            ->where('ma_kh', $maKh)
+            ->pluck('ma_voucher')
+            ->all();
+    }
+
+    public function isVoucherSavedByCustomer(string $maKh, string $maVoucher): bool
+    {
+        return DB::table('khach_hang_voucher')
+            ->where('ma_kh', $maKh)
+            ->where('ma_voucher', $maVoucher)
+            ->exists();
+    }
+
+    public function setSavedVoucherForCustomer(string $maKh, string $maVoucher, bool $saved = true): void
+    {
+        if (! $saved) {
+            DB::table('khach_hang_voucher')
+                ->where('ma_kh', $maKh)
+                ->where('ma_voucher', $maVoucher)
+                ->delete();
+
+            return;
+        }
+
+        $now = now();
+        DB::table('khach_hang_voucher')->updateOrInsert(
+            ['ma_kh' => $maKh, 'ma_voucher' => $maVoucher],
+            ['updated_at' => $now, 'created_at' => $now]
+        );
+    }
+
+    public function toggleSavedVoucherForCustomer(string $maKh, string $maVoucher): bool
+    {
+        $alreadySaved = $this->isVoucherSavedByCustomer($maKh, $maVoucher);
+        $next = ! $alreadySaved;
+        $this->setSavedVoucherForCustomer($maKh, $maVoucher, $next);
+
+        return $next;
     }
 
     public function findVoucher(string $code): ?Voucher

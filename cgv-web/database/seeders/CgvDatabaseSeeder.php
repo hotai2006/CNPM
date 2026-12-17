@@ -26,6 +26,7 @@ use App\Models\Ve;
 use App\Models\Voucher;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class CgvDatabaseSeeder extends Seeder
@@ -357,9 +358,29 @@ class CgvDatabaseSeeder extends Seeder
 
         $vouchers = [
             [
+                'ma_voucher' => 'CGV-VIP-80K',
+                'tieu_de' => 'ĐẶC QUYỀN HỘI VIÊN VIP',
+                'badge' => 'VIP ONLY',
+                'hang_yeu_cau' => 'VIP',
+                'hien_thi_giam' => '80.000 đ',
+                'loai_giam' => 'fixed',
+                'gia_tri_giam' => 80000,
+                'don_toi_thieu' => 200000,
+                'han_su_dung' => $today->copy()->addDays(45)->toDateString(),
+                'so_luot_con_lai' => 8,
+                'quy_tac' => [
+                    'Chỉ dành riêng cho tài khoản hội viên hạng VIP (từ 10.000.000 đ chi tiêu/năm).',
+                    'Giảm 80.000 đ cho đơn vé từ 200.000 đ trên mọi định dạng 2D, 3D, IMAX, 4DX.',
+                    'Không lưu và không áp dụng được trên tài khoản Member thường, U22 hoặc Gold Member.',
+                ],
+                'trang_thai' => 'Còn hiệu lực',
+                'da_luu' => false,
+            ],
+            [
                 'ma_voucher' => 'CGV-GOLD-50K',
                 'tieu_de' => 'GOLD MEMBER',
                 'badge' => 'GOLD MEMBER',
+                'hang_yeu_cau' => 'GOLD',
                 'hien_thi_giam' => '50.000 đ',
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => 50000,
@@ -367,7 +388,7 @@ class CgvDatabaseSeeder extends Seeder
                 'han_su_dung' => $today->copy()->addDays(45)->toDateString(),
                 'so_luot_con_lai' => 5,
                 'quy_tac' => [
-                    'Giảm 50.000 đ cho đơn vé từ 200.000 đ.',
+                    'Giảm 50.000 đ cho đơn vé từ 200.000 đ (dành cho Gold Member / VIP).',
                     'Áp dụng trực tuyến và tại quầy: 2D, 3D, IMAX, 4DX.',
                     'Thời gian áp dụng: 01/11 – 31/12/2026.',
                     'Không cộng dồn với voucher hoặc ưu đãi U22 khác.',
@@ -379,6 +400,7 @@ class CgvDatabaseSeeder extends Seeder
                 'ma_voucher' => 'U22-WED-20',
                 'tieu_de' => 'THỨ TƯ VUI VẺ · U22',
                 'badge' => 'THỨ TƯ VUI VẺ · U22',
+                'hang_yeu_cau' => 'U22',
                 'hien_thi_giam' => '20%',
                 'loai_giam' => 'percent',
                 'gia_tri_giam' => 20,
@@ -396,6 +418,7 @@ class CgvDatabaseSeeder extends Seeder
                 'ma_voucher' => 'IMAX-COMBO-30',
                 'tieu_de' => 'IMAX + MY COMBO',
                 'badge' => 'IMAX + MY COMBO',
+                'hang_yeu_cau' => 'ALL',
                 'hien_thi_giam' => '30.000 đ',
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => 30000,
@@ -403,7 +426,7 @@ class CgvDatabaseSeeder extends Seeder
                 'han_su_dung' => $today->copy()->addDays(3)->toDateString(),
                 'so_luot_con_lai' => 3,
                 'quy_tac' => [
-                    'Giảm 30.000 đ khi đặt vé IMAX kèm My Combo hoặc CGV Couple.',
+                    'Giảm 30.000 đ khi đặt vé IMAX kèm My Combo hoặc CGV Couple (mọi thành viên).',
                     'Áp dụng tại CGV Hùng Vương Plaza và các cụm rạp IMAX.',
                 ],
                 'trang_thai' => 'Còn hiệu lực',
@@ -413,6 +436,7 @@ class CgvDatabaseSeeder extends Seeder
                 'ma_voucher' => 'OLD-EXP-20',
                 'tieu_de' => 'ƯU ĐÃI CŨ HẾT HẠN',
                 'badge' => 'HẾT HẠN',
+                'hang_yeu_cau' => 'ALL',
                 'hien_thi_giam' => '20%',
                 'loai_giam' => 'percent',
                 'gia_tri_giam' => 20,
@@ -429,6 +453,12 @@ class CgvDatabaseSeeder extends Seeder
         foreach ($vouchers as $v) {
             Voucher::updateOrCreate(['ma_voucher' => $v['ma_voucher']], $v);
         }
+
+        // Lưu mẫu voucher riêng theo từng tài khoản (không dùng chung da_luu giữa các tài khoản)
+        DB::table('khach_hang_voucher')->updateOrInsert(
+            ['ma_kh' => 'KH01', 'ma_voucher' => 'CGV-GOLD-50K'],
+            ['created_at' => now(), 'updated_at' => now()]
+        );
 
         // 9. Suất chiếu & Vé (sinh suất theo ngày thực Việt Nam, trải đều 3 rạp, có suất đã qua giờ & suất hết ghế)
         $tomorrowStr = $tomorrow->toDateString();

@@ -131,7 +131,7 @@ class PayosController extends Controller
             $draft = session('booking_draft', [
                 'showtimeId' => (string) $request->input('showtime_id', 'SC-101'),
                 'selectedSeats' => [],
-                'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
+                'comboQuantities' => [],
                 'voucherCode' => '',
                 'redeemPoints' => false,
                 'paymentMethod' => 'VietQR / Ngân hàng (payOS)',

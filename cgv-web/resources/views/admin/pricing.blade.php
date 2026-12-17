@@ -235,7 +235,7 @@
                 <thead>
                     <tr class="bg-[#F8F9FC] text-[11px] text-slate-500">
                         <th class="py-2 px-3 font-medium">Mã voucher</th>
-                        <th class="py-2 px-3 font-medium">Giảm</th>
+                        <th class="py-2 px-3 font-medium">Giảm · Hạng áp dụng</th>
                         <th class="py-2 px-3 font-medium text-right">Hạn dùng</th>
                     </tr>
                 </thead>
@@ -243,7 +243,7 @@
                     @foreach ($vouchers as $v)
                         <tr onclick="window.location='{{ route('admin.pricing', ['rule' => $activeRule?->ma_bang_gia, 'combo' => $activeCombo?->ma_combo, 'voucher' => $v->ma_voucher]) }}'" class="cursor-pointer {{ $activeVoucher && $v->ma_voucher === $activeVoucher->ma_voucher ? 'bg-[#FFF1F3]/60' : 'hover:bg-slate-50' }}">
                             <td class="py-2 px-3 text-xs font-semibold text-[#141620]">{{ $v->ma_voucher }}</td>
-                            <td class="py-2 px-3 text-xs text-slate-600">{{ $v->hien_thi_giam }}</td>
+                            <td class="py-2 px-3 text-xs text-slate-600">{{ $v->hien_thi_giam }} · <span class="font-semibold">{{ $v->requiredTierLabel() }}</span></td>
                             <td class="py-2 px-3 text-xs font-semibold text-right">{{ $v->han_su_dung->format('d/m/Y') }}</td>
                         </tr>
                     @endforeach
@@ -274,12 +274,22 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="space-y-1">
                     <label class="text-[11px] text-slate-500 block">Loại giảm</label>
                     <select name="loai_giam" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                         <option value="fixed" {{ $activeVoucher->loai_giam === 'fixed' ? 'selected' : '' }}>Số tiền cố định</option>
                         <option value="percent" {{ $activeVoucher->loai_giam === 'percent' ? 'selected' : '' }}>Phần trăm (%)</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] text-slate-500 block">Hạng tài khoản yêu cầu</label>
+                    @php $reqTierVal = $activeVoucher->requiredTierCode(); @endphp
+                    <select name="hang_yeu_cau" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        <option value="ALL" {{ $reqTierVal === 'ALL' ? 'selected' : '' }}>Mọi thành viên</option>
+                        <option value="VIP" {{ $reqTierVal === 'VIP' ? 'selected' : '' }}>Chỉ dành riêng VIP</option>
+                        <option value="GOLD" {{ $reqTierVal === 'GOLD' ? 'selected' : '' }}>Từ Gold Member / VIP</option>
+                        <option value="U22" {{ $reqTierVal === 'U22' ? 'selected' : '' }}>Chỉ hội viên U22</option>
                     </select>
                 </div>
                 <div class="space-y-1">

@@ -103,7 +103,7 @@
 
             <div class="flex items-center justify-between text-xs pt-1">
                 <span class="text-slate-500">Tổng thanh toán</span>
-                <span id="fb-grand-total" class="text-base font-extrabold text-[#141620] tabular-nums">158.000 đ</span>
+                <span id="fb-grand-total" class="text-base font-extrabold text-[#141620] tabular-nums">0 đ</span>
             </div>
 
             <button type="submit" class="w-full h-10 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
@@ -246,7 +246,7 @@
     const lastPaidFbReceipt = @json($lastFbReceipt ?? null);
     const fbCinemaName = @json($selectedCinema ?? 'CGV Hùng Vương Plaza');
     const fbStaffName = @json($staffName ?? 'Nhân viên quầy');
-    let fbCart = { CB01: 1, CB04: 1 };
+    let fbCart = {};
     let fbCartDirty = false;
 
     function renderFbCart() {

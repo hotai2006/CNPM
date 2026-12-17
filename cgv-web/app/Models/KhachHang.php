@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -48,5 +49,11 @@ class KhachHang extends Model
     public function donHangs(): HasMany
     {
         return $this->hasMany(DonHang::class, 'ma_kh', 'ma_kh');
+    }
+
+    public function savedVouchers(): BelongsToMany
+    {
+        return $this->belongsToMany(Voucher::class, 'khach_hang_voucher', 'ma_kh', 'ma_voucher')
+            ->withTimestamps();
     }
 }

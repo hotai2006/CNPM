@@ -229,6 +229,7 @@ class CinemaAdminService
                 'ma_voucher' => $code,
                 'tieu_de' => "VOUCHER ĐỔI ĐIỂM {$label}",
                 'badge' => 'ĐỔI ĐIỂM',
+                'hang_yeu_cau' => \App\Models\Voucher::TIER_ALL,
                 'hien_thi_giam' => number_format($discountValue, 0, ',', '.').' đ',
                 'loai_giam' => 'fixed',
                 'gia_tri_giam' => $discountValue,
@@ -239,6 +240,7 @@ class CinemaAdminService
                 'trang_thai' => 'Còn hiệu lực',
                 'da_luu' => true,
             ]);
+            $this->pricingRepo->setSavedVoucherForCustomer($maKh, $code, true);
 
             $this->customerRepo->addPointActivity($card->ma_the, "Đổi voucher {$label}", -$pointsCost, $expiryDate->format('d/m/Y'));
 

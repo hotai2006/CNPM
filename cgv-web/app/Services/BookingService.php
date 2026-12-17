@@ -199,16 +199,21 @@ class BookingService
                 $voucherError = "Mã {$v->ma_voucher} hiện không còn hiệu lực ({$v->trang_thai}).";
             } elseif ($v->so_luot_con_lai <= 0) {
                 $voucherError = "Mã {$v->ma_voucher} đã hết lượt sử dụng.";
-            } elseif ($ticketSubtotal < (int) $v->don_toi_thieu) {
-                $need = CgvFormat::vnd((int) $v->don_toi_thieu);
-                $missing = CgvFormat::vnd((int) $v->don_toi_thieu - $ticketSubtotal);
-                $voucherError = "Mã {$v->ma_voucher} yêu cầu tiền vé tối thiểu {$need} (đơn hiện tại còn thiếu {$missing}).";
             } else {
-                $appliedVoucher = $v;
-                $discount += $v->loai_giam === 'fixed'
-                    ? (int) $v->gia_tri_giam
-                    : (int) round(($ticketSubtotal * (int) $v->gia_tri_giam) / 100);
-                $voucherMessage = "Đã áp dụng mã {$v->ma_voucher} (giảm {$v->hien_thi_giam}).";
+                $eligibility = $v->checkEligibility($customer);
+                if (! $eligibility['ok']) {
+                    $voucherError = $eligibility['message'];
+                } elseif ($ticketSubtotal < (int) $v->don_toi_thieu) {
+                    $need = CgvFormat::vnd((int) $v->don_toi_thieu);
+                    $missing = CgvFormat::vnd((int) $v->don_toi_thieu - $ticketSubtotal);
+                    $voucherError = "Mã {$v->ma_voucher} yêu cầu tiền vé tối thiểu {$need} (đơn hiện tại còn thiếu {$missing}).";
+                } else {
+                    $appliedVoucher = $v;
+                    $discount += $v->loai_giam === 'fixed'
+                        ? (int) $v->gia_tri_giam
+                        : (int) round(($ticketSubtotal * (int) $v->gia_tri_giam) / 100);
+                    $voucherMessage = "Đã áp dụng mã {$v->ma_voucher} (giảm {$v->hien_thi_giam}).";
+                }
             }
         }
 

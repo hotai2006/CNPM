@@ -220,7 +220,7 @@
     const showtimeId = @json($showtime->ma_suat);
     const holdPostUrl = @json(route('booking.hold', $showtime->ma_suat));
     let selectedSeats = @json($selectedSeats);
-    let comboQuantities = @json($draft['comboQuantities'] ?? ['CB01' => 1, 'CB02' => 0]);
+    let comboQuantities = @json($draft['comboQuantities'] ?? []);
 
     function updateSummaryUi(summary) {
         document.getElementById('summary-seat-tier').textContent = summary.seatTierLabel;
