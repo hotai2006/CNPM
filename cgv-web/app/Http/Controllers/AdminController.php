@@ -95,6 +95,7 @@ class AdminController extends Controller
             'statusFilter' => $statusFilter,
             'formatFilter' => $formatFilter,
             'pinnedHeroCode' => strtoupper(trim(ThamSo::strValue('HERO_PINNED_MOVIE', 'AUTO'))),
+            'autoClassifyEnabled' => Phim::isAutoClassifyEnabled(),
             'conflictStatus' => session('schedule_check'),
             'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
             'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
@@ -104,6 +105,54 @@ class AdminController extends Controller
     public function submitMovies(Request $request): RedirectResponse
     {
         $action = (string) $request->input('action', 'save_movie');
+
+        if ($action === 'toggle_auto_classify_movies') {
+            $next = ! Phim::isAutoClassifyEnabled();
+            ThamSo::setValue(
+                'AUTO_CLASSIFY_MOVIES',
+                $next ? '1' : '0',
+                'Tự phân loại phim theo ngày khởi chiếu',
+                'Tắt (0) = dùng trạng thái thủ công; Bật (1) = tự phân loại Đang chiếu / Sắp chiếu theo ngày khởi chiếu'
+            );
+            $updated = $next ? $this->adminService->syncMovieAutoStatuses() : 0;
+
+            return redirect()->route('admin.movies', array_filter([
+                'movie' => $request->input('movie'),
+                'q' => $request->input('q'),
+                'status' => $request->input('status', 'Đang chiếu'),
+                'format' => $request->input('format'),
+            ], fn ($v) => $v !== null && $v !== ''))
+                ->with(
+                    $next ? 'toast_success' : 'toast_info',
+                    $next
+                        ? 'Đã bật tự phân loại phim theo ngày khởi chiếu'.($updated > 0 ? " (cập nhật {$updated} phim)." : '.')
+                        : 'Đã tắt tự phân loại phim — dùng trạng thái chỉ định thủ công.'
+                );
+        }
+
+        if ($action === 'toggle_movie_auto_exclude') {
+            $maPhim = (string) $request->input('ma_phim');
+            $mv = Phim::findOrFail($maPhim);
+            $nextExclude = ! (bool) $mv->loai_bo_tu_phan_loai;
+            $updates = ['loai_bo_tu_phan_loai' => $nextExclude];
+            if (! $nextExclude && Phim::isAutoClassifyEnabled()) {
+                $updates['trang_thai'] = $mv->computeStatusByReleaseDate();
+            }
+            $mv->update($updates);
+
+            return redirect()->route('admin.movies', array_filter([
+                'movie' => $maPhim,
+                'q' => $request->input('q'),
+                'status' => $request->input('status', 'Đang chiếu'),
+                'format' => $request->input('format'),
+            ], fn ($v) => $v !== null && $v !== ''))
+                ->with(
+                    $nextExclude ? 'toast_info' : 'toast_success',
+                    $nextExclude
+                        ? "Đã loại bỏ {$mv->ten_phim} khỏi tự phân loại — giữ trạng thái chỉ định riêng."
+                        : "Đã đưa {$mv->ten_phim} về chế độ tự phân loại theo ngày khởi chiếu."
+                );
+        }
 
         if ($action === 'add_movie') {
             $code = $this->adminService->nextMovieCode();
@@ -258,7 +307,7 @@ class AdminController extends Controller
         $payload = $request->only([
             'ma_phim', 'ten_phim', 'tagline', 'tom_tat', 'the_loai', 'thoi_luong',
             'nhan_do_tuoi', 'ngon_ngu', 'ngay_khoi_chieu', 'dao_dien', 'dien_vien',
-            'poster', 'hero', 'trang_thai', 'hero_media_mode', 'trailer_url',
+            'poster', 'hero', 'trang_thai', 'loai_bo_tu_phan_loai', 'hero_media_mode', 'trailer_url',
         ]);
         if ($request->has('dinh_dang_ho_tro')) {
             $rawFormats = $request->input('dinh_dang_ho_tro');

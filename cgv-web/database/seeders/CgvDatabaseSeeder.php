@@ -62,6 +62,7 @@ class CgvDatabaseSeeder extends Seeder
             ['PAY_PAYOS_ENABLED', 'Bật cổng thanh toán VietQR (payOS)', '1', 'Hiển thị phương thức VietQR / Ngân hàng (payOS)'],
             ['PAY_WALLET_ENABLED', 'Bật ví điện tử MoMo / ZaloPay', '1', 'Hiển thị phương thức MoMo / ZaloPay khi thanh toán'],
             ['PAY_CARD_ENABLED', 'Bật thẻ ATM / Visa / Mastercard', '1', 'Hiển thị phương thức thanh toán thẻ ngân hàng/quốc tế'],
+            ['AUTO_CLASSIFY_MOVIES', 'Tự phân loại phim theo ngày khởi chiếu', '0', 'Tắt (0) = dùng trạng thái thủ công; Bật (1) = tự phân loại Đang chiếu / Sắp chiếu theo ngày khởi chiếu'],
         ];
         foreach ($thamSos as [$ma, $ten, $val, $desc]) {
             ThamSo::updateOrCreate(['ma_tham_so' => $ma], [

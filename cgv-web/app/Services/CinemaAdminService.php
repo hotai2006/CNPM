@@ -253,10 +253,22 @@ class CinemaAdminService
         $release = CgvFormat::parseDate($input['ngay_khoi_chieu'] ?? null, $existing?->ngay_khoi_chieu?->format('Y-m-d') ?? '2026-12-01')
             ?? '2026-12-01';
 
-        $statusRaw = (string) ($input['trang_thai'] ?? $existing?->trang_thai ?? 'Đang chiếu');
+        $statusRaw = (string) ($input['trang_thai'] ?? $existing?->getRawTrangThai() ?? 'Đang chiếu');
         $status = str_contains($statusRaw, 'Sắp')
             ? 'Sắp chiếu'
             : (str_contains($statusRaw, 'Ngừng') ? 'Ngừng chiếu' : 'Đang chiếu');
+
+        $excludedFromAuto = array_key_exists('loai_bo_tu_phan_loai', $input)
+            ? filter_var($input['loai_bo_tu_phan_loai'], FILTER_VALIDATE_BOOL)
+            : (bool) ($existing?->loai_bo_tu_phan_loai ?? false);
+        if ($status === 'Ngừng chiếu') {
+            $excludedFromAuto = true;
+        }
+        if (Phim::isAutoClassifyEnabled() && ! $excludedFromAuto) {
+            $today = Carbon::today('Asia/Ho_Chi_Minh');
+            $releaseDay = Carbon::parse($release, 'Asia/Ho_Chi_Minh')->startOfDay();
+            $status = $releaseDay->gt($today) ? 'Sắp chiếu' : 'Đang chiếu';
+        }
 
         $trailerUrl = array_key_exists('trailer_url', $input)
             ? (trim((string) ($input['trailer_url'] ?? '')) ?: null)
@@ -314,7 +326,25 @@ class CinemaAdminService
             'trailer_url' => $trailerUrl,
             'hero_media_mode' => $heroMediaMode,
             'trang_thai' => $status,
+            'loai_bo_tu_phan_loai' => $excludedFromAuto,
         ]);
+    }
+
+    public function syncMovieAutoStatuses(): int
+    {
+        $updated = 0;
+        foreach (Phim::orderBy('ma_phim')->get() as $mv) {
+            if ($mv->isExcludedFromAutoClassify()) {
+                continue;
+            }
+            $computed = $mv->computeStatusByReleaseDate();
+            if ($mv->getRawTrangThai() !== $computed) {
+                $mv->update(['trang_thai' => $computed]);
+                $updated++;
+            }
+        }
+
+        return $updated;
     }
 
     public function nextCinemaCode(): string

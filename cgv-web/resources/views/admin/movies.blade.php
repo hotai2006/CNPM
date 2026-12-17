@@ -10,13 +10,33 @@
             <p class="text-xs text-slate-500 mt-0.5">Quản lý danh mục phim và kiểm tra xung đột trước khi công bố.</p>
         </div>
 
-        <form method="POST" action="{{ route('admin.movies.post') }}">
-            @csrf
-            <input type="hidden" name="action" value="add_movie" />
-            <button type="submit" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
-                + Thêm phim mới
-            </button>
-        </form>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <form method="POST" action="{{ route('admin.movies.post') }}">
+                @csrf
+                <input type="hidden" name="action" value="toggle_auto_classify_movies" />
+                <input type="hidden" name="movie" value="{{ $selectedMovie?->ma_phim }}" />
+                <input type="hidden" name="q" value="{{ $search }}" />
+                <input type="hidden" name="status" value="{{ $statusFilter }}" />
+                <input type="hidden" name="format" value="{{ $formatFilter }}" />
+                <button
+                    id="toggle-auto-classify-btn"
+                    type="submit"
+                    class="h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer {{ ($autoClassifyEnabled ?? false) ? 'bg-[#EAF5EE] text-[#1F7A47] hover:bg-[#dcf0e3]' : 'bg-white text-slate-600 hover:bg-slate-100 shadow-xs' }}"
+                    title="Tự động phân loại Đang chiếu / Sắp chiếu theo ngày khởi chiếu (trừ phim đã loại bỏ)"
+                >
+                    <span class="size-2 rounded-full {{ ($autoClassifyEnabled ?? false) ? 'bg-[#1F7A47]' : 'bg-slate-300' }}"></span>
+                    <span>Tự phân loại theo ngày: {{ ($autoClassifyEnabled ?? false) ? 'Bật' : 'Tắt' }}</span>
+                </button>
+            </form>
+
+            <form method="POST" action="{{ route('admin.movies.post') }}">
+                @csrf
+                <input type="hidden" name="action" value="add_movie" />
+                <button type="submit" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
+                    + Thêm phim mới
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
@@ -70,7 +90,31 @@
                         <td class="py-2.5 px-3 text-xs text-slate-600">{{ $mv->thoi_luong }} phút</td>
                         <td class="py-2.5 px-3 text-xs font-semibold text-slate-700">{{ $mv->nhan_do_tuoi }}</td>
                         <td class="py-2.5 px-3 text-xs text-slate-600">{{ $mv->ngay_khoi_chieu->format('d/m/Y') }}</td>
-                        <td class="py-2.5 px-3 text-xs font-semibold text-[#1F7A47]">{{ $mv->trang_thai }}</td>
+                        <td class="py-2.5 px-3 text-xs">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-semibold {{ $mv->trang_thai === 'Ngừng chiếu' ? 'text-slate-500' : ($mv->trang_thai === 'Sắp chiếu' ? 'text-amber-700' : 'text-[#1F7A47]') }}">
+                                    {{ $mv->trang_thai }}
+                                </span>
+                                @if (($autoClassifyEnabled ?? false) || $mv->loai_bo_tu_phan_loai)
+                                    @php $mvExcluded = $mv->isExcludedFromAutoClassify(); @endphp
+                                    <form method="POST" action="{{ route('admin.movies.post') }}" onclick="event.stopPropagation()" class="inline-flex items-center gap-1">
+                                        @csrf
+                                        <input type="hidden" name="action" value="toggle_movie_auto_exclude" />
+                                        <input type="hidden" name="ma_phim" value="{{ $mv->ma_phim }}" />
+                                        <input type="hidden" name="q" value="{{ $search }}" />
+                                        <input type="hidden" name="status" value="{{ $statusFilter }}" />
+                                        <input type="hidden" name="format" value="{{ $formatFilter }}" />
+                                        <button
+                                            type="submit"
+                                            title="{{ $mvExcluded ? 'Đang chỉ định riêng — bấm để bật lại tự phân loại theo ngày' : 'Đang tự phân loại theo ngày — bấm để loại bỏ khỏi tự phân loại' }}"
+                                            class="rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-pointer transition-colors {{ $mvExcluded ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-[#F2F4F8] text-slate-600 hover:bg-slate-200' }}"
+                                        >
+                                            {{ $mvExcluded ? 'Chỉ định riêng ↺' : 'Tự động · Loại bỏ' }}
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </td>
                     </tr>
                 @empty
                     <tr>
@@ -350,13 +394,36 @@
                 @endif
             </div>
 
-            <div class="space-y-1">
-                <label class="text-[11px] text-slate-500 block">Trạng thái</label>
-                <select name="trang_thai" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-[11px] text-slate-500 block">Trạng thái</label>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
+                        <input type="hidden" name="loai_bo_tu_phan_loai" value="0" />
+                        <input
+                            id="movie-exclude-auto-checkbox"
+                            type="checkbox"
+                            name="loai_bo_tu_phan_loai"
+                            value="1"
+                            {{ ($selectedMovie->loai_bo_tu_phan_loai ?? false) ? 'checked' : '' }}
+                            class="size-3.5 rounded accent-[#D92D43] cursor-pointer"
+                        />
+                        <span>Loại bỏ khỏi tự phân loại (chỉ định riêng)</span>
+                    </label>
+                </div>
+                <select id="movie-status-select" name="trang_thai" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                     <option value="Đang chiếu (Mở bán)" {{ $selectedMovie->trang_thai === 'Đang chiếu' ? 'selected' : '' }}>Đang chiếu (Mở bán)</option>
                     <option value="Sắp chiếu" {{ $selectedMovie->trang_thai === 'Sắp chiếu' ? 'selected' : '' }}>Sắp chiếu</option>
                     <option value="Ngừng chiếu" {{ $selectedMovie->trang_thai === 'Ngừng chiếu' ? 'selected' : '' }}>Ngừng chiếu</option>
                 </select>
+                <p class="text-[10px] text-slate-400">
+                    @if (($autoClassifyEnabled ?? false) && ! $selectedMovie->isExcludedFromAutoClassify())
+                        Đang tự phân loại theo ngày khởi chiếu ({{ $selectedMovie->computeStatusByReleaseDate() }}). Nếu đổi trạng thái thủ công, phim sẽ tự chuyển sang chỉ định riêng.
+                    @elseif ($selectedMovie->loai_bo_tu_phan_loai ?? false)
+                        Phim đang được loại bỏ khỏi tự phân loại — giữ nguyên trạng thái bạn chỉ định.
+                    @else
+                        Chế độ tự phân loại đang Tắt — áp dụng trực tiếp trạng thái bạn chọn.
+                    @endif
+                </p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-[1.4fr_0.8fr] gap-2 pt-1">
@@ -422,6 +489,16 @@
             finish();
         }, { once: true });
         probe.addEventListener('error', finish, { once: true });
+    });
+
+    const movieAutoClassifyEnabled = @json((bool) ($autoClassifyEnabled ?? false));
+    document.getElementById('movie-status-select')?.addEventListener('change', () => {
+        if (!movieAutoClassifyEnabled) return;
+        const cb = document.getElementById('movie-exclude-auto-checkbox');
+        if (cb && !cb.checked) {
+            cb.checked = true;
+            window.cgvToast?.('Đã tự đánh dấu chỉ định riêng cho phim này.', 'info');
+        }
     });
 
     window.cgvSelectAdminMovie = function (url) {
