@@ -64,27 +64,33 @@ class Sprint2MovieDiscoveryTest extends TestCase
 
     public function test_ph03_movie_detail_metadata_trailer_playback_and_hide_when_missing(): void
     {
-        // Phim có video hero MP4 -> hiện mô tả, thời lượng, nhãn tuổi, ngôn ngữ, định dạng, nút Chọn suất & nền video MP4 (không nhúng YouTube / không nút Xem trailer)
-        $withTrailer = $this->get('/movie/PH01')->assertStatus(200);
-        $withTrailer->assertSee('132 phút');
-        $withTrailer->assertSee('T16');
-        $withTrailer->assertSee('Tiếng Việt · Phụ đề Tiếng Anh');
-        $withTrailer->assertDontSee('Xem trailer');
-        $withTrailer->assertSee('id="showtimes-section"', false);
-        $withTrailer->assertSee('/booking/', false);
-        $withTrailer->assertDontSee('youtube.com/embed');
-        if (is_file(public_path('videos/ph01-gatto-1080p.mp4'))) {
-            $withTrailer->assertSee('/videos/ph01-gatto-1080p.mp4', false);
-        }
+        // Cố định khung giờ ban ngày để tránh suất tối hôm nay đã qua giờ khi chạy test vào buổi tối
+        Carbon::setTestNow(Carbon::today('Asia/Ho_Chi_Minh')->setTime(10, 0));
+        try {
+            // Phim có video hero MP4 -> hiện mô tả, thời lượng, nhãn tuổi, ngôn ngữ, định dạng, nút Chọn suất & nền video MP4 (không nhúng YouTube / không nút Xem trailer)
+            $withTrailer = $this->get('/movie/PH01')->assertStatus(200);
+            $withTrailer->assertSee('132 phút');
+            $withTrailer->assertSee('T16');
+            $withTrailer->assertSee('Tiếng Việt · Phụ đề Tiếng Anh');
+            $withTrailer->assertDontSee('Xem trailer');
+            $withTrailer->assertSee('id="showtimes-section"', false);
+            $withTrailer->assertSee('/booking/', false);
+            $withTrailer->assertDontSee('youtube.com/embed');
+            if (is_file(public_path('videos/ph01-gatto-1080p.mp4'))) {
+                $withTrailer->assertSee('/videos/ph01-gatto-1080p.mp4', false);
+            }
 
-        // Phim sắp chiếu chưa mở bán & không có trailer (PH05: trailer_url = null) -> ẩn nút đặt vé & video
-        $noTrailer = $this->get('/movie/PH05')->assertStatus(200);
-        $noTrailer->assertSee('Thám Tử Lừng Danh Conan 28');
-        $noTrailer->assertSee('Tiếng Nhật · Phụ đề Tiếng Việt');
-        $noTrailer->assertSee('110 phút');
-        $noTrailer->assertDontSee('Xem trailer');
-        $noTrailer->assertDontSee('/booking/', false);
-        $noTrailer->assertDontSee('data-hero-mode="video"', false);
+            // Phim sắp chiếu chưa mở bán & không có trailer (PH05: trailer_url = null) -> ẩn nút đặt vé & video
+            $noTrailer = $this->get('/movie/PH05')->assertStatus(200);
+            $noTrailer->assertSee('Thám Tử Lừng Danh Conan 28');
+            $noTrailer->assertSee('Tiếng Nhật · Phụ đề Tiếng Việt');
+            $noTrailer->assertSee('110 phút');
+            $noTrailer->assertDontSee('Xem trailer');
+            $noTrailer->assertDontSee('/booking/', false);
+            $noTrailer->assertDontSee('data-hero-mode="video"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_ph04_cinema_or_movie_first_updates_by_cinema_and_vn_timezone(): void

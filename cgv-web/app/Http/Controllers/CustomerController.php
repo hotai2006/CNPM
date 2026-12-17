@@ -20,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -1059,6 +1060,7 @@ class CustomerController extends Controller
         }
 
         $tickets = $this->orderRepo->ordersForMemberOrAll($customer->ma_kh, $query, $status);
+        $paymentTransactions = $this->orderRepo->paymentHistoryForCustomer($customer->ma_kh, $query);
         $activeTicket = ($selectedId !== '' ? $tickets->firstWhere('ma_don', $selectedId) : null) ?? $tickets->first();
         $upcomingTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Sắp chiếu', 'Chờ thanh toán', 'Chờ xác nhận cổng'], true))->values();
         $historyTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Đã sử dụng', 'Đã hủy', 'Đã hoàn vé', 'Hết hạn'], true))->values();
@@ -1076,6 +1078,7 @@ class CustomerController extends Controller
             'card' => $customer->theHoiVien,
             'pointActivities' => $customer->theHoiVien?->lichSuDiems ?? collect(),
             'tickets' => $tickets,
+            'paymentTransactions' => $paymentTransactions,
             'upcomingTickets' => $upcomingTickets,
             'historyTickets' => $historyTickets,
             'activeTicket' => $activeTicket,
@@ -1088,7 +1091,7 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function resendTicketEmail(string $maDon): RedirectResponse
+    public function resendTicketEmail(Request $request, string $maDon): RedirectResponse
     {
         $customerId = (string) session('auth_customer_id', '');
         $order = DonHang::findOrFail($maDon);
@@ -1097,6 +1100,23 @@ class CustomerController extends Controller
         }
         if ($order->trang_thai !== 'Đã thanh toán') {
             return back()->with('toast_error', 'Chỉ gửi lại email xác nhận cho đơn đã thanh toán thành công.');
+        }
+
+        $validator = Validator::make($request->only('recipient_email'), [
+            'recipient_email' => ['nullable', 'email:rfc', 'max:150'],
+        ], [
+            'recipient_email.email' => 'Email nhận vé không đúng định dạng.',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->route('tickets.index', ['ticket' => $order->ma_don])
+                ->withErrors($validator)
+                ->with('toast_error', $validator->errors()->first());
+        }
+
+        $overrideEmail = trim((string) $request->input('recipient_email', ''));
+        if ($overrideEmail !== '' && $overrideEmail !== trim((string) $order->email_nhan_ve)) {
+            $order->update(['email_nhan_ve' => $overrideEmail]);
+            $order->refresh();
         }
 
         $res = $this->bookingService->sendConfirmationEmail($order);

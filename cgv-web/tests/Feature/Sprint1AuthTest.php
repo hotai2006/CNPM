@@ -361,4 +361,37 @@ class Sprint1AuthTest extends TestCase
             'email' => 'mailfail@example.com',
         ]);
     }
+
+    public function test_logout_via_get_and_expired_csrf_post_clears_session_cleanly(): void
+    {
+        $this->post('/auth/login', [
+            'identifier' => 'minhanh@gmail.com',
+            'password' => 'cgv2026demo',
+        ])->assertRedirect(route('home'));
+
+        $this->assertSame('customer', session('auth_type'));
+        $this->assertSame('KH01', session('auth_customer_id'));
+
+        $getLogout = $this->get('/auth/logout')
+            ->assertRedirect(route('auth.login'));
+        $this->assertStringContainsString('no-store', (string) $getLogout->headers->get('Cache-Control'));
+        $this->assertNull(session('auth_type'));
+        $this->assertNull(session('auth_customer_id'));
+
+        // Expired/stale CSRF token on POST /auth/logout must still log out and redirect cleanly instead of 419
+        $this->post('/auth/login', [
+            'identifier' => 'minhanh@gmail.com',
+            'password' => 'cgv2026demo',
+        ])->assertRedirect(route('home'));
+
+        $handler = app(\Illuminate\Contracts\Debug\ExceptionHandler::class);
+        $logoutRequest = \Illuminate\Http\Request::create('/auth/logout', 'POST');
+        $logoutRequest->setLaravelSession(app('session.store'));
+        $csrfResponse = $handler->render($logoutRequest, new \Illuminate\Session\TokenMismatchException('CSRF token mismatch.'));
+
+        $this->assertSame(302, $csrfResponse->getStatusCode());
+        $this->assertStringContainsString('/auth/login', (string) $csrfResponse->headers->get('Location'));
+        $this->assertNull(session('auth_type'));
+        $this->assertNull(session('auth_customer_id'));
+    }
 }

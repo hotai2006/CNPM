@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
@@ -15,7 +16,16 @@ class AuthController extends Controller
 {
     public function __construct(private AuthService $authService) {}
 
-    public function showLogin(): View|RedirectResponse
+    private function withNoStoreHeaders(RedirectResponse|HttpResponse $response): RedirectResponse|HttpResponse
+    {
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', 'Sat, 01 Jan 1990 00:00:00 GMT');
+
+        return $response;
+    }
+
+    public function showLogin(): HttpResponse|RedirectResponse
     {
         if (session('auth_type') === 'customer' && session('auth_customer_id')) {
             return redirect()->route('home');
@@ -26,7 +36,7 @@ class AuthController extends Controller
             return redirect()->route(in_array('QUAN_LY_RAP', $perms, true) ? 'admin.movies' : 'ops.overview');
         }
 
-        return view('auth.login');
+        return $this->withNoStoreHeaders(response()->view('auth.login'));
     }
 
     public function login(Request $request): RedirectResponse
@@ -76,12 +86,14 @@ class AuthController extends Controller
     {
         $this->authService->logout();
 
-        return redirect()->route('auth.login')->with('toast_success', 'Bạn đã đăng xuất an toàn.');
+        return $this->withNoStoreHeaders(
+            redirect()->route('auth.login')->with('toast_success', 'Bạn đã đăng xuất an toàn.')
+        );
     }
 
-    public function showRegister(): View
+    public function showRegister(): HttpResponse
     {
-        return view('auth.register');
+        return $this->withNoStoreHeaders(response()->view('auth.register'));
     }
 
     public function register(Request $request): RedirectResponse

@@ -601,6 +601,17 @@ class CgvDatabaseSeeder extends Seeder
                 'trang_thai' => 'Đã thanh toán',
             ]);
 
+            GiaoDichThanhToan::create([
+                'ma_giao_dich' => 'GD-20261015-7910',
+                'ma_don' => 'DH20261015-08',
+                'loai_giao_dich' => 'Thanh toán',
+                'phuong_thuc' => 'VNPAY-QR',
+                'so_tien' => 240000,
+                'thoi_gian' => '2026-10-15 19:15:00',
+                'ma_tham_chieu' => 'VNPAY-REF-79104',
+                'trang_thai' => 'Thành công',
+            ]);
+
             DonHang::create([
                 'ma_don' => 'DH20260922-03',
                 'ma_kh' => 'KH01',
@@ -621,6 +632,17 @@ class CgvDatabaseSeeder extends Seeder
                 'nam_sinh_nguoi_giu' => 2004,
                 'gio_checkin_cuoi' => '18:02',
                 'trang_thai' => 'Đã thanh toán',
+            ]);
+
+            GiaoDichThanhToan::create([
+                'ma_giao_dich' => 'GD-20260922-6520',
+                'ma_don' => 'DH20260922-03',
+                'loai_giao_dich' => 'Thanh toán',
+                'phuong_thuc' => 'ATM / Visa',
+                'so_tien' => 180000,
+                'thoi_gian' => '2026-09-22 17:40:00',
+                'ma_tham_chieu' => 'VISA-REF-65201',
+                'trang_thai' => 'Thành công',
             ]);
         }
 

@@ -37,6 +37,9 @@
                     <strong class="text-xs {{ $order->email_gui_trang_thai === 'Đã gửi' ? 'text-emerald-400' : 'text-amber-300' }}">
                         {{ $order->email_gui_trang_thai }} ({{ $order->email_nhan_ve ?: 'Chưa có' }})
                     </strong>
+                    @if ($order->email_gui_trang_thai === 'Gửi lỗi' && $order->email_gui_loi)
+                        <p class="text-[11px] text-rose-300 mt-1 break-words">{{ $order->email_gui_loi }}</p>
+                    @endif
                 </div>
             </div>
 

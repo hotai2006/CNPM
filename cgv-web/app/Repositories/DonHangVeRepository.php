@@ -195,6 +195,37 @@ class DonHangVeRepository
         return GiaoDichThanhToan::create($txData);
     }
 
+    public function paymentHistoryForCustomer(string $maKh, ?string $query = null): Collection
+    {
+        $needle = mb_strtolower(trim((string) $query));
+
+        return GiaoDichThanhToan::with(['donHang.suatChieu.phim', 'donHang.suatChieu.phongChieu.rapChieu'])
+            ->whereHas('donHang', fn ($q) => $q->where('ma_kh', $maKh))
+            ->orderByDesc('thoi_gian')
+            ->orderByDesc('ma_giao_dich')
+            ->get()
+            ->when($needle !== '', function (Collection $items) use ($needle) {
+                return $items->filter(function (GiaoDichThanhToan $tx) use ($needle) {
+                    $order = $tx->donHang;
+                    $title = $order?->suatChieu?->phim?->ten_phim ?? 'Đơn F&B';
+                    $cinema = $order?->suatChieu?->phongChieu?->rapChieu?->ten_rap ?? '';
+                    $hay = mb_strtolower(implode(' ', [
+                        $tx->ma_giao_dich,
+                        $tx->ma_don,
+                        $tx->ma_tham_chieu ?? '',
+                        $tx->phuong_thuc,
+                        $tx->loai_giao_dich,
+                        $tx->trang_thai,
+                        $tx->ly_do ?? '',
+                        $title,
+                        $cinema,
+                    ]));
+
+                    return str_contains($hay, $needle);
+                })->values();
+            });
+    }
+
     public function findOrderByPaymentReference(string $reference): ?DonHang
     {
         $maDon = GiaoDichThanhToan::where('ma_tham_chieu', $reference)->value('ma_don');

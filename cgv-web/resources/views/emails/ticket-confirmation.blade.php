@@ -23,15 +23,18 @@
             <div><strong>Rạp:</strong> {{ $rap?->ten_rap ?? 'CGV Cinemas' }}</div>
             <div><strong>Phòng chiếu:</strong> {{ $phong?->ten_phong ?? '' }}</div>
             <div><strong>Lịch chiếu:</strong> {{ $suat?->bat_dau?->format('H:i') }} · {{ $suat?->ngay_chieu?->format('d/m/Y') }} ({{ $suat?->dinh_dang_chieu }})</div>
-            <div><strong>Ghế:</strong> {{ $order->ghe_tom_tat }}</div>
+            <div><strong>Ghế:</strong> {{ $order->ghe_tom_tat ?: 'Đơn bắp nước F&B' }}</div>
             @if ($order->ves->isNotEmpty())
                 <div><strong>Mã QR từng ghế:</strong>
                     @foreach ($order->ves as $v)
                         {{ $v->ghe?->hang_ghe }}{{ $v->ghe?->so_thu_tu }} ({{ $v->ma_qr }})@if (! $loop->last), @endif
                     @endforeach
                 </div>
+            @elseif ($order->ma_ve_hien_thi)
+                <div><strong>Mã vé QR:</strong> {{ $order->ma_ve_hien_thi }}</div>
             @endif
             <div><strong>Combo:</strong> {{ $order->combo_tom_tat ?: 'Không kèm combo' }}</div>
+            <div><strong>Phương thức thanh toán:</strong> {{ $order->phuong_thuc ?: 'Trực tuyến' }}@if ($order->ma_tra_cuu_cong) ({{ $order->ma_tra_cuu_cong }})@endif</div>
             <div><strong>Tổng thanh toán:</strong> {{ \App\Support\CgvFormat::vnd($order->tong_thanh_toan) }}</div>
         </div>
 

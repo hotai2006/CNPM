@@ -137,9 +137,11 @@ class AuthService
 
     public function logout(): void
     {
-        session()->flush();
-        session()->invalidate();
-        session()->regenerateToken();
+        if (session()->isStarted()) {
+            session()->flush();
+            session()->invalidate();
+            session()->regenerateToken();
+        }
     }
 
     /**

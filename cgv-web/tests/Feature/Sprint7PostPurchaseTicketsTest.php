@@ -234,4 +234,46 @@ class Sprint7PostPurchaseTicketsTest extends TestCase
         $customerView3->assertSee('Đã hoàn tiền');
         $customerView3->assertSee('270.000 đ');
     }
+
+    public function test_ls05_payment_history_is_displayed_on_tickets_page_and_scoped_to_customer(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $hold = $this->postJson('/booking/SC-101/hold', ['seats' => ['D6', 'D7'], 'combo_quantities' => []])->assertOk();
+        $orderId = $hold->json('orderCode');
+        $this->post('/booking/SC-101/complete', ['payment_method' => 'VNPAY-QR', 'demo_simulate' => '1'])
+            ->assertRedirectContains('/tickets');
+
+        $html = $this->get('/tickets')->assertOk()->getContent();
+        $historyPos = strpos($html, 'id="tickets-history-list"');
+        $paymentPos = strpos($html, 'id="payment-history-list"');
+        $paymentEnd = strpos($html, 'Hoạt động điểm gần đây');
+        $this->assertNotFalse($historyPos);
+        $this->assertNotFalse($paymentPos);
+        $this->assertNotFalse($paymentEnd);
+        $this->assertGreaterThan($historyPos, $paymentPos);
+
+        $paymentSlice = substr($html, $paymentPos, $paymentEnd - $paymentPos);
+        $this->assertStringContainsString('Lịch sử thanh toán', $paymentSlice);
+        $this->assertStringContainsString('GD-20261130-9012', $paymentSlice);
+        $this->assertStringContainsString('GD-20261015-7910', $paymentSlice);
+        $this->assertStringContainsString('GD-20260922-6520', $paymentSlice);
+        $this->assertStringContainsString($orderId, $paymentSlice);
+        $this->assertStringContainsString('270.000 đ', $paymentSlice);
+
+        // Khách khác (KH02) không được nhìn thấy giao dịch của KH01
+        $kh02Html = $this->withSession([
+            'auth_type' => 'customer',
+            'auth_customer_id' => 'KH02',
+            'auth_customer_name' => 'Lê Minh Tuấn',
+        ])->get('/tickets')->assertOk()->getContent();
+        $kh02PaymentPos = strpos($kh02Html, 'id="payment-history-list"');
+        $kh02PaymentEnd = strpos($kh02Html, 'Hoạt động điểm gần đây');
+        $this->assertNotFalse($kh02PaymentPos);
+        $this->assertNotFalse($kh02PaymentEnd);
+        $kh02PaymentSlice = substr($kh02Html, $kh02PaymentPos, $kh02PaymentEnd - $kh02PaymentPos);
+        $this->assertStringNotContainsString('GD-20261130-9012', $kh02PaymentSlice);
+        $this->assertStringNotContainsString('GD-20261015-7910', $kh02PaymentSlice);
+        $this->assertStringNotContainsString($orderId, $kh02PaymentSlice);
+    }
 }

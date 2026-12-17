@@ -401,4 +401,51 @@ class Sprint6PaymentTicketsCheckinTest extends TestCase
             ->assertSessionHas('toast_error');
         $this->assertSame(1, GiaoDichThanhToan::where('ma_don', $orderId)->where('loai_giao_dich', 'Hoàn tiền')->count());
     }
+
+    public function test_ve05_resend_ticket_email_accepts_custom_recipient_and_surfaces_smtp_error_reason(): void
+    {
+        Mail::fake();
+
+        $hold = $this->postJson('/booking/SC-101/hold', ['seats' => ['D6', 'D7'], 'combo_quantities' => []])->assertOk();
+        $orderId = $hold->json('orderCode');
+        $this->post('/booking/SC-101/complete', ['payment_method' => 'MoMo / ZaloPay', 'demo_simulate' => '1'])
+            ->assertRedirectContains('/tickets');
+
+        // Gửi lại sang địa chỉ email tùy chọn hợp lệ
+        $this->post('/tickets/'.$orderId.'/resend-email', ['recipient_email' => 'backup.guest@gmail.com'])
+            ->assertRedirect(route('tickets.index', ['ticket' => $orderId]))
+            ->assertSessionHas('toast_success');
+
+        $this->assertDatabaseHas('don_hang', [
+            'ma_don' => $orderId,
+            'email_nhan_ve' => 'backup.guest@gmail.com',
+            'email_gui_trang_thai' => 'Đã gửi',
+        ]);
+        Mail::assertSent(TicketConfirmationMail::class, fn ($m) => $m->hasTo('backup.guest@gmail.com'));
+
+        // Email sai định dạng bị từ chối và không ghi đè email cũ
+        $this->post('/tickets/'.$orderId.'/resend-email', ['recipient_email' => 'not-an-email'])
+            ->assertRedirect(route('tickets.index', ['ticket' => $orderId]))
+            ->assertSessionHas('toast_error');
+        $this->assertDatabaseHas('don_hang', [
+            'ma_don' => $orderId,
+            'email_nhan_ve' => 'backup.guest@gmail.com',
+        ]);
+
+        // Khi SMTP lỗi thật, lý do lỗi được ghi lại và hiển thị trên trang Vé của tôi
+        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('SMTP connection refused on port 587'));
+        $this->post('/tickets/'.$orderId.'/resend-email')
+            ->assertRedirect(route('tickets.index', ['ticket' => $orderId]))
+            ->assertSessionHas('toast_error');
+
+        $this->assertDatabaseHas('don_hang', [
+            'ma_don' => $orderId,
+            'email_gui_trang_thai' => 'Gửi lỗi',
+            'email_gui_loi' => 'SMTP connection refused on port 587',
+        ]);
+
+        $this->get('/tickets?ticket='.$orderId)
+            ->assertOk()
+            ->assertSee('SMTP connection refused on port 587');
+    }
 }

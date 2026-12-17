@@ -370,6 +370,55 @@
                     @endif
                 </div>
             @endforeach
+
+            <div id="payment-history-list" class="rounded-[18px] bg-[#141620] p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-base font-bold text-white">Lịch sử thanh toán</h3>
+                    <span class="text-[11px] font-semibold text-slate-400">{{ ($paymentTransactions ?? collect())->count() }} giao dịch</span>
+                </div>
+
+                @if (($paymentTransactions ?? collect())->isEmpty())
+                    <p class="text-xs text-slate-500 py-2">Chưa có giao dịch thanh toán hoặc hoàn tiền nào.</p>
+                @else
+                    <div class="divide-y divide-white/[0.05]">
+                        @foreach ($paymentTransactions as $tx)
+                            @php
+                                $txOrder = $tx->donHang;
+                                $txMovie = $txOrder?->suatChieu?->phim?->ten_phim ?? ($txOrder ? 'Đơn F&B' : 'Giao dịch');
+                                $isRefund = str_contains(mb_strtolower((string) $tx->loai_giao_dich), 'hoàn') || (int) $tx->so_tien < 0;
+                                $txStatusClass = match ($tx->trang_thai) {
+                                    'Thành công' => $isRefund ? 'bg-sky-500/20 text-sky-300' : 'bg-[#1A3326] text-emerald-400',
+                                    'Đang chờ đối soát', 'Chờ xử lý' => 'bg-amber-500/20 text-amber-300',
+                                    default => 'bg-[#3A1A22] text-rose-400',
+                                };
+                                $txAmountAbs = abs((int) $tx->so_tien);
+                                $txAmountLabel = ($isRefund ? '-' : '').\App\Support\CgvFormat::vnd($txAmountAbs);
+                                $txTimeLabel = $tx->thoi_gian ? \Carbon\Carbon::parse($tx->thoi_gian)->format('d/m/Y · H:i') : '—';
+                            @endphp
+                            <div class="px-3 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="space-y-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-bold text-white truncate">{{ $tx->loai_giao_dich }} · {{ $txMovie }}</span>
+                                        <a href="{{ route('tickets.index', ['ticket' => $tx->ma_don, 'q' => $ticketQuery, 'status' => $statusFilter]) }}" class="text-[11px] font-semibold text-[#E6B85C] hover:underline">{{ $tx->ma_don }}</a>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 truncate">
+                                        {{ $tx->phuong_thuc }} · Mã GD {{ $tx->ma_giao_dich }}@if ($tx->ma_tham_chieu) · Ref {{ $tx->ma_tham_chieu }}@endif · {{ $txTimeLabel }}
+                                    </p>
+                                    @if (! empty($tx->ly_do))
+                                        <p class="text-[11px] text-slate-400 truncate">{{ $tx->ly_do }}</p>
+                                    @endif
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <span class="text-xs font-bold tabular-nums {{ $isRefund ? 'text-sky-300' : 'text-white' }}">{{ $txAmountLabel }}</span>
+                                    <span class="rounded-full px-3 py-1 text-[10px] font-bold text-center {{ $txStatusClass }}">
+                                        {{ $tx->trang_thai }}
+                                    </span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
         </div>
 
         <div class="rounded-[18px] bg-[#141620] p-5 space-y-4">
@@ -425,13 +474,30 @@
                 <span class="font-semibold text-white">Email xác nhận vé</span>
                 <span class="text-[11px] {{ $activeTicket->email_gui_trang_thai === 'Đã gửi' ? 'text-emerald-400' : 'text-rose-400' }}">{{ $activeTicket->email_gui_trang_thai ?? 'Chưa gửi' }}</span>
             </div>
-            <p class="text-[11px] text-slate-400">{{ $activeTicket->email_nhan_ve ?? $customer->email }}</p>
+            <p class="text-[11px] text-slate-400">
+                {{ $activeTicket->email_nhan_ve ?? $customer->email }}
+                @if ($activeTicket->email_gui_luc)
+                    · {{ \Carbon\Carbon::parse($activeTicket->email_gui_luc)->format('d/m/Y H:i') }}
+                @endif
+            </p>
+            @if ($activeTicket->email_gui_trang_thai === 'Gửi lỗi' && $activeTicket->email_gui_loi)
+                <p class="text-[11px] text-rose-300 break-words">{{ $activeTicket->email_gui_loi }}</p>
+            @endif
             @if ($activeTicket->trang_thai === 'Đã thanh toán')
-                <form method="POST" action="{{ route('tickets.resend_email', $activeTicket->ma_don) }}">
+                <form method="POST" action="{{ route('tickets.resend_email', $activeTicket->ma_don) }}" class="space-y-2 pt-1">
                     @csrf
-                    <button type="submit" class="h-8 px-3 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-white text-[11px] font-semibold cursor-pointer">
-                        Gửi lại email xác nhận
-                    </button>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input
+                            type="email"
+                            name="recipient_email"
+                            value="{{ $activeTicket->email_nhan_ve ?? $customer->email }}"
+                            placeholder="Email nhận vé..."
+                            class="flex-1 h-8 px-2.5 rounded-lg bg-[#141620] text-white text-[11px] outline-none"
+                        />
+                        <button type="submit" class="h-8 px-3 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-white text-[11px] font-semibold cursor-pointer shrink-0">
+                            Gửi lại email xác nhận
+                        </button>
+                    </div>
                 </form>
             @endif
         </div>

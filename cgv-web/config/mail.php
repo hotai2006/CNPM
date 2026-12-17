@@ -1,5 +1,19 @@
 <?php
 
+    $rawScheme = strtolower(trim((string) (env('MAIL_SCHEME') ?? env('MAIL_ENCRYPTION') ?? '')));
+    $normalizedMailScheme = match ($rawScheme) {
+        '', 'null' => null,
+        'tls', 'starttls' => 'smtp',
+        'ssl' => 'smtps',
+        default => $rawScheme,
+    };
+
+    $rawFromAddress = trim((string) env('MAIL_FROM_ADDRESS', ''));
+    $mailUsername = trim((string) env('MAIL_USERNAME', ''));
+    $resolvedFromAddress = ($rawFromAddress !== '' && $rawFromAddress !== 'hello@example.com' && $rawFromAddress !== 'null')
+        ? $rawFromAddress
+        : (($mailUsername !== '' && $mailUsername !== 'null' && filter_var($mailUsername, FILTER_VALIDATE_EMAIL)) ? $mailUsername : 'hello@example.com');
+
 return [
 
     /*
@@ -39,7 +53,7 @@ return [
 
         'smtp' => [
             'transport' => 'smtp',
-            'scheme' => env('MAIL_SCHEME'),
+            'scheme' => $normalizedMailScheme,
             'url' => env('MAIL_URL'),
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
@@ -72,8 +86,8 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', 'Example'),
+        'address' => $resolvedFromAddress,
+        'name' => env('MAIL_FROM_NAME', 'CGV Cinemas'),
     ],
 
 ];

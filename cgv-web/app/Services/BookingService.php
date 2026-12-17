@@ -21,6 +21,7 @@ use App\Repositories\SuatChieuRepository;
 use App\Support\CgvFormat;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Throwable;
@@ -843,6 +844,11 @@ class BookingService
             ];
         } catch (Throwable $e) {
             $err = mb_substr($e->getMessage() ?: 'Không thể gửi email qua máy chủ SMTP.', 0, 240);
+            Log::error('Ticket confirmation email failed', [
+                'ma_don' => $don->ma_don,
+                'recipient' => $recipient,
+                'error' => $e->getMessage(),
+            ]);
             $don->update([
                 'email_gui_trang_thai' => 'Gửi lỗi',
                 'email_gui_loi' => $err,
