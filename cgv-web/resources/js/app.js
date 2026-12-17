@@ -1,37 +1,70 @@
 import './bootstrap';
 
-// Sonner-equivalent lightweight toast notification system
+// Sonner-equivalent lightweight toast notification system (unified with CGV theme, bottom-right)
 window.cgvToast = function (message, type = 'info') {
   const container = document.getElementById('cgv-toast-container');
   if (!container) return;
 
-  const toneStyles = {
-    success: 'bg-[#141620] text-emerald-300 border-emerald-500/35',
-    error: 'bg-[#141620] text-rose-300 border-rose-500/35',
-    warning: 'bg-[#141620] text-amber-300 border-amber-500/35',
-    info: 'bg-[#141620] text-slate-100 border-white/15',
+  const isDarkTheme = document.body.classList.contains('dark') || Boolean(document.querySelector('.dark'));
+  const kind = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'info';
+
+  const surfaceClass = isDarkTheme
+    ? 'bg-[#1B1D27]/95 backdrop-blur-md text-slate-100 ring-1 ring-white/10 shadow-[0_18px_40px_rgba(0,0,0,0.5)]'
+    : 'bg-white/95 backdrop-blur-md text-[#141620] ring-1 ring-black/[0.06] shadow-[0_14px_34px_rgba(16,17,23,0.14)]';
+
+  const badgeStyles = {
+    success: isDarkTheme ? 'bg-[#1A3326] text-emerald-400' : 'bg-[#EAF5EE] text-[#1F7A47]',
+    error: isDarkTheme ? 'bg-[#361822] text-rose-400' : 'bg-[#FFF1F3] text-[#C6283B]',
+    warning: isDarkTheme ? 'bg-[#352815] text-amber-300' : 'bg-[#FFF4E4] text-[#A86512]',
+    info: isDarkTheme ? 'bg-[#242733] text-[#FF6B7D]' : 'bg-[#F2F4F8] text-[#D92D43]',
   };
 
-  const dotColors = {
-    success: 'bg-emerald-400',
-    error: 'bg-rose-400',
-    warning: 'bg-amber-400',
-    info: 'bg-[#D92D43]',
+  const icons = {
+    success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="M20 6 9 17l-5-5"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
+    warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><path d="M12 9v4m0 4h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="size-3.5"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4m0-4h.01"/></svg>',
   };
+
+  const closeBtnClass = isDarkTheme
+    ? 'text-slate-400 hover:text-white hover:bg-white/10'
+    : 'text-slate-400 hover:text-[#141620] hover:bg-[#F2F4F8]';
+
+  const safeMsg = String(message).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+
+  while (container.children.length >= 4) {
+    container.firstElementChild?.remove();
+  }
 
   const toast = document.createElement('div');
-  toast.className = `pointer-events-auto flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl transition-all duration-300 translate-y-2 opacity-0 ${toneStyles[type] || toneStyles.info}`;
-  toast.innerHTML = `<span class="size-2 rounded-full shrink-0 ${dotColors[type] || dotColors.info}"></span><span>${String(message).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))}</span>`;
+  toast.className = `pointer-events-auto flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-xs font-medium transition-all duration-300 translate-y-3 opacity-0 ${surfaceClass}`;
+  toast.innerHTML = `
+    <span class="size-7 rounded-xl shrink-0 inline-flex items-center justify-center ${badgeStyles[kind]}">${icons[kind]}</span>
+    <span class="flex-1 min-w-0 leading-snug font-semibold">${safeMsg}</span>
+    <button type="button" aria-label="Đóng thông báo" class="size-6 rounded-lg shrink-0 inline-flex items-center justify-center transition-colors cursor-pointer ${closeBtnClass}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="size-3"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  `;
   container.appendChild(toast);
 
+  const dismiss = () => {
+    if (toast.dataset.dismissed === '1') return;
+    toast.dataset.dismissed = '1';
+    toast.classList.add('opacity-0', 'translate-y-2');
+    setTimeout(() => toast.remove(), 260);
+  };
+
+  toast.querySelector('button')?.addEventListener('click', dismiss);
+
   requestAnimationFrame(() => {
-    toast.classList.remove('translate-y-2', 'opacity-0');
+    toast.classList.remove('translate-y-3', 'opacity-0');
   });
 
-  setTimeout(() => {
-    toast.classList.add('opacity-0', '-translate-y-1');
-    setTimeout(() => toast.remove(), 300);
-  }, 3400);
+  let timer = setTimeout(dismiss, 3600);
+  toast.addEventListener('mouseenter', () => clearTimeout(timer));
+  toast.addEventListener('mouseleave', () => {
+    timer = setTimeout(dismiss, 1800);
+  });
 };
 
 // Dialog modal open / close helpers
