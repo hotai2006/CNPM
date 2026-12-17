@@ -495,6 +495,111 @@ class CgvRoutesAndRulesTest extends TestCase
         ]);
     }
 
+    public function test_payos_slow_api_retry_duplicate_code_recovery_and_unpaid_submit_guard(): void
+    {
+        $checksumKey = str_repeat('c', 64);
+        config([
+            'services.payos.client_id' => 'test-client-id',
+            'services.payos.api_key' => 'test-api-key',
+            'services.payos.checksum_key' => $checksumKey,
+            'services.payos.base_url' => 'https://api-merchant.payos.vn',
+        ]);
+
+        $sampleQr = '00020101021238570010A0000007270127000697042201130399998888770208QRIBFTTA530370454062200005802VN62130809CGV1234566304ABCD';
+
+        Http::fake([
+            'https://api-merchant.payos.vn/v2/payment-requests' => Http::sequence()
+                // 1-2: Lần mở /payment SSR gặp 504 + retry vẫn 504 (không treo, không render QR giả)
+                ->push(['message' => 'Gateway Timeout'], 504)
+                ->push(['message' => 'Gateway Timeout'], 504)
+                // 3-5: Khi client gọi POST /payos/create: gặp 503 tạm thời -> retry gặp 231 trùng mã -> tự sinh mã mới & thành công
+                ->push(['message' => 'Service Unavailable'], 503)
+                ->push(['code' => '231', 'desc' => 'Đơn thanh toán đã tồn tại'], 200)
+                ->push([
+                    'code' => '00',
+                    'desc' => 'success',
+                    'data' => [
+                        'bin' => '970422',
+                        'accountNumber' => '039999888877',
+                        'accountName' => 'VAN TAI',
+                        'amount' => 270000,
+                        'description' => 'CGV555666',
+                        'orderCode' => 555666777,
+                        'currency' => 'VND',
+                        'paymentLinkId' => 'link-payos-555666777',
+                        'status' => 'PENDING',
+                        'qrCode' => $sampleQr,
+                        'checkoutUrl' => 'https://pay.payos.vn/web/link-payos-555666777',
+                    ],
+                ], 200),
+            'https://api-merchant.payos.vn/v2/payment-requests/555666777' => Http::sequence()
+                ->push(['message' => 'Timeout'], 504)
+                ->push(['message' => 'Timeout'], 504)
+                ->push([
+                    'code' => '00',
+                    'desc' => 'success',
+                    'data' => [
+                        'orderCode' => 555666777,
+                        'status' => 'PAID',
+                        'amount' => 270000,
+                    ],
+                ], 200),
+        ]);
+
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $hold = $this->postJson('/booking/SC-101/hold', [
+            'seats' => ['F1', 'F2'],
+            'combo_quantities' => [],
+            'voucher_code' => '',
+        ])->assertStatus(200);
+        $holdOrderId = $hold->json('orderCode');
+
+        // 1. SSR khi payOS lỗi tạm: trang vẫn render 200, không sinh QR giả CGV-PAY|, giữ đơn chờ nguyên vẹn
+        $ssr = $this->get('/booking/SC-101/payment')->assertStatus(200);
+        $ssr->assertDontSee('CGV-PAY|');
+        $ssr->assertSee('Đang kết nối payOS để lấy mã VietQR...');
+
+        // 2. Nếu submit Kiểm tra giao dịch từ trang payment khi chưa có payos_order_code, server KHÔNG được tự chốt vé miễn phí
+        $this->post('/booking/SC-101/complete', [
+            'from_payment_page' => '1',
+            'seats' => 'F1,F2',
+            'payment_method' => 'VietQR / Ngân hàng (payOS)',
+            'payos_order_code' => '',
+        ])->assertRedirect(route('booking.payment', 'SC-101'))
+            ->assertSessionHas('toast_warning');
+        $this->assertDatabaseHas('don_hang', ['ma_don' => $holdOrderId, 'trang_thai' => 'Chờ thanh toán']);
+
+        // 3. Frontend tự retry /payos/create -> vượt qua 503 + 231 để trả QR thật & gắn đúng holdOrderId
+        $createRes = $this->postJson('/payos/create', [
+            'flow' => 'booking',
+            'showtime_id' => 'SC-101',
+            'force_new' => true,
+        ])->assertStatus(200)
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('data.orderCode', 555666777)
+            ->assertJsonPath('data.bankName', 'MB Bank');
+
+        $pending = session('payos_pending_order');
+        $this->assertSame($holdOrderId, $pending['hold_order_id'] ?? null);
+
+        // 4. Khi kiểm tra trạng thái lúc payOS đang lỗi 504 -> trả cảnh báo lỗi rõ ràng, KHÔNG chốt nhầm hay báo PENDING giả
+        $this->post('/booking/SC-101/complete', [
+            'from_payment_page' => '1',
+            'payment_method' => 'VietQR / Ngân hàng (payOS)',
+            'payos_order_code' => '555666777',
+        ])->assertRedirect()->assertSessionHas('toast_warning');
+        $this->assertDatabaseHas('don_hang', ['ma_don' => $holdOrderId, 'trang_thai' => 'Chờ thanh toán']);
+
+        // 5. Khi payOS trả PAID -> chốt đúng đơn hold thành Đã thanh toán
+        $this->getJson('/payos/status/555666777')
+            ->assertStatus(200)
+            ->assertJson(['ok' => true, 'paid' => true, 'orderId' => $holdOrderId]);
+
+        $this->assertDatabaseHas('don_hang', ['ma_don' => $holdOrderId, 'trang_thai' => 'Đã thanh toán']);
+    }
+
     public function test_auth_login_rejection_and_password_reset_flow(): void
     {
         $this->post('/auth/login', [

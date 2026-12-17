@@ -1,4 +1,4 @@
-@props(['showtime', 'summary', 'draft', 'ctaLabel' => 'Tiếp tục thanh toán', 'ctaIcon' => 'arrow-right', 'footerNote' => null, 'ctaFormId' => null, 'ctaHref' => null])
+@props(['showtime', 'summary', 'draft', 'ctaLabel' => 'Tiếp tục thanh toán', 'ctaIcon' => 'arrow-right', 'footerNote' => null, 'ctaFormId' => null, 'ctaFormAction' => null, 'ctaHref' => null])
 
 @php
     $movie = $showtime->phim;
@@ -108,7 +108,7 @@
                 {{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}
             </p>
             @if ($ctaFormId)
-                <button type="submit" id="summary-cta-submit" form="{{ $ctaFormId }}" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">
+                <button type="submit" id="summary-cta-submit" form="{{ $ctaFormId }}" @if ($ctaFormAction) formaction="{{ $ctaFormAction }}" @endif class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">
                     <span id="summary-cta-label">{{ $ctaLabel }}</span>
                     <x-icon :name="$ctaIcon" class="size-3.5 ml-1.5" />
                 </button>

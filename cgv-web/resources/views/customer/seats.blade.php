@@ -266,7 +266,15 @@
         }
     }
 
+    let draftSeq = 0;
+    let draftAbortCtrl = null;
+    let isHoldingSubmit = false;
+
     async function syncDraft(notifyVoucher = false) {
+        const mySeq = ++draftSeq;
+        if (draftAbortCtrl) draftAbortCtrl.abort();
+        draftAbortCtrl = new AbortController();
+
         const voucherCode = document.getElementById('summary-voucher-input')?.value || '';
         const redeemPoints = document.getElementById('summary-redeem-checkbox')?.checked || false;
         const data = await window.cgvPostJson(@json(route('booking.draft')), {
@@ -275,7 +283,9 @@
             combo_quantities: comboQuantities,
             voucher_code: voucherCode,
             redeem_points: redeemPoints,
-        });
+        }, { signal: draftAbortCtrl.signal });
+        if (data?.aborted || mySeq !== draftSeq) return;
+
         if (data?.closed && data.redirectUrl) {
             window.cgvToast(data.message || 'Suất chiếu đã ngừng nhận đặt vé.', 'error');
             setTimeout(() => { window.location.href = data.redirectUrl; }, 900);
@@ -364,42 +374,58 @@
         window.cgvToast('Đã gỡ mã ưu đãi.', 'info');
     });
     document.getElementById('summary-redeem-checkbox')?.addEventListener('change', () => syncDraft());
-    document.getElementById('summary-cta-btn')?.addEventListener('click', async () => {
+    const ctaBtn = document.getElementById('summary-cta-btn');
+    const ctaDefaultHtml = ctaBtn?.innerHTML || '';
+    ctaBtn?.addEventListener('click', async () => {
+        if (isHoldingSubmit) return;
         if (selectedSeats.length === 0) {
             window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi thanh toán.', 'error');
             return;
         }
-        const voucherCode = document.getElementById('summary-voucher-input')?.value || '';
-        const redeemPoints = document.getElementById('summary-redeem-checkbox')?.checked || false;
-        const data = await window.cgvPostJson(holdPostUrl, {
-            seats: selectedSeats,
-            combo_quantities: comboQuantities,
-            voucher_code: voucherCode,
-            redeem_points: redeemPoints,
-        });
+        isHoldingSubmit = true;
+        ctaBtn.disabled = true;
+        ctaBtn.classList.add('opacity-75', 'cursor-wait');
+        const labelSpan = ctaBtn.querySelector('span');
+        if (labelSpan) labelSpan.textContent = 'Đang giữ ghế...';
 
-        if (data?.ok && data.redirectUrl) {
-            window.location.href = data.redirectUrl;
-            return;
+        try {
+            const voucherCode = document.getElementById('summary-voucher-input')?.value || '';
+            const redeemPoints = document.getElementById('summary-redeem-checkbox')?.checked || false;
+            const data = await window.cgvPostJson(holdPostUrl, {
+                seats: selectedSeats,
+                combo_quantities: comboQuantities,
+                voucher_code: voucherCode,
+                redeem_points: redeemPoints,
+            }, { timeoutMs: 25000 });
+
+            if (data?.ok && data.redirectUrl) {
+                window.location.href = data.redirectUrl;
+                return;
+            }
+
+            if (data?.conflict && Array.isArray(data.conflictSeats)) {
+                data.conflictSeats.forEach((code) => {
+                    const seatBtn = document.querySelector(`[data-seat-btn][data-code="${code}"]`);
+                    if (seatBtn) {
+                        seatBtn.disabled = true;
+                        seatBtn.textContent = '◷';
+                        seatBtn.dataset.seatState = 'held';
+                        seatBtn.className = 'h-8 rounded-lg text-[10px] font-semibold transition-all flex items-center justify-center bg-[#2B2118] text-[#E6B85C] cursor-not-allowed';
+                    }
+                });
+                selectedSeats = Array.isArray(data.remainingSeats) ? data.remainingSeats : [];
+                syncDraft();
+                window.cgvToast(data.message || 'Ghế bạn chọn vừa có người giữ.', 'error');
+                return;
+            }
+
+            window.cgvToast(data?.message || 'Không thể giữ ghế lúc này. Vui lòng thử lại.', 'error');
+        } finally {
+            isHoldingSubmit = false;
+            ctaBtn.disabled = false;
+            ctaBtn.classList.remove('opacity-75', 'cursor-wait');
+            if (ctaDefaultHtml) ctaBtn.innerHTML = ctaDefaultHtml;
         }
-
-        if (data?.conflict && Array.isArray(data.conflictSeats)) {
-            data.conflictSeats.forEach((code) => {
-                const seatBtn = document.querySelector(`[data-seat-btn][data-code="${code}"]`);
-                if (seatBtn) {
-                    seatBtn.disabled = true;
-                    seatBtn.textContent = '◷';
-                    seatBtn.dataset.seatState = 'held';
-                    seatBtn.className = 'h-8 rounded-lg text-[10px] font-semibold transition-all flex items-center justify-center bg-[#2B2118] text-[#E6B85C] cursor-not-allowed';
-                }
-            });
-            selectedSeats = Array.isArray(data.remainingSeats) ? data.remainingSeats : [];
-            syncDraft();
-            window.cgvToast(data.message || 'Ghế bạn chọn vừa có người giữ.', 'error');
-            return;
-        }
-
-        window.cgvToast(data?.message || 'Không thể giữ ghế lúc này. Vui lòng thử lại.', 'error');
     });
 </script>
 @endpush

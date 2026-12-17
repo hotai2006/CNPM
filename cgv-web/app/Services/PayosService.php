@@ -7,8 +7,13 @@ use App\Repositories\DonHangVeRepository;
 use App\Repositories\KhachHangRepository;
 use App\Repositories\SuatChieuRepository;
 use App\Support\CgvFormat;
+use Composer\CaBundle\CaBundle;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -63,6 +68,83 @@ class PayosService
         return hash_hmac('sha256', $dataString, $checksumKey);
     }
 
+    private function resolveCaBundlePath(): ?string
+    {
+        $candidates = [
+            trim((string) config('services.payos.ca_bundle', '')),
+            trim((string) ini_get('curl.cainfo')),
+            trim((string) ini_get('openssl.cafile')),
+        ];
+
+        if (class_exists(CaBundle::class)) {
+            try {
+                $candidates[] = (string) CaBundle::getSystemCaRootBundlePath();
+                $candidates[] = (string) CaBundle::getBundledCaBundlePath();
+            } catch (Throwable) {
+            }
+        }
+
+        $candidates[] = 'C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt';
+        $candidates[] = '/etc/ssl/certs/ca-certificates.crt';
+        $candidates[] = '/etc/pki/tls/certs/ca-bundle.crt';
+
+        foreach ($candidates as $path) {
+            if ($path !== '' && is_file($path) && is_readable($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    private function httpClient(?int $timeoutSeconds = null, int $retries = 2): PendingRequest
+    {
+        $connectTimeout = max(3, (int) config('services.payos.connect_timeout', 8));
+        $timeout = max(5, $timeoutSeconds ?? (int) config('services.payos.timeout', 25));
+        $caBundle = $this->resolveCaBundlePath();
+
+        $client = $caBundle
+            ? Http::withOptions(['verify' => $caBundle])
+            : Http::withOptions([]);
+
+        $request = $client
+            ->connectTimeout($connectTimeout)
+            ->timeout($timeout)
+            ->acceptJson()
+            ->withHeaders([
+                'x-client-id' => trim((string) config('services.payos.client_id', '')),
+                'x-api-key' => trim((string) config('services.payos.api_key', '')),
+            ]);
+
+        if ($retries > 0) {
+            // Laravel Http::retry() nhận tổng số lần thử (1 lần đầu + $retries lần thử lại)
+            $sleepMs = app()->runningUnitTests() ? 10 : 400;
+            $request = $request->retry(1 + $retries, $sleepMs, function (Throwable $e): bool {
+                if ($e instanceof ConnectionException) {
+                    return true;
+                }
+                if ($e instanceof RequestException) {
+                    return in_array($e->response->status(), [408, 429, 500, 502, 503, 504], true);
+                }
+
+                return false;
+            }, throw: false);
+        }
+
+        return $request;
+    }
+
+    private function formatConnectionErrorMessage(Throwable $e, string $prefix): string
+    {
+        $raw = $e->getMessage();
+        $lower = strtolower($raw);
+        if (str_contains($lower, 'timed out') || str_contains($lower, 'curl error 28')) {
+            return 'Máy chủ payOS đang phản hồi chậm quá thời gian chờ. Vui lòng bấm "Tạo lại mã QR" để thử lại.';
+        }
+
+        return $prefix.': '.$raw;
+    }
+
     /**
      * @param  array<string, mixed>  $params
      * @return array<string, mixed>
@@ -87,44 +169,62 @@ class PayosService
             ];
         }
 
-        $orderCode = (int) ($params['order_code'] ?? (now()->format('ymdHis').random_int(100, 999)));
-        $rawDesc = strtoupper((string) ($params['description'] ?? ('CGV'.substr((string) $orderCode, -6))));
-        $cleanDesc = trim((string) preg_replace('/[^A-Z0-9 ]/', '', $rawDesc));
-        // Giới hạn tối đa 9 ký tự cho mọi loại tài khoản ngân hàng liên kết payOS
-        $description = substr($cleanDesc !== '' ? $cleanDesc : ('CGV'.substr((string) $orderCode, -6)), 0, 9);
-
+        $hasExplicitOrderCode = isset($params['order_code']);
         $returnUrl = (string) ($params['return_url'] ?? (config('services.payos.return_url') ?: route('payos.return')));
         $cancelUrl = (string) ($params['cancel_url'] ?? (config('services.payos.cancel_url') ?: route('payos.cancel')));
-
-        $signature = $this->buildCreateSignature($amount, $cancelUrl, $description, $orderCode, $returnUrl);
-
-        $payload = [
-            'orderCode' => $orderCode,
-            'amount' => $amount,
-            'description' => $description,
-            'cancelUrl' => $cancelUrl,
-            'returnUrl' => $returnUrl,
-            'expiredAt' => now()->addMinutes(10)->timestamp,
-            'signature' => $signature,
-        ];
-
-        if (! empty($params['items']) && is_array($params['items'])) {
-            $payload['items'] = $params['items'];
-        }
+        $timeout = isset($params['timeout']) ? (int) $params['timeout'] : null;
+        $retries = isset($params['retries']) ? max(0, (int) $params['retries']) : 2;
+        $baseUrl = rtrim((string) config('services.payos.base_url', 'https://api-merchant.payos.vn'), '/');
 
         try {
-            $baseUrl = rtrim((string) config('services.payos.base_url', 'https://api-merchant.payos.vn'), '/');
-            $response = Http::timeout(15)
-                ->acceptJson()
-                ->withHeaders([
-                    'x-client-id' => trim((string) config('services.payos.client_id', '')),
-                    'x-api-key' => trim((string) config('services.payos.api_key', '')),
-                ])
-                ->post("{$baseUrl}/v2/payment-requests", $payload);
+            $maxOrderAttempts = $hasExplicitOrderCode ? 1 : 2;
+            $response = null;
+            $json = null;
 
-            $json = $response->json();
-            if ($response->failed() || ! is_array($json) || ($json['code'] ?? '') !== '00' || empty($json['data'])) {
-                $desc = is_array($json) ? ($json['desc'] ?? 'Lỗi tạo link payOS') : 'HTTP '.$response->status();
+            for ($attempt = 0; $attempt < $maxOrderAttempts; $attempt++) {
+                $orderCode = $hasExplicitOrderCode
+                    ? (int) $params['order_code']
+                    : (int) (now()->format('ymdHis').str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT));
+                $rawDesc = strtoupper((string) ($params['description'] ?? ('CGV'.substr((string) $orderCode, -6))));
+                $cleanDesc = trim((string) preg_replace('/[^A-Z0-9 ]/', '', $rawDesc));
+                // Giới hạn tối đa 9 ký tự cho mọi loại tài khoản ngân hàng liên kết payOS
+                $description = substr($cleanDesc !== '' ? $cleanDesc : ('CGV'.substr((string) $orderCode, -6)), 0, 9);
+
+                $signature = $this->buildCreateSignature($amount, $cancelUrl, $description, $orderCode, $returnUrl);
+
+                $payload = [
+                    'orderCode' => $orderCode,
+                    'amount' => $amount,
+                    'description' => $description,
+                    'cancelUrl' => $cancelUrl,
+                    'returnUrl' => $returnUrl,
+                    'expiredAt' => now()->addMinutes(10)->timestamp,
+                    'signature' => $signature,
+                ];
+
+                if (! empty($params['items']) && is_array($params['items'])) {
+                    $payload['items'] = $params['items'];
+                }
+
+                $response = $this->httpClient($timeout, $retries)
+                    ->post("{$baseUrl}/v2/payment-requests", $payload);
+                $json = $response->json();
+
+                // Nếu trùng mã orderCode ngẫu nhiên (code 231), tự sinh orderCode mới và gọi lại 1 lần
+                if (! $hasExplicitOrderCode && is_array($json) && (string) ($json['code'] ?? '') === '231' && $attempt + 1 < $maxOrderAttempts) {
+                    continue;
+                }
+
+                break;
+            }
+
+            if (! $response || $response->failed() || ! is_array($json) || ($json['code'] ?? '') !== '00' || empty($json['data'])) {
+                $desc = is_array($json) ? ($json['desc'] ?? 'Lỗi tạo link payOS') : 'HTTP '.($response?->status() ?? 0);
+                Log::warning('payOS createPaymentLink rejected', [
+                    'status' => $response?->status(),
+                    'code' => is_array($json) ? ($json['code'] ?? null) : null,
+                    'desc' => $desc,
+                ]);
 
                 return [
                     'ok' => false,
@@ -146,10 +246,12 @@ class PayosService
                 'data' => $data,
             ];
         } catch (Throwable $e) {
+            Log::warning('payOS createPaymentLink exception', ['error' => $e->getMessage()]);
+
             return [
                 'ok' => false,
                 'configured' => true,
-                'message' => 'Không kết nối được tới payOS: '.$e->getMessage(),
+                'message' => $this->formatConnectionErrorMessage($e, 'Không kết nối được tới payOS'),
             ];
         }
     }
@@ -157,7 +259,7 @@ class PayosService
     /**
      * @return array<string, mixed>
      */
-    public function getPaymentStatus(int|string $orderCode): array
+    public function getPaymentStatus(int|string $orderCode, ?int $timeoutSeconds = null): array
     {
         $cfg = $this->configStatus();
         if (! $cfg['configured']) {
@@ -166,20 +268,22 @@ class PayosService
 
         try {
             $baseUrl = rtrim((string) config('services.payos.base_url', 'https://api-merchant.payos.vn'), '/');
-            $response = Http::timeout(15)
-                ->acceptJson()
-                ->withHeaders([
-                    'x-client-id' => trim((string) config('services.payos.client_id', '')),
-                    'x-api-key' => trim((string) config('services.payos.api_key', '')),
-                ])
+            $response = $this->httpClient($timeoutSeconds ?? 12, 1)
                 ->get("{$baseUrl}/v2/payment-requests/{$orderCode}");
 
             $json = $response->json();
             if ($response->failed() || ! is_array($json) || ($json['code'] ?? '') !== '00' || empty($json['data'])) {
+                $desc = is_array($json) ? ($json['desc'] ?? 'Không kiểm tra được trạng thái payOS') : 'HTTP '.$response->status();
+                Log::warning('payOS getPaymentStatus failed', [
+                    'orderCode' => $orderCode,
+                    'status' => $response->status(),
+                    'desc' => $desc,
+                ]);
+
                 return [
                     'ok' => false,
                     'configured' => true,
-                    'message' => is_array($json) ? ($json['desc'] ?? 'Không kiểm tra được trạng thái payOS') : 'HTTP '.$response->status(),
+                    'message' => $desc,
                 ];
             }
 
@@ -189,10 +293,15 @@ class PayosService
                 'data' => $json['data'],
             ];
         } catch (Throwable $e) {
+            Log::warning('payOS getPaymentStatus exception', [
+                'orderCode' => $orderCode,
+                'error' => $e->getMessage(),
+            ]);
+
             return [
                 'ok' => false,
                 'configured' => true,
-                'message' => 'Không thể truy vấn payOS: '.$e->getMessage(),
+                'message' => $this->formatConnectionErrorMessage($e, 'Không thể truy vấn payOS'),
             ];
         }
     }
@@ -256,6 +365,7 @@ class PayosService
     public function rememberPendingContext(int|string $orderCode, array $context): void
     {
         $context['orderCode'] = (int) $orderCode;
+        $context['expiresAt'] = $context['expiresAt'] ?? now()->addMinutes(10)->timestamp;
         Cache::put("payos_pending:{$orderCode}", $context, now()->addHours(3));
         session(['payos_pending_order' => $context]);
     }
@@ -283,9 +393,10 @@ class PayosService
      *
      * @param  array<string, mixed>  $draft
      * @param  array<string, mixed>  $summary
+     * @param  array<string, mixed>  $options
      * @return array<string, mixed>
      */
-    public function getOrCreateForBookingDraft(string $showtimeId, array $draft, array $summary, ?string $customerId = null, bool $forceNew = false): array
+    public function getOrCreateForBookingDraft(string $showtimeId, array $draft, array $summary, ?string $customerId = null, bool $forceNew = false, array $options = []): array
     {
         $amount = (int) ($summary['totalPayable'] ?? 0);
         if ($amount <= 0) {
@@ -305,9 +416,11 @@ class PayosService
         ksort($combos);
         $voucher = strtoupper(trim((string) ($draft['voucherCode'] ?? '')));
         $redeem = ! empty($draft['redeemPoints']);
+        $holdOrderId = (string) ($draft['holdOrderId'] ?? session('active_hold_order_id') ?? '');
 
         $fingerprint = md5(json_encode([
             'showtime' => $showtimeId,
+            'holdOrderId' => $holdOrderId,
             'seats' => $seats,
             'combos' => $combos,
             'voucher' => $voucher,
@@ -316,8 +429,10 @@ class PayosService
         ]));
 
         $existing = session('payos_pending_order');
+        $notExpired = empty($existing['expiresAt']) || time() < ((int) $existing['expiresAt'] - 60);
         if (
             ! $forceNew
+            && $notExpired
             && is_array($existing)
             && ($existing['flow'] ?? '') === 'booking'
             && ($existing['fingerprint'] ?? '') === $fingerprint
@@ -341,10 +456,18 @@ class PayosService
             ],
         ];
 
-        $res = $this->createPaymentLink([
+        $createParams = [
             'amount' => $amount,
             'items' => $items,
-        ]);
+        ];
+        if (isset($options['timeout'])) {
+            $createParams['timeout'] = (int) $options['timeout'];
+        }
+        if (isset($options['retries'])) {
+            $createParams['retries'] = (int) $options['retries'];
+        }
+
+        $res = $this->createPaymentLink($createParams);
 
         if (! empty($res['ok']) && ! empty($res['data'])) {
             $orderCode = $res['data']['orderCode'];
@@ -358,7 +481,7 @@ class PayosService
                 'voucher_code' => $voucher,
                 'redeem_points' => $redeem,
                 'payment_method' => $draft['paymentMethod'] ?? 'VietQR / Ngân hàng (payOS)',
-                'hold_order_id' => $draft['holdOrderId'] ?? null,
+                'hold_order_id' => $holdOrderId !== '' ? $holdOrderId : null,
                 'is_pos' => false,
                 'amount' => $amount,
                 'payos' => collect($res['data'])->except('qrSvg')->all(),

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\SeatConflictException;
+use App\Models\ChiTietCombo;
 use App\Models\DonHang;
 use App\Models\RapChieu;
 use App\Models\SuatChieu;
 use App\Models\ThamSo;
+use App\Models\Ve;
 use App\Repositories\BangGiaKhuyenMaiRepository;
 use App\Repositories\DonHangVeRepository;
 use App\Repositories\KhachHangRepository;
@@ -649,6 +651,34 @@ class CustomerController extends Controller
             return redirect($redirectUrl)->with('toast_error', $reason);
         }
 
+        $activeHold = $this->bookingService->findActiveHold(
+            session('active_hold_order_id') ?: ($draft['holdOrderId'] ?? null),
+            $showtime->ma_suat,
+            session('auth_customer_id'),
+            $this->holdToken()
+        );
+        if ($activeHold) {
+            $draft['holdOrderId'] = $activeHold->ma_don;
+            if (! $request->has('seats') && empty($draft['selectedSeats'])) {
+                $heldCodes = Ve::with('ghe')
+                    ->where('ma_suat', $showtime->ma_suat)
+                    ->where('ma_don', $activeHold->ma_don)
+                    ->where('trang_thai', 'Đang giữ')
+                    ->get()
+                    ->map(fn ($v) => $v->ghe ? $v->ghe->hang_ghe.$v->ghe->so_thu_tu : null)
+                    ->filter()
+                    ->values()
+                    ->all();
+                if (count($heldCodes) > 0) {
+                    $draft['selectedSeats'] = $heldCodes;
+                }
+            }
+            session([
+                'active_hold_order_id' => $activeHold->ma_don,
+                'booking_draft' => $draft,
+            ]);
+        }
+
         if ($request->expectsJson()) {
             $customer = $this->customerRepo->findCustomerWithCard(session('auth_customer_id'));
             $summary = $this->bookingService->calculateSummary(
@@ -660,13 +690,40 @@ class CustomerController extends Controller
                 $customer
             );
 
+            if ($activeHold && ($request->has('voucher_code') || $request->has('redeem_points') || $request->has('payment_method') || $request->has('combo_quantities'))) {
+                $activeHold->update([
+                    'ma_voucher' => $summary['appliedVoucher']?->ma_voucher,
+                    'tong_tien_ve' => $summary['ticketSubtotal'],
+                    'tong_tien_combo' => $summary['comboSubtotal'],
+                    'tien_giam_gia' => $summary['discount'],
+                    'tong_thanh_toan' => $summary['totalPayable'],
+                    'phuong_thuc' => $draft['paymentMethod'] ?? $activeHold->phuong_thuc ?? 'VietQR / Ngân hàng (payOS)',
+                    'combo_tom_tat' => $summary['comboSummary'],
+                    'so_luong_combo' => $summary['comboCount'],
+                ]);
+                if ($request->has('combo_quantities')) {
+                    ChiTietCombo::where('ma_don', $activeHold->ma_don)->delete();
+                    foreach ($summary['comboLines'] as $line) {
+                        ChiTietCombo::create([
+                            'ma_don' => $activeHold->ma_don,
+                            'ma_combo' => $line['ma_combo'],
+                            'so_luong' => $line['so_luong'],
+                            'don_gia' => $line['don_gia'],
+                            'thanh_tien' => $line['thanh_tien'],
+                        ]);
+                    }
+                }
+            }
+
             $payos = null;
             if ($request->boolean('refresh_payos') && ($draft['paymentMethod'] ?? '') !== 'ATM / Visa / Mastercard') {
                 $payos = $this->payosService->getOrCreateForBookingDraft(
                     $showtime->ma_suat,
                     $draft,
                     $summary,
-                    session('auth_customer_id')
+                    session('auth_customer_id'),
+                    false,
+                    ['timeout' => 15, 'retries' => 1]
                 );
             }
 
@@ -860,15 +917,32 @@ class CustomerController extends Controller
             'redeemPoints' => false,
             'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
         ]);
-        $validSelected = array_values(array_filter(
-            $draft['selectedSeats'] ?? [],
-            fn (string $code) => ($seatInventory[$code]['status'] ?? '') === 'Trống'
-                && empty($seatInventory[$code]['roomMaintenance'])
-        ));
-        if (($draft['showtimeId'] ?? '') !== $showtime->ma_suat || empty($validSelected)) {
-            $draft['selectedSeats'] = $this->bookingService->pickDefaultAvailableSeats($seatInventory);
+
+        if ($activeHold) {
+            $heldSeats = Ve::with('ghe')
+                ->where('ma_suat', $showtime->ma_suat)
+                ->where('ma_don', $activeHold->ma_don)
+                ->where('trang_thai', 'Đang giữ')
+                ->get()
+                ->map(fn ($v) => $v->ghe ? $v->ghe->hang_ghe.$v->ghe->so_thu_tu : null)
+                ->filter()
+                ->values()
+                ->all();
+            if (count($heldSeats) > 0) {
+                $draft['selectedSeats'] = $heldSeats;
+            }
+            $draft['holdOrderId'] = $activeHold->ma_don;
         } else {
-            $draft['selectedSeats'] = $validSelected;
+            $validSelected = array_values(array_filter(
+                $draft['selectedSeats'] ?? [],
+                fn (string $code) => ($seatInventory[$code]['status'] ?? '') === 'Trống'
+                    && empty($seatInventory[$code]['roomMaintenance'])
+            ));
+            if (($draft['showtimeId'] ?? '') !== $showtime->ma_suat || empty($validSelected)) {
+                $draft['selectedSeats'] = $this->bookingService->pickDefaultAvailableSeats($seatInventory);
+            } else {
+                $draft['selectedSeats'] = $validSelected;
+            }
         }
         $draft['showtimeId'] = $showtime->ma_suat;
 
@@ -894,20 +968,6 @@ class CustomerController extends Controller
             }
         }
 
-        // Đồng bộ lại ghế đang giữ từ đơn chờ máy chủ để không lệch phiên
-        $heldSeats = \App\Models\Ve::with('ghe')
-            ->where('ma_suat', $showtime->ma_suat)
-            ->where('ma_don', $activeHold->ma_don)
-            ->where('trang_thai', 'Đang giữ')
-            ->get()
-            ->map(fn ($v) => $v->ghe ? $v->ghe->hang_ghe.$v->ghe->so_thu_tu : null)
-            ->filter()
-            ->values()
-            ->all();
-
-        if (count($heldSeats) > 0) {
-            $draft['selectedSeats'] = $heldSeats;
-        }
         $draft['holdOrderId'] = $activeHold->ma_don;
         session([
             'active_hold_order_id' => $activeHold->ma_don,
@@ -928,7 +988,9 @@ class CustomerController extends Controller
                 $showtime->ma_suat,
                 $draft,
                 $summary,
-                session('auth_customer_id')
+                session('auth_customer_id'),
+                false,
+                ['timeout' => 10, 'retries' => 1]
             )
             : ['ok' => false, 'configured' => $this->payosService->configStatus()['configured']];
 
@@ -975,7 +1037,7 @@ class CustomerController extends Controller
             if ($payosOrderCode !== '' && ! $request->boolean('demo_simulate')) {
                 $existing = $this->orderRepo->findOrderByPaymentReference('PAYOS-'.$payosOrderCode);
                 if ($existing) {
-                    session()->forget(['booking_draft', 'active_hold_order_id']);
+                    session()->forget(['booking_draft', 'active_hold_order_id', 'payos_pending_order']);
 
                     return redirect()->route('tickets.index', ['ticket' => $existing->ma_don])
                         ->with('toast_success', 'Thanh toán thành công! Đã xuất vé QR '.$existing->ma_ve_hien_thi.'.')
@@ -983,36 +1045,62 @@ class CustomerController extends Controller
                 }
 
                 $statusRes = $this->payosService->getPaymentStatus($payosOrderCode);
+                if (! ($statusRes['ok'] ?? false)) {
+                    return back()->with('toast_warning', ($statusRes['message'] ?? 'Không thể kiểm tra trạng thái payOS lúc này.').' Vui lòng thử lại sau vài giây.');
+                }
+
                 $status = strtoupper((string) ($statusRes['data']['status'] ?? 'PENDING'));
-                if (($statusRes['ok'] ?? false) && $status === 'PAID') {
+                if ($status === 'PAID') {
                     $don = $this->payosService->finalizePaidOrder($payosOrderCode);
-                    session()->forget(['booking_draft', 'active_hold_order_id']);
+                    session()->forget(['booking_draft', 'active_hold_order_id', 'payos_pending_order']);
 
                     return redirect()->route('tickets.index', ['ticket' => $don?->ma_don])
                         ->with('toast_success', 'Thanh toán VietQR payOS thành công! Đã xuất vé QR '.$don?->ma_ve_hien_thi.'.')
                         ->with('active_modal', 'payment-success');
                 }
 
-                return back()->with('toast_warning', "Giao dịch payOS #{$payosOrderCode} hiện ở trạng thái {$status}. Vui lòng quét mã VietQR trên app ngân hàng (hoặc bấm Hoàn tất mô phỏng nếu đang test).");
+                if (in_array($status, ['CANCELLED', 'EXPIRED'], true)) {
+                    if ((string) session('payos_pending_order.orderCode') === (string) $payosOrderCode) {
+                        session()->forget('payos_pending_order');
+                    }
+
+                    return back()->with('toast_warning', "Mã VietQR payOS #{$payosOrderCode} đã hết hạn hoặc bị hủy. Vui lòng bấm \"Tạo lại mã QR\".");
+                }
+
+                return back()->with('toast_warning', "Giao dịch payOS #{$payosOrderCode} hiện ở trạng thái {$status}. Vui lòng quét mã VietQR trên app ngân hàng (hoặc bấm Hoàn tất qua cổng thử nghiệm).");
             }
 
             $seats = $request->filled('seats')
                 ? array_filter(explode(',', (string) $request->input('seats')))
                 : ($draft['selectedSeats'] ?? []);
+            $combos = $request->input('combo_quantities', $draft['comboQuantities'] ?? []);
+            $voucherCode = $request->input('voucher_code', $draft['voucherCode'] ?? '');
+            $redeemPoints = $request->has('redeem_points') ? $request->boolean('redeem_points') : ($draft['redeemPoints'] ?? false);
+            $paymentMethod = (string) $request->input('payment_method', $draft['paymentMethod'] ?? 'MoMo / ZaloPay');
+
+            if ($request->boolean('from_payment_page') && ! $request->boolean('demo_simulate') && $payosOrderCode === '') {
+                $showtime = $this->showtimeRepo->findDetailed($showtimeId);
+                $customer = $this->customerRepo->findCustomerWithCard(session('auth_customer_id'));
+                $summaryCheck = $this->bookingService->calculateSummary($showtime, $seats, $combos, (string) $voucherCode, (bool) $redeemPoints, $customer);
+                if ((int) ($summaryCheck['totalPayable'] ?? 0) > 0) {
+                    return redirect()->route('booking.payment', $showtimeId)
+                        ->with('toast_warning', 'Chưa nhận được mã VietQR hoặc xác nhận thanh toán. Vui lòng bấm "Tạo lại mã QR" hoặc dùng cổng thanh toán thử nghiệm.');
+                }
+            }
 
             $don = $this->bookingService->completeOrder([
                 'ma_suat' => $showtimeId,
                 'ma_kh' => session('auth_customer_id'),
                 'hold_order_id' => session('active_hold_order_id') ?: ($draft['holdOrderId'] ?? null),
                 'seats' => $seats,
-                'combo_quantities' => $request->input('combo_quantities', $draft['comboQuantities'] ?? []),
-                'voucher_code' => $request->input('voucher_code', $draft['voucherCode'] ?? ''),
-                'redeem_points' => $request->has('redeem_points') ? $request->boolean('redeem_points') : ($draft['redeemPoints'] ?? false),
-                'payment_method' => $request->input('payment_method', $draft['paymentMethod'] ?? 'MoMo / ZaloPay'),
+                'combo_quantities' => $combos,
+                'voucher_code' => $voucherCode,
+                'redeem_points' => $redeemPoints,
+                'payment_method' => $paymentMethod,
                 'is_pos' => false,
             ]);
 
-            session()->forget(['booking_draft', 'active_hold_order_id']);
+            session()->forget(['booking_draft', 'active_hold_order_id', 'payos_pending_order']);
 
             return redirect()->route('tickets.index', ['ticket' => $don->ma_don])
                 ->with('toast_success', 'Thanh toán thành công! Đã xuất vé QR '.$don->ma_ve_hien_thi.'.')

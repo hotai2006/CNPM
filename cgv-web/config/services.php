@@ -19,6 +19,9 @@ return [
         'base_url' => rtrim((string) env('PAYOS_BASE_URL', 'https://api-merchant.payos.vn'), '/'),
         'return_url' => env('PAYOS_RETURN_URL'),
         'cancel_url' => env('PAYOS_CANCEL_URL'),
+        'ca_bundle' => env('PAYOS_CA_BUNDLE'),
+        'connect_timeout' => (int) env('PAYOS_CONNECT_TIMEOUT', 8),
+        'timeout' => (int) env('PAYOS_TIMEOUT', 25),
     ],
 
 ];

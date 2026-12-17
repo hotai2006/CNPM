@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Ve;
 use App\Repositories\BangGiaKhuyenMaiRepository;
 use App\Repositories\DonHangVeRepository;
 use App\Repositories\KhachHangRepository;
@@ -129,8 +130,8 @@ class PayosController extends Controller
             // Default: online booking checkout draft
             $draft = session('booking_draft', [
                 'showtimeId' => (string) $request->input('showtime_id', 'SC-101'),
-                'selectedSeats' => ['D4', 'D5'],
-                'comboQuantities' => ['CB01' => 1],
+                'selectedSeats' => [],
+                'comboQuantities' => ['CB01' => 1, 'CB02' => 0],
                 'voucherCode' => '',
                 'redeemPoints' => false,
                 'paymentMethod' => 'VietQR / Ngân hàng (payOS)',
@@ -138,7 +139,39 @@ class PayosController extends Controller
 
             $showtimeId = (string) $request->input('showtime_id', $draft['showtimeId'] ?? 'SC-101');
             $showtime = $this->showtimeRepo->findDetailed($showtimeId);
-            $customer = $this->customerRepo->findCustomerWithCard(session('auth_customer_id'));
+            if ($reason = $showtime->bookingBlockReason()) {
+                return response()->json(['ok' => false, 'closed' => true, 'message' => $reason], 422);
+            }
+
+            $customerId = session('auth_customer_id');
+            $activeHold = $this->bookingService->findActiveHold(
+                session('active_hold_order_id') ?: ($draft['holdOrderId'] ?? null),
+                $showtime->ma_suat,
+                $customerId,
+                session('booking_hold_token') ?: null
+            );
+            if ($activeHold) {
+                $draft['holdOrderId'] = $activeHold->ma_don;
+                $draft['showtimeId'] = $showtime->ma_suat;
+                session(['active_hold_order_id' => $activeHold->ma_don]);
+                if (empty($draft['selectedSeats'])) {
+                    $heldSeats = Ve::with('ghe')
+                        ->where('ma_suat', $showtime->ma_suat)
+                        ->where('ma_don', $activeHold->ma_don)
+                        ->where('trang_thai', 'Đang giữ')
+                        ->get()
+                        ->map(fn ($v) => $v->ghe ? $v->ghe->hang_ghe.$v->ghe->so_thu_tu : null)
+                        ->filter()
+                        ->values()
+                        ->all();
+                    if (count($heldSeats) > 0) {
+                        $draft['selectedSeats'] = $heldSeats;
+                    }
+                }
+                session(['booking_draft' => $draft]);
+            }
+
+            $customer = $this->customerRepo->findCustomerWithCard($customerId);
             $summary = $this->bookingService->calculateSummary(
                 $showtime,
                 $draft['selectedSeats'] ?? [],
@@ -148,11 +181,15 @@ class PayosController extends Controller
                 $customer
             );
 
+            if (count($summary['seats']) === 0) {
+                return response()->json(['ok' => false, 'message' => 'Vui lòng chọn ít nhất 1 ghế trước khi tạo mã VietQR.'], 422);
+            }
+
             $res = $this->payosService->getOrCreateForBookingDraft(
                 $showtime->ma_suat,
                 $draft,
                 $summary,
-                session('auth_customer_id', 'KH01'),
+                $customerId ?: 'KH01',
                 $request->boolean('force_new', true)
             );
 
@@ -234,6 +271,19 @@ class PayosController extends Controller
                     'message' => $e->getMessage(),
                 ], 422);
             }
+        }
+
+        if (in_array($status, ['CANCELLED', 'EXPIRED'], true)) {
+            if ((string) session('payos_pending_order.orderCode') === (string) $orderCode) {
+                session()->forget('payos_pending_order');
+            }
+
+            return response()->json([
+                'ok' => true,
+                'paid' => false,
+                'status' => $status,
+                'message' => 'Mã VietQR đã hết hạn hoặc bị hủy. Vui lòng bấm "Tạo lại mã QR".',
+            ]);
         }
 
         return response()->json([
