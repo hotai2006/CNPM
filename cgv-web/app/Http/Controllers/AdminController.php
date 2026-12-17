@@ -726,10 +726,16 @@ class AdminController extends Controller
                 ? max(0, (int) $request->input('so_luot_con_lai'))
                 : ($existing?->so_luot_con_lai ?? 5);
 
+            $reqTier = strtoupper(trim((string) $request->input('hang_yeu_cau', $existing?->hang_yeu_cau ?? Voucher::TIER_ALL)));
+            if (! in_array($reqTier, [Voucher::TIER_ALL, Voucher::TIER_GOLD, Voucher::TIER_VIP, Voucher::TIER_U22], true)) {
+                $reqTier = Voucher::TIER_ALL;
+            }
+
             $this->pricingRepo->upsertVoucher([
                 'ma_voucher' => $code,
                 'tieu_de' => trim((string) $request->input('tieu_de', '')) ?: ($existing?->tieu_de ?? $code),
                 'badge' => trim((string) $request->input('badge', '')) ?: ($existing?->badge ?? $code),
+                'hang_yeu_cau' => $reqTier,
                 'hien_thi_giam' => $disp,
                 'loai_giam' => $isPct ? 'percent' : 'fixed',
                 'gia_tri_giam' => $val,
