@@ -63,30 +63,37 @@ class AdminController extends Controller
         $showtimes = $this->showtimeRepo->allWithRelations();
         $cinemaFilter = (string) $request->input('cinema', 'ALL');
         $showStatusFilter = (string) $request->input('sched_status_filter', 'ALL');
+        $schedMovieFilter = (string) $request->input('sched_movie_filter', 'ALL');
+        $schedDateFilter = (string) $request->input('sched_date_filter', 'ALL');
+        $schedRoomFilter = (string) $request->input('sched_room_filter', 'ALL');
+        $schedSearch = trim((string) $request->input('sched_q', ''));
 
-        $filteredShowtimes = $showtimes->filter(function ($st) use ($cinemaFilter, $showStatusFilter) {
-            if ($cinemaFilter !== 'ALL' && $st->phongChieu?->ma_rap !== $cinemaFilter && $st->phongChieu?->rapChieu?->ten_rap !== $cinemaFilter) {
-                return false;
-            }
-            if ($showStatusFilter !== 'ALL' && $st->trang_thai !== $showStatusFilter) {
-                return false;
-            }
+        $scheduleDates = $showtimes
+            ->map(fn ($st) => $st->ngay_chieu?->format('Y-m-d'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
 
-            return true;
-        })->sortByDesc(fn ($st) => [
+        $scheduleRows = $showtimes->sortByDesc(fn ($st) => [
             $st->created_at?->timestamp ?? 0,
             $st->bat_dau?->timestamp ?? 0,
         ])->values();
-        $scheduleRows = $filteredShowtimes;
         $selectedSchedule = $showtimes->firstWhere('ma_suat', $request->input('schedule')) ?? $scheduleRows->first();
         $selectedScheduleId = $selectedSchedule?->ma_suat;
 
         return view('admin.movies', [
             'movies' => $movies,
+            'allMovies' => $allMovies,
             'selectedMovie' => $selectedMovie,
             'cinemas' => $cinemas,
             'cinemaFilter' => $cinemaFilter,
             'showStatusFilter' => $showStatusFilter,
+            'schedMovieFilter' => $schedMovieFilter,
+            'schedDateFilter' => $schedDateFilter,
+            'schedRoomFilter' => $schedRoomFilter,
+            'schedSearch' => $schedSearch,
+            'scheduleDates' => $scheduleDates,
             'rooms' => $rooms,
             'scheduleRows' => $scheduleRows,
             'selectedSchedule' => $selectedSchedule,
