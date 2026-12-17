@@ -135,7 +135,14 @@ class CgvFormat
             new RendererStyle($size, $margin),
             new SvgImageBackEnd()
         );
-        $svg = (new Writer($renderer))->writeString($value !== '' ? $value : 'CGV-EMPTY');
+        $writer = new Writer($renderer);
+        $content = trim($value) !== '' ? $value : 'CGV-EMPTY';
+
+        try {
+            $svg = $writer->writeString($content, 'UTF-8');
+        } catch (Throwable) {
+            $svg = $writer->writeString('CGV-INVALID', 'UTF-8');
+        }
 
         return preg_replace('/<\?xml[^>]*\?>\s*/', '', $svg) ?: $svg;
     }

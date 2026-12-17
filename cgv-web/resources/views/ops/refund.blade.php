@@ -21,20 +21,38 @@
     </form>
 
     @if ($ticket)
+    @php
+        $isRefunded = $ticket->trang_thai === 'Đã hủy' || (int) $ticket->so_tien_da_hoan > 0;
+        $refundedDisplayAmount = (int) ($ticket->so_tien_da_hoan ?: $ticket->tong_thanh_toan ?: $ticket->tong_tien_ve);
+    @endphp
     <div class="grid grid-cols-1 lg:grid-cols-[1.5fr_0.95fr] gap-5 items-start">
         <div class="space-y-4">
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold {{ $eligible ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF1F3] text-[#C6283B]' }}">
-                        {{ $eligible ? '✓ Đủ điều kiện hoàn' : '✕ Không đủ điều kiện hoàn' }}
-                    </span>
+                    @if ($eligible)
+                        <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold bg-[#EAF5EE] text-[#1F7A47]">
+                            ✓ Đủ điều kiện hoàn
+                        </span>
+                    @elseif ($isRefunded)
+                        <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold bg-[#EAF5EE] text-[#1F7A47]">
+                            ✓ Đã hoàn vé thành công
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold bg-[#FFF1F3] text-[#C6283B]">
+                            ✕ Không đủ điều kiện hoàn
+                        </span>
+                    @endif
                     @if (! empty($ticket->yeu_cau_ho_tro) || ! empty($ticket->ma_yeu_cau))
                         <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">
                             {{ $ticket->ma_yeu_cau ? $ticket->ma_yeu_cau.' · ' : '' }}{{ $ticket->trang_thai_ho_tro ?? 'Đang chờ xử lý' }}: {{ $ticket->yeu_cau_ho_tro }}
                         </span>
                     @endif
                 </div>
-                @if (! $eligible && ! empty($ineligibleReason))
+                @if ($isRefunded)
+                    <p class="text-xs font-semibold text-[#1F7A47]">
+                        Đơn/vé này đã được hoàn {{ \App\Support\CgvFormat::vnd($refundedDisplayAmount) }} (mỗi đơn chỉ hoàn tối đa 1 lần).
+                    </p>
+                @elseif (! $eligible && ! empty($ineligibleReason))
                     <p class="text-xs font-semibold text-[#C6283B]">Lý do: {{ $ineligibleReason }}</p>
                 @endif
 
@@ -54,21 +72,33 @@
                         <p class="text-slate-500">Trạng thái soát vé</p>
                         <p class="text-[11px] text-slate-400 mt-1">Trước giờ chiếu từ {{ $minRefundHours ?? 2 }} giờ · Phí hoàn 0 đ</p>
                     </div>
-                    <span class="font-bold {{ $eligible ? 'text-[#1F7A47]' : 'text-[#C6283B]' }}">
+                    <span class="font-bold {{ ($eligible || $isRefunded) ? 'text-[#1F7A47]' : 'text-[#C6283B]' }}">
                         {{ $ticketStatus === 'Sắp chiếu' ? 'Chưa sử dụng' : $ticketStatus }}
                     </span>
                 </div>
             </div>
 
-            <div class="rounded-2xl bg-[#FAF7F2] p-5 space-y-3">
-                <h3 class="text-sm font-bold text-[#141620]">Trước khi xác nhận</h3>
-                <div class="space-y-2 text-xs text-slate-600">
-                    <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Ghế {{ $ticket->ghe_tom_tat }} sẽ được mở bán lại.</p>
-                    <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Mã QR {{ $ticket->ma_ve_hien_thi }} sẽ bị vô hiệu hóa.</p>
-                    <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Khách nhận phiếu hoàn sau khi xử lý thành công.</p>
+            @if ($isRefunded)
+                <div class="rounded-2xl bg-[#EAF5EE] p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-[#141620]">Trạng thái sau khi hoàn vé</h3>
+                    <div class="space-y-2 text-xs text-slate-700">
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Ghế {{ $ticket->ghe_tom_tat }} đã được mở bán lại trên sơ đồ.</p>
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Mã QR {{ $ticket->ma_ve_hien_thi }} đã bị vô hiệu hóa.</p>
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Giao dịch hoàn tiền {{ \App\Support\CgvFormat::vnd($refundedDisplayAmount) }} đã được ghi nhận vào ca.</p>
+                    </div>
+                    <p class="pt-2 text-[11px] text-slate-500">Bạn có thể bấm "In phiếu hoàn" ở cột bên phải để xuất biên nhận cho khách.</p>
                 </div>
-                <p class="pt-2 text-[11px] text-slate-400">Chỉ xác nhận sau khi đã đối chiếu thông tin với khách.</p>
-            </div>
+            @else
+                <div class="rounded-2xl bg-[#FAF7F2] p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-[#141620]">Trước khi xác nhận</h3>
+                    <div class="space-y-2 text-xs text-slate-600">
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Ghế {{ $ticket->ghe_tom_tat }} sẽ được mở bán lại.</p>
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Mã QR {{ $ticket->ma_ve_hien_thi }} sẽ bị vô hiệu hóa.</p>
+                        <p class="flex items-center gap-2"><x-icon name="check" class="size-3.5 text-[#1F7A47]" />Khách nhận phiếu hoàn sau khi xử lý thành công.</p>
+                    </div>
+                    <p class="pt-2 text-[11px] text-slate-400">Chỉ xác nhận sau khi đã đối chiếu thông tin với khách.</p>
+                </div>
+            @endif
 
             <form method="POST" action="{{ route('ops.refund.support') }}" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 @csrf
@@ -100,7 +130,7 @@
 
             <div class="space-y-1.5">
                 <span class="text-[11px] font-medium text-slate-500">Lý do hoàn vé</span>
-                <select name="reason" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                <select name="reason" {{ $isRefunded ? 'disabled' : '' }} class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer disabled:opacity-50">
                     <option value="Khách đổi lịch / sai suất">Khách đổi lịch / sai suất</option>
                     <option value="Lỗi thanh toán trùng đơn">Lỗi thanh toán trùng đơn</option>
                     <option value="Sự cố phòng chiếu">Sự cố phòng chiếu</option>
@@ -109,7 +139,7 @@
 
             <div class="space-y-1.5">
                 <span class="text-[11px] font-medium text-slate-500">Hình thức hoàn</span>
-                <select name="refund_method" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                <select name="refund_method" {{ $isRefunded ? 'disabled' : '' }} class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer disabled:opacity-50">
                     <option value="Tiền mặt tại quầy">Tiền mặt tại quầy</option>
                     <option value="Hoàn về ví MoMo / ZaloPay">Hoàn về ví MoMo / ZaloPay</option>
                 </select>
@@ -126,20 +156,24 @@
                 </div>
                 @if ((int) $ticket->so_tien_da_hoan > 0)
                     <div class="flex justify-between text-[#1F7A47]">
-                        <span>Đã hoàn trước đó</span>
+                        <span>Đã hoàn trả</span>
                         <span class="font-bold">{{ \App\Support\CgvFormat::vnd($ticket->so_tien_da_hoan) }}</span>
                     </div>
                 @endif
             </div>
 
             <div class="space-y-1">
-                <p class="text-xs font-medium text-slate-500">Số tiền hoàn trả</p>
-                <p class="text-3xl font-extrabold text-[#1F7A47] tabular-nums">{{ \App\Support\CgvFormat::vnd($refundAmount ?? ($ticket->tong_thanh_toan ?: $ticket->tong_tien_ve)) }}</p>
-                <p class="text-[11px] text-slate-400 leading-relaxed pt-1">Xác nhận sẽ hoàn tiền và trả ghế về sơ đồ còn trống.</p>
+                <p class="text-xs font-medium text-slate-500">{{ $isRefunded ? 'Số tiền đã hoàn trả' : 'Số tiền hoàn trả' }}</p>
+                <p class="text-3xl font-extrabold text-[#1F7A47] tabular-nums">
+                    {{ \App\Support\CgvFormat::vnd($isRefunded ? $refundedDisplayAmount : ($refundAmount ?? ($ticket->tong_thanh_toan ?: $ticket->tong_tien_ve))) }}
+                </p>
+                <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
+                    {{ $isRefunded ? 'Đơn đã hoàn tất thủ tục hoàn tiền và giải phóng ghế.' : 'Xác nhận sẽ hoàn tiền và trả ghế về sơ đồ còn trống.' }}
+                </p>
             </div>
 
             <button type="submit" {{ $eligible ? '' : 'disabled' }} class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] disabled:opacity-50 text-white font-semibold text-xs cursor-pointer">
-                Xác nhận hoàn vé
+                {{ $isRefunded ? 'Đã hoàn vé' : 'Xác nhận hoàn vé' }}
             </button>
 
             <button type="button" onclick="window.print(); window.cgvToast(@js('Đang in phiếu hoàn vé '.($ticket->ma_ve_hien_thi ?: $ticket->ma_don)), 'success')" class="w-full h-10 rounded-xl bg-[#F2F4F8] hover:bg-[#e5e8f0] text-[#141620] font-semibold text-xs cursor-pointer">

@@ -514,7 +514,14 @@ class OperationsController extends Controller
             ? max(0, (int) $request->input('actual_counted_direct'))
             : (max(0, (int) $request->input('n500', 0)) * 500000
                 + max(0, (int) $request->input('n200', 0)) * 200000
-                + max(0, (int) $request->input('n100_50', 0)) * 50000);
+                + max(0, (int) $request->input('n100', 0)) * 100000
+                + max(0, (int) $request->input('n100_50', 0)) * 50000
+                + max(0, (int) $request->input('n20', 0)) * 20000
+                + max(0, (int) $request->input('n10', 0)) * 10000
+                + max(0, (int) $request->input('n5', 0)) * 5000
+                + max(0, (int) $request->input('n2', 0)) * 2000
+                + max(0, (int) $request->input('n1', 0)) * 1000
+                + max(0, (int) $request->input('n_odd', 0)));
         $maBb = $metrics['maBb'] ?? (str_contains($shiftSelect, 'sáng') ? 'BB-3011-C1' : 'BB-3011-C2');
 
         $this->opsService->saveShiftHandover([

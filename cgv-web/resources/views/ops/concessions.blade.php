@@ -345,19 +345,21 @@
         if (fbPickupCode && fbSearchInput) fbPickupCode.value = fbSearchInput.value.trim();
     });
 
-    window.cgvBindPayosWorkspace({
-        prefix: 'fb',
-        selectId: 'fb-payment-method',
-        createUrl: @json(route('payos.create')),
-        statusUrlTemplate: @json(route('payos.status', ['orderCode' => '__ORDER__'])),
-        waitingHint: 'Đang chờ khách quét mã VietQR... Hóa đơn tự xác nhận khi nhận tiền.',
-        onPaidMessage: 'Đã nhận chuyển khoản F&B qua payOS!',
-        buildPayload: () => ({
-            flow: 'concessions',
-            combo_quantities: fbCart,
-            payment_method: 'QR / Ví điện tử',
-        }),
+    document.addEventListener('DOMContentLoaded', () => {
+        window.cgvBindPayosWorkspace({
+            prefix: 'fb',
+            selectId: 'fb-payment-method',
+            createUrl: @json(route('payos.create')),
+            statusUrlTemplate: @json(route('payos.status', ['orderCode' => '__ORDER__'])),
+            waitingHint: 'Đang tự động kiểm tra chuyển khoản VietQR mỗi 4 giây... Hóa đơn tự xác nhận ngay khi nhận tiền.',
+            onPaidMessage: 'Đã nhận chuyển khoản F&B qua payOS!',
+            buildPayload: () => ({
+                flow: 'concessions',
+                combo_quantities: fbCart,
+                payment_method: 'QR / Ví điện tử',
+            }),
+        });
+        renderFbCart();
     });
-    renderFbCart();
 </script>
 @endpush

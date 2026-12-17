@@ -86,7 +86,10 @@
         {{-- Lập lịch chiếu & Trạng thái mở bán (VH01) --}}
         <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-base font-bold text-[#141620]">Lập lịch chiếu</h2>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-base font-bold text-[#141620]">Lập lịch chiếu</h2>
+                    <span class="rounded-full bg-[#F3F5F9] px-2.5 py-0.5 text-[10px] font-bold text-slate-600">{{ $scheduleRows->count() }} suất</span>
+                </div>
                 <form method="GET" action="{{ route('admin.movies') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <input type="hidden" name="movie" value="{{ $selectedMovie?->ma_phim }}" />
                     <select name="cinema" onchange="this.form.submit()" class="h-8 max-w-full min-w-0 px-2.5 bg-[#F3F5F9] rounded-lg text-[11px] outline-none cursor-pointer">
@@ -138,6 +141,11 @@
                     <input type="hidden" name="edit_ma_suat" value="{{ $selectedSchedule->ma_suat }}" />
                     <input type="hidden" name="ma_suat" value="{{ $selectedSchedule->ma_suat }}" />
                 @endif
+
+                <p class="text-[11px] text-slate-500">
+                    Đang lập lịch cho phim: <strong class="text-[#141620]">{{ $selectedMovie?->ma_phim ?? 'PH01' }} · {{ $selectedMovie?->ten_phim ?? 'Lật Mặt 8' }}</strong>
+                    <span class="text-slate-400">(bấm chọn phim ở bảng trên để đổi)</span>
+                </p>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="space-y-1">

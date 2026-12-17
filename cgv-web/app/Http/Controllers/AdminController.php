@@ -73,8 +73,11 @@ class AdminController extends Controller
             }
 
             return true;
-        })->values();
-        $scheduleRows = $filteredShowtimes->take(15);
+        })->sortByDesc(fn ($st) => [
+            $st->created_at?->timestamp ?? 0,
+            $st->bat_dau?->timestamp ?? 0,
+        ])->values();
+        $scheduleRows = $filteredShowtimes;
         $selectedSchedule = $showtimes->firstWhere('ma_suat', $request->input('schedule')) ?? $scheduleRows->first();
         $selectedScheduleId = $selectedSchedule?->ma_suat;
 

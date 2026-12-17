@@ -576,7 +576,9 @@
     });
 
     @if ($payosOk && ! empty($payosData['orderCode']) && $activeMethod !== 'ATM / Visa / Mastercard')
-        startPaymentPayosPoll(@json($payosData['orderCode']));
+        document.addEventListener('DOMContentLoaded', () => {
+            startPaymentPayosPoll(@json($payosData['orderCode']));
+        });
     @elseif (! $isFreeOrder && $activeMethod !== 'ATM / Visa / Mastercard' && ! empty($payos['configured']))
         document.addEventListener('DOMContentLoaded', () => {
             if (!payosAutoRetried && !(document.getElementById('payos-order-code-input')?.value || '').trim()) {

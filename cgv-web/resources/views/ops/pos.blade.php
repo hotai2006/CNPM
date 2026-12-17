@@ -453,29 +453,31 @@
         }
     });
 
-    window.cgvBindPayosWorkspace({
-        prefix: 'pos',
-        selectId: 'pos-payment-method',
-        createUrl: @json(route('payos.create')),
-        statusUrlTemplate: @json(route('payos.status', ['orderCode' => '__ORDER__'])),
-        waitingHint: 'Đang chờ khách quét mã VietQR... Hệ thống tự xuất vé khi nhận tiền.',
-        onPaidMessage: 'Đã nhận chuyển khoản payOS tại quầy! Đang cập nhật ghế...',
-        buildPayload: () => {
-            if (posSeats.length === 0) {
-                window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi tạo mã VietQR.', 'warning');
-                return null;
-            }
-            return {
-                flow: 'pos',
-                ma_suat: @json($activeShowtime->ma_suat),
-                seats: posSeats,
-                combo_quantities: Object.fromEntries(Object.entries(posCombos).map(([k, v]) => [k, v.qty])),
-                voucher_code: document.getElementById('pos-voucher-input')?.value || '',
-                member_phone: document.getElementById('pos-member-phone')?.value || '',
-                payment_method: 'QR / Ví điện tử',
-            };
-        },
+    document.addEventListener('DOMContentLoaded', () => {
+        window.cgvBindPayosWorkspace({
+            prefix: 'pos',
+            selectId: 'pos-payment-method',
+            createUrl: @json(route('payos.create')),
+            statusUrlTemplate: @json(route('payos.status', ['orderCode' => '__ORDER__'])),
+            waitingHint: 'Đang tự động kiểm tra chuyển khoản VietQR mỗi 4 giây... Hệ thống tự xuất vé ngay khi nhận tiền.',
+            onPaidMessage: 'Đã nhận chuyển khoản payOS tại quầy! Đang cập nhật ghế...',
+            buildPayload: () => {
+                if (posSeats.length === 0) {
+                    window.cgvToast('Vui lòng chọn ít nhất 1 ghế trước khi tạo mã VietQR.', 'warning');
+                    return null;
+                }
+                return {
+                    flow: 'pos',
+                    ma_suat: @json($activeShowtime->ma_suat),
+                    seats: posSeats,
+                    combo_quantities: Object.fromEntries(Object.entries(posCombos).map(([k, v]) => [k, v.qty])),
+                    voucher_code: document.getElementById('pos-voucher-input')?.value || '',
+                    member_phone: document.getElementById('pos-member-phone')?.value || '',
+                    payment_method: 'QR / Ví điện tử',
+                };
+            },
+        });
+        recalcPos();
     });
-    recalcPos();
 </script>
 @endpush
