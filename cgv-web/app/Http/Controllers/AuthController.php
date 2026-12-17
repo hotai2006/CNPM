@@ -45,7 +45,7 @@ class AuthController extends Controller
             'identifier' => ['required', 'string', 'max:120'],
             'password' => ['required', 'string'],
         ], [
-            'identifier.required' => 'Vui lòng nhập email hoặc mã đăng nhập.',
+            'identifier.required' => 'Vui lòng nhập email.',
             'password.required' => 'Vui lòng nhập mật khẩu.',
         ]);
 

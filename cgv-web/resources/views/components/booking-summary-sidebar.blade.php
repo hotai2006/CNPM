@@ -1,10 +1,11 @@
-@props(['showtime', 'summary', 'draft', 'ctaLabel' => 'Tiếp tục thanh toán', 'ctaIcon' => 'arrow-right', 'footerNote' => null, 'ctaFormId' => null, 'ctaFormAction' => null, 'ctaHref' => null])
+@props(['showtime', 'summary', 'draft', 'savedVouchers' => null, 'ctaLabel' => 'Tiếp tục thanh toán', 'ctaIcon' => 'arrow-right', 'footerNote' => null, 'ctaFormId' => null, 'ctaFormAction' => null, 'ctaHref' => null])
 
 @php
     $movie = $showtime->phim;
     $cinema = $showtime->phongChieu?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza';
     $fmt = $showtime->dinh_dang_chieu === 'IMAX' ? 'IMAX 2D' : $showtime->dinh_dang_chieu;
     $audioLabel = $showtime->audioLabel();
+    $savedList = collect($savedVouchers ?? []);
 @endphp
 
 <div class="space-y-2.5">
@@ -56,16 +57,43 @@
                 </button>
             </div>
             <div class="flex gap-2">
-                <input id="summary-voucher-input" type="text" value="{{ $draft['voucherCode'] ?? '' }}" placeholder="Nhập mã ưu đãi..." class="flex-1 h-9 px-3 bg-[#1B1D27] text-white rounded-lg text-xs font-semibold uppercase outline-none" />
+                <input id="summary-voucher-input" type="text" list="saved-voucher-suggestions" value="{{ $draft['voucherCode'] ?? '' }}" placeholder="Nhập mã ưu đãi..." class="flex-1 h-9 px-3 bg-[#1B1D27] text-white rounded-lg text-xs font-semibold uppercase outline-none" />
                 <button type="button" id="summary-apply-voucher" class="h-9 px-3.5 rounded-lg bg-[#242733] hover:bg-[#2f3344] text-white text-xs font-semibold cursor-pointer">
                     Áp dụng
                 </button>
             </div>
-            <p id="summary-voucher-badge" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400 {{ $summary['appliedVoucher'] ? '' : 'hidden' }}">
+            @if ($savedList->isNotEmpty())
+                <datalist id="saved-voucher-suggestions">
+                    @foreach ($savedList as $sv)
+                        @php $svDisp = $sv->loai_giam === 'percent' ? ((int) $sv->gia_tri_giam).'%' : \App\Support\CgvFormat::vnd($sv->gia_tri_giam); @endphp
+                        <option value="{{ $sv->ma_voucher }}">Giảm {{ $svDisp }} · Đơn vé từ {{ \App\Support\CgvFormat::vnd($sv->don_toi_thieu) }}</option>
+                    @endforeach
+                </datalist>
+                <div id="summary-saved-voucher-list" class="space-y-1.5 pt-0.5">
+                    <p class="text-[11px] text-slate-400">Mã đã lưu của bạn (bấm để điền nhanh):</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach ($savedList as $sv)
+                            @php
+                                $svDisp = $sv->loai_giam === 'percent' ? ((int) $sv->gia_tri_giam).'%' : \App\Support\CgvFormat::vnd($sv->gia_tri_giam);
+                                $isCur = strtoupper((string) ($draft['voucherCode'] ?? '')) === strtoupper($sv->ma_voucher);
+                            @endphp
+                            <button
+                                type="button"
+                                data-saved-voucher-pick="{{ $sv->ma_voucher }}"
+                                title="Giảm {{ $svDisp }} · Đơn vé từ {{ \App\Support\CgvFormat::vnd($sv->don_toi_thieu) }}"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer {{ $isCur ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40' : 'bg-[#1B1D27] hover:bg-[#252938] text-slate-200 ring-1 ring-white/[0.08]' }}"
+                            >
+                                {{ $sv->ma_voucher }} · -{{ $svDisp }}
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+            <p id="summary-voucher-badge" class="{{ $summary['appliedVoucher'] ? 'inline-flex' : 'hidden' }} items-center gap-1.5 text-[11px] font-medium text-emerald-400">
                 <x-icon name="check" class="size-3.5" />
                 <span id="summary-voucher-text">
                     @if ($summary['appliedVoucher'])
-                        Đã giảm {{ $summary['appliedVoucher']->hien_thi_giam }} cho hội viên Gold
+                        Đã giảm {{ $summary['appliedVoucher']->hien_thi_giam }} ({{ $summary['appliedVoucher']->ma_voucher }})
                     @endif
                 </span>
             </p>

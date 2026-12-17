@@ -363,10 +363,12 @@ class Sprint5SeatSelectionCheckoutTest extends TestCase
     {
         $seatsResp = $this->get('/booking/SC-101/seats')->assertOk();
         $seatsResp->assertDontSee('data-seat-state="selected"', false);
-        $seatsResp->assertDontSee('CGV-GOLD-50K');
         $seatsResp->assertSee('Chưa chọn ghế');
         $seatsResp->assertSee('let comboQuantities = []', false);
         $html = $seatsResp->getContent();
+        $this->assertMatchesRegularExpression('/id="summary-voucher-input"[^>]*value=""/u', $html);
+        $this->assertMatchesRegularExpression('/id="summary-voucher-badge"[^>]*class="hidden\b/u', $html);
+        $seatsResp->assertSee('data-saved-voucher-pick="CGV-GOLD-50K"', false);
         $this->assertMatchesRegularExpression('/id="summary-total-payable"[^>]*>\s*0 đ/u', $html);
 
         $this->post('/auth/logout');

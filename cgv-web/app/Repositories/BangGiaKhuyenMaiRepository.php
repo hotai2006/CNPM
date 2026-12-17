@@ -7,6 +7,7 @@ use App\Models\BienBanBanGiaoCa;
 use App\Models\ChiTietCombo;
 use App\Models\Combo;
 use App\Models\DonHang;
+use App\Models\KhachHang;
 use App\Models\SuatChieu;
 use App\Models\ThamSo;
 use App\Models\Voucher;
@@ -240,6 +241,29 @@ class BangGiaKhuyenMaiRepository
             ->where('ma_kh', $maKh)
             ->pluck('ma_voucher')
             ->all();
+    }
+
+    public function savedVouchersForCustomer(?KhachHang $customer): Collection
+    {
+        if (! $customer) {
+            return Voucher::whereRaw('1 = 0')->get();
+        }
+
+        $savedCodes = $this->savedVoucherCodesForCustomer($customer->ma_kh);
+        if (empty($savedCodes)) {
+            return Voucher::whereRaw('1 = 0')->get();
+        }
+
+        $today = now('Asia/Ho_Chi_Minh')->toDateString();
+
+        return Voucher::whereIn('ma_voucher', $savedCodes)
+            ->where('trang_thai', 'Còn hiệu lực')
+            ->whereDate('han_su_dung', '>=', $today)
+            ->where('so_luot_con_lai', '>', 0)
+            ->orderBy('ma_voucher')
+            ->get()
+            ->filter(fn (Voucher $v) => $v->checkEligibility($customer)['ok'])
+            ->values();
     }
 
     public function isVoucherSavedByCustomer(string $maKh, string $maVoucher): bool

@@ -529,6 +529,11 @@ class Sprint8OperationsAndMemberTest extends TestCase
         $vipPromoHtml = $this->get('/promotions?voucher=CGV-VIP-80K')->assertOk()->getContent();
         $this->assertStringContainsString('Sao chép mã', $vipPromoHtml);
 
+        // Chỗ điền mã ưu đãi trên trang chọn ghế hiện gợi ý mã VIP đã lưu cho KH02 (không điền sẵn vào input)
+        $vipSeatsHtml = $this->get('/booking/SC-101/seats')->assertOk()->getContent();
+        $this->assertStringContainsString('data-saved-voucher-pick="CGV-VIP-80K"', $vipSeatsHtml);
+        $this->assertMatchesRegularExpression('/id="summary-voucher-input"[^>]*value=""/u', $vipSeatsHtml);
+
         $vipDraft = $this->postJson('/booking/draft', [
             'showtime_id' => 'SC-101',
             'seats' => ['A1', 'A2'], // 240.000 đ >= 200.000 đ
@@ -551,5 +556,118 @@ class Sprint8OperationsAndMemberTest extends TestCase
             ->assertOk();
         $posVip->assertJsonPath('summary.discount', 80000);
         $posVip->assertJsonPath('summary.totalPayable', 160000);
+    }
+
+    public function test_admin_member_tier_updates_unconditionally_by_points_on_recalculate_and_save(): void
+    {
+        $kh = \App\Models\KhachHang::create([
+            'ma_kh' => 'KH99',
+            'ho_ten' => 'Văn Tài Test',
+            'so_dien_thoai' => null,
+            'email' => 'vantai.test@cgv.vn',
+            'ngay_sinh' => '2006-03-25',
+            'mat_khau_bam' => bcrypt('cgv2026demo'),
+            'trang_thai' => 'Đã kích hoạt',
+            'email_verified_at' => now(),
+        ]);
+        \App\Models\TheHoiVien::create([
+            'ma_the' => 'CGV-HV-990001',
+            'ma_kh' => $kh->ma_kh,
+            'hang_the' => 'U22',
+            'diem_tich_luy' => 0,
+            'tong_chi_tieu_nam' => 0,
+            'nguong_vip' => 10000000,
+            'trang_thai' => 'Hoạt động',
+        ]);
+
+        // Thêm 1 tài khoản nữa cũng không có SĐT để kiểm tra không đụng UNIQUE rỗng khi Admin bấm Lưu hồ sơ
+        $kh2 = \App\Models\KhachHang::create([
+            'ma_kh' => 'KH98',
+            'ho_ten' => 'Hội viên 98',
+            'so_dien_thoai' => null,
+            'email' => 'hv98@cgv.vn',
+            'ngay_sinh' => '2005-01-01',
+            'mat_khau_bam' => bcrypt('cgv2026demo'),
+            'trang_thai' => 'Đã kích hoạt',
+            'email_verified_at' => now(),
+        ]);
+        \App\Models\TheHoiVien::create([
+            'ma_the' => 'CGV-HV-980001',
+            'ma_kh' => $kh2->ma_kh,
+            'hang_the' => 'Member',
+            'diem_tich_luy' => 0,
+            'tong_chi_tieu_nam' => 0,
+            'nguong_vip' => 10000000,
+            'trang_thai' => 'Hoạt động',
+        ]);
+
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        // 1. Nhập 500 điểm rồi bấm Xét hạng thẻ -> lên thẳng Gold Member dù chi tiêu = 0 đ và đang là U22
+        $this->post('/admin/people', [
+            'action' => 'recalculate_tier',
+            'ma_kh' => 'KH99',
+            'diem_tich_luy' => '500',
+        ])->assertRedirect(route('admin.people', ['member' => 'KH99']))
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('the_hoi_vien', [
+            'ma_kh' => 'KH99',
+            'diem_tich_luy' => 500,
+            'hang_the' => 'Gold Member',
+        ]);
+
+        // 2. Nhập 10000000 điểm rồi bấm Xét hạng thẻ -> lên thẳng VIP không cần điều kiện chi tiêu
+        $this->post('/admin/people', [
+            'action' => 'recalculate_tier',
+            'ma_kh' => 'KH99',
+            'diem_tich_luy' => '10000000',
+        ])->assertRedirect(route('admin.people', ['member' => 'KH99']))
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('the_hoi_vien', [
+            'ma_kh' => 'KH99',
+            'diem_tich_luy' => 10000000,
+            'hang_the' => 'VIP',
+        ]);
+
+        // 3. Đổi điểm xuống 100 và giữ dropdown VIP rồi bấm Lưu hồ sơ -> tự cập nhật về Member, SĐT trống lưu null an toàn
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH99',
+            'ho_ten' => 'Văn Tài Test',
+            'so_dien_thoai' => '',
+            'email' => 'vantai.test@cgv.vn',
+            'ngay_sinh' => '25/03/2006',
+            'hang_the' => 'VIP',
+            'diem_tich_luy' => '100',
+        ])->assertRedirect(route('admin.people', ['member' => 'KH99']))
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('the_hoi_vien', [
+            'ma_kh' => 'KH99',
+            'diem_tich_luy' => 100,
+            'hang_the' => 'Member',
+        ]);
+        $this->assertDatabaseHas('khach_hang', [
+            'ma_kh' => 'KH99',
+            'so_dien_thoai' => null,
+        ]);
+
+        // 4. Hội viên khác cũng không có SĐT bấm Lưu hồ sơ + điểm 1000 -> tự lên VIP bình thường
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH98',
+            'ho_ten' => 'Hội viên 98',
+            'so_dien_thoai' => '',
+            'email' => 'hv98@cgv.vn',
+            'ngay_sinh' => '01/01/2005',
+            'hang_the' => 'Member',
+            'diem_tich_luy' => '1000',
+        ])->assertRedirect(route('admin.people', ['member' => 'KH98']))
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('the_hoi_vien', [
+            'ma_kh' => 'KH98',
+            'diem_tich_luy' => 1000,
+            'hang_the' => 'VIP',
+        ]);
     }
 }

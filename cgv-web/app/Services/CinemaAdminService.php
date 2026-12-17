@@ -374,24 +374,55 @@ class CinemaAdminService
     }
 
     /**
-     * Xét nâng hạng thẻ hội viên dựa trên tổng chi tiêu năm và ngưỡng THAM_SO (NGUONG_GOLD / NGUONG_VIP).
+     * Ngưỡng điểm tương ứng cho Gold Member và VIP (suy từ THAM_SO, không ràng buộc điều kiện chi tiêu).
+     *
+     * @return array{goldPoints: int, vipPoints: int, vndPerPoint: int}
+     */
+    public function pointTierThresholds(): array
+    {
+        $vndPerPoint = max(1, ThamSo::intValue('LOYALTY_VND_PER_POINT', 10000));
+        $goldPoints = max(1, (int) ceil(ThamSo::intValue('NGUONG_GOLD', 4000000) / $vndPerPoint));
+        $vipPoints = max($goldPoints + 1, (int) ceil(ThamSo::intValue('NGUONG_VIP', 10000000) / $vndPerPoint));
+
+        return [
+            'goldPoints' => $goldPoints,
+            'vipPoints' => $vipPoints,
+            'vndPerPoint' => $vndPerPoint,
+        ];
+    }
+
+    public function resolveTierByPoints(int $points): string
+    {
+        $t = $this->pointTierThresholds();
+        if ($points >= $t['vipPoints']) {
+            return 'VIP';
+        }
+        if ($points >= $t['goldPoints']) {
+            return 'Gold Member';
+        }
+
+        return 'Member';
+    }
+
+    /**
+     * Xét hạng thẻ hội viên theo điểm tích lũy (không cần điều kiện chi tiêu hay khóa U22).
      *
      * @return array{ok: bool, tier: string, message: string}
      */
-    public function recalculateMemberTier(string $maKh): array
+    public function recalculateMemberTier(string $maKh, ?int $overridePoints = null): array
     {
         $kh = $this->customerRepo->findCustomerWithCard($maKh);
-        $card = $kh->theHoiVien;
+        $card = $kh?->theHoiVien;
         if (! $card) {
             return ['ok' => false, 'tier' => 'Member', 'message' => 'Hội viên chưa có thẻ tích điểm.'];
         }
 
-        $goldMin = ThamSo::intValue('NGUONG_GOLD', 4000000);
+        $points = $overridePoints !== null ? max(0, $overridePoints) : max(0, (int) $card->diem_tich_luy);
         $vipMin = ThamSo::intValue('NGUONG_VIP', 10000000);
-        $spend = (int) $card->tong_chi_tieu_nam;
-        $newTier = $spend >= $vipMin ? 'VIP' : ($spend >= $goldMin ? 'Gold Member' : ($card->hang_the === 'U22' ? 'U22' : 'Member'));
+        $newTier = $this->resolveTierByPoints($points);
 
         $card->update([
+            'diem_tich_luy' => $points,
             'hang_the' => $newTier,
             'nguong_vip' => $vipMin,
         ]);
@@ -399,7 +430,7 @@ class CinemaAdminService
         return [
             'ok' => true,
             'tier' => $newTier,
-            'message' => "Đã xét hạng thẻ {$kh->ho_ten}: {$newTier} (chi tiêu ".CgvFormat::vnd($spend).').',
+            'message' => "Đã xét hạng thẻ {$kh->ho_ten}: {$newTier} (".number_format($points, 0, ',', '.').' điểm).',
         ];
     }
 

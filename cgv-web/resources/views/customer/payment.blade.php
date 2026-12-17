@@ -232,6 +232,7 @@
             :showtime="$showtime"
             :summary="$summary"
             :draft="$draft"
+            :savedVouchers="$savedVouchers ?? collect()"
             :ctaLabel="$ctaText"
             :ctaIcon="$isFreeOrder ? 'check' : ($isCardMethod ? 'arrow-right' : 'refresh-cw')"
             ctaFormId="payment-complete-form"
@@ -508,13 +509,22 @@
                 const removeBtn = document.getElementById('summary-remove-voucher');
                 if (removeBtn) removeBtn.classList.toggle('hidden', voucherCode.trim() === '');
                 if (badge && badgeText) {
-                    if (data.summary.appliedVoucher) {
-                        badge.classList.remove('hidden');
-                        badgeText.textContent = `Đã giảm ${data.summary.appliedVoucher.hien_thi_giam} cho hội viên`;
-                    } else {
-                        badge.classList.add('hidden');
+                    const hasApplied = Boolean(data.summary.appliedVoucher);
+                    badge.classList.toggle('hidden', !hasApplied);
+                    badge.classList.toggle('inline-flex', hasApplied);
+                    if (hasApplied) {
+                        badgeText.textContent = `Đã giảm ${data.summary.appliedVoucher.hien_thi_giam} (${data.summary.appliedVoucher.ma_voucher})`;
                     }
                 }
+                const activeCode = (data.summary.appliedVoucher?.ma_voucher || voucherCode || '').trim().toUpperCase();
+                document.querySelectorAll('[data-saved-voucher-pick]').forEach((chip) => {
+                    const matched = activeCode !== '' && chip.dataset.savedVoucherPick?.toUpperCase() === activeCode;
+                    chip.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ' + (
+                        matched
+                            ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+                            : 'bg-[#1B1D27] hover:bg-[#252938] text-slate-200 ring-1 ring-white/[0.08]'
+                    );
+                });
                 if (errEl) {
                     if (data.summary.voucherError) {
                         errEl.textContent = data.summary.voucherError;
@@ -552,6 +562,13 @@
     }
 
     document.getElementById('summary-apply-voucher')?.addEventListener('click', () => syncPaymentDiscount(true));
+    document.querySelectorAll('[data-saved-voucher-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const inp = document.getElementById('summary-voucher-input');
+            if (inp) inp.value = btn.dataset.savedVoucherPick || '';
+            syncPaymentDiscount(true);
+        });
+    });
     document.getElementById('summary-remove-voucher')?.addEventListener('click', () => {
         const inp = document.getElementById('summary-voucher-input');
         if (inp) inp.value = '';

@@ -99,18 +99,21 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="space-y-1">
-                        <label class="text-[11px] text-slate-500 block">Hạng thẻ</label>
-                        <select name="hang_the" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
+                        <label for="member-tier-select" class="text-[11px] text-slate-500 block">Hạng thẻ</label>
+                        <select id="member-tier-select" name="hang_the" class="w-full h-9 px-2.5 bg-[#F3F5F9] rounded-lg text-xs outline-none cursor-pointer">
                             @foreach (['U22', 'Member', 'Gold Member', 'VIP'] as $tr)
                                 <option value="{{ $tr }}" {{ ($mc?->hang_the ?? '') === $tr ? 'selected' : '' }}>{{ $tr }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="space-y-1">
-                        <label class="text-[11px] text-slate-500 block">Điểm tích lũy</label>
-                        <input name="diem_tich_luy" value="{{ (int) ($mc?->diem_tich_luy ?? 0) }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                        <label for="member-points-input" class="text-[11px] text-slate-500 block">Điểm tích lũy</label>
+                        <input id="member-points-input" name="diem_tich_luy" data-gold-points="{{ $goldPointMin ?? 400 }}" data-vip-points="{{ $vipPointMin ?? 1000 }}" value="{{ (int) ($mc?->diem_tich_luy ?? 0) }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
                     </div>
                 </div>
+                <p id="member-point-tier-hint" class="text-[10px] text-slate-400">
+                    Xét theo điểm (không cần điều kiện chi tiêu): Member (&lt; {{ number_format($goldPointMin ?? 400, 0, ',', '.') }}) · Gold Member (≥ {{ number_format($goldPointMin ?? 400, 0, ',', '.') }}) · VIP (≥ {{ number_format($vipPointMin ?? 1000, 0, ',', '.') }} điểm).
+                </p>
 
                 <div class="flex items-end justify-between pt-1">
                     <div>
@@ -138,7 +141,7 @@
                 <input type="hidden" name="mq" value="{{ $memberSearch }}" />
                 <input type="hidden" name="tier" value="{{ $tierFilter }}" />
                 <div class="relative">
-                    <input name="sq" value="{{ $staffSearch }}" placeholder="Tìm mã NV hoặc họ tên..." class="w-full h-9 px-3 pr-8 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <input name="sq" value="{{ $staffSearch }}" placeholder="Tìm mã NV, họ tên hoặc email..." class="w-full h-9 px-3 pr-8 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                     <button type="submit" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"><x-icon name="search" class="size-3.5" /></button>
                 </div>
 
@@ -157,7 +160,7 @@
                     <a href="{{ route('admin.people', ['member' => $activeMember?->ma_kh, 'staff' => $s->ma_nv, 'mq' => $memberSearch, 'tier' => $tierFilter, 'sq' => $staffSearch, 'role' => $roleFilter]) }}" class="w-full text-left rounded-lg px-2.5 py-2.5 flex items-center justify-between transition-colors {{ $sel ? 'bg-[#FFF1F3]' : 'hover:bg-[#F7F8FC]' }}">
                         <div>
                             <p class="text-xs font-bold text-[#141620]">{{ $s->ma_nv }} · {{ $s->ho_ten }}</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">{{ $s->chuc_vu }} · {{ $s->ca_lam_viec }}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">{{ $s->chuc_vu }} · {{ $s->ca_lam_viec }}{{ $s->email ? ' · '.$s->email : '' }}</p>
                         </div>
                         <span class="rounded-full bg-[#EAF5EE] px-2.5 py-0.5 text-[10px] font-bold text-[#1F7A47]">{{ $s->trang_thai }}</span>
                     </a>
@@ -179,7 +182,7 @@
                     </div>
                     <div class="space-y-1">
                         <label class="text-[11px] text-slate-500 block">Họ tên nhân viên</label>
-                        <input name="ho_ten" value="{{ $activeStaff->ho_ten }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                        <input name="ho_ten" value="{{ old('action') === 'save_staff' && old('ma_nv') === $activeStaff->ma_nv ? old('ho_ten', $activeStaff->ho_ten) : $activeStaff->ho_ten }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
                     </div>
                 </div>
 
@@ -219,6 +222,12 @@
                             @endforeach
                         </select>
                     </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label for="staff-email" class="text-[11px] text-slate-500 block">Email đăng nhập nhân sự</label>
+                    <input id="staff-email" type="text" inputmode="email" name="email" value="{{ old('action') === 'save_staff' && old('ma_nv') === $activeStaff->ma_nv ? old('email', $activeStaff->email ?? '') : ($activeStaff->email ?? '') }}" placeholder="vd: nv01@cgv.vn" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
+                    <p class="text-[10px] text-slate-400">Nhân sự dùng Email này và mật khẩu bên dưới để đăng nhập.</p>
                 </div>
 
                 <div class="space-y-1">
@@ -265,4 +274,33 @@
         </div>
     </div>
 </div>
+
+<script>
+    (function () {
+        const pointsInput = document.getElementById('member-points-input');
+        const tierSelect = document.getElementById('member-tier-select');
+        const hint = document.getElementById('member-point-tier-hint');
+        if (!pointsInput || !tierSelect) return;
+
+        const goldMin = Number(pointsInput.dataset.goldPoints || 400);
+        const vipMin = Number(pointsInput.dataset.vipPoints || 1000);
+
+        function tierForPoints(pts) {
+            if (pts >= vipMin) return 'VIP';
+            if (pts >= goldMin) return 'Gold Member';
+            return 'Member';
+        }
+
+        pointsInput.addEventListener('input', () => {
+            const digits = (pointsInput.value || '').replace(/\D/g, '');
+            if (digits === '') return;
+            const pts = parseInt(digits, 10) || 0;
+            const nextTier = tierForPoints(pts);
+            tierSelect.value = nextTier;
+            if (hint) {
+                hint.innerHTML = 'Điểm <strong>' + pts.toLocaleString('vi-VN') + '</strong> tương ứng hạng <strong class="text-[#D92D43]">' + nextTier + '</strong> (bấm Lưu hồ sơ hoặc Xét hạng thẻ để cập nhật).';
+            }
+        });
+    })();
+</script>
 @endsection

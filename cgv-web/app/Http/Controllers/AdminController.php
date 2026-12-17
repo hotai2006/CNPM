@@ -756,6 +756,8 @@ class AdminController extends Controller
         $activeMember = $members->firstWhere('ma_kh', $request->input('member')) ?? $members->first();
         $activeStaff = $staff->firstWhere('ma_nv', $request->input('staff')) ?? $staff->first();
 
+        $thresholds = $this->adminService->pointTierThresholds();
+
         return view('admin.people', [
             'members' => $members,
             'activeMember' => $activeMember,
@@ -766,6 +768,8 @@ class AdminController extends Controller
             'tierFilter' => $request->input('tier', 'ALL'),
             'staffSearch' => $request->input('sq', ''),
             'roleFilter' => $request->input('role', 'ALL'),
+            'goldPointMin' => $thresholds['goldPoints'],
+            'vipPointMin' => $thresholds['vipPoints'],
             'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
             'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
         ]);
@@ -804,7 +808,10 @@ class AdminController extends Controller
 
         if ($action === 'recalculate_tier') {
             $maKh = (string) $request->input('ma_kh', 'KH01');
-            $res = $this->adminService->recalculateMemberTier($maKh);
+            $overridePoints = $request->has('diem_tich_luy')
+                ? max(0, (int) preg_replace('/\D/', '', (string) $request->input('diem_tich_luy')))
+                : null;
+            $res = $this->adminService->recalculateMemberTier($maKh, $overridePoints);
 
             return redirect()->route('admin.people', ['member' => $maKh])
                 ->with($res['ok'] ? 'toast_success' : 'toast_warning', $res['message']);
@@ -822,12 +829,12 @@ class AdminController extends Controller
                     ->with('toast_warning', $next === 'Đã khóa' ? "Đã khóa tạm thẻ {$kh->theHoiVien?->ma_the}" : "Đã mở khóa thẻ {$kh->theHoiVien?->ma_the}");
             }
 
-            $phone = trim((string) $request->input('so_dien_thoai', ''));
-            $email = trim((string) $request->input('email', ''));
-            $conflict = $this->customerRepo->findConflictForMember($phone, $email, $maKh);
+            $phoneRaw = trim((string) $request->input('so_dien_thoai', ''));
+            $email = mb_strtolower(trim((string) $request->input('email', '')));
+            $conflict = $this->customerRepo->findConflictForMember($phoneRaw, $email, $maKh);
             if ($conflict) {
                 return redirect()->route('admin.people', ['member' => $maKh])
-                    ->with('toast_error', $conflict);
+                    ->with('toast_error', "Số điện thoại hoặc email đã thuộc về hội viên {$conflict->ho_ten} ({$conflict->ma_kh}).");
             }
 
             $dob = CgvFormat::parseDate(
@@ -835,18 +842,26 @@ class AdminController extends Controller
                 $kh?->ngay_sinh?->format('Y-m-d') ?? '1995-01-01'
             );
 
+            $oldPoints = (int) ($kh?->theHoiVien?->diem_tich_luy ?? 0);
+            $oldTier = (string) ($kh?->theHoiVien?->hang_the ?? 'Member');
+            $newPoints = max(0, (int) preg_replace('/\D/', '', (string) $request->input('diem_tich_luy', (string) $oldPoints)));
+            $requestedTier = (string) $request->input('hang_the', $oldTier);
+            $resolvedTier = ($newPoints !== $oldPoints && $requestedTier === $oldTier)
+                ? $this->adminService->resolveTierByPoints($newPoints)
+                : $requestedTier;
+
             $this->customerRepo->updateCustomerAndCard($maKh, [
                 'ho_ten' => $request->input('ho_ten'),
-                'so_dien_thoai' => $phone,
+                'so_dien_thoai' => $phoneRaw !== '' ? $phoneRaw : null,
                 'email' => $email,
                 'ngay_sinh' => $dob,
             ], [
-                'hang_the' => $request->input('hang_the', $kh?->theHoiVien?->hang_the ?? 'Member'),
-                'diem_tich_luy' => max(0, (int) preg_replace('/\D/', '', (string) $request->input('diem_tich_luy'))),
+                'hang_the' => $resolvedTier,
+                'diem_tich_luy' => $newPoints,
             ]);
 
             return redirect()->route('admin.people', ['member' => $maKh])
-                ->with('toast_success', 'Đã lưu hồ sơ hội viên '.$request->input('ho_ten'));
+                ->with('toast_success', 'Đã lưu hồ sơ hội viên '.$request->input('ho_ten')." ({$resolvedTier})");
         }
 
         if ($action === 'delete_staff') {
@@ -864,6 +879,12 @@ class AdminController extends Controller
                 $nextNum++;
             } while (NhanVien::where('ma_nv', $nextCode)->exists());
 
+            $emailNum = (int) preg_replace('/\D/', '', $nextCode);
+            do {
+                $defaultEmail = 'nv'.str_pad((string) $emailNum, 2, '0', STR_PAD_LEFT).'@cgv.vn';
+                $emailNum++;
+            } while ($this->customerRepo->findConflictForStaffEmail($defaultEmail) !== null);
+
             $nv = $this->customerRepo->upsertStaffWithPermissions([
                 'ma_nv' => $nextCode,
                 'ma_rap' => ThamSo::strValue('ACTIVE_CINEMA_ID', 'RAP01'),
@@ -871,6 +892,7 @@ class AdminController extends Controller
                 'chuc_vu' => 'Nhân viên bán vé',
                 'ca_lam_viec' => 'Ca sáng',
                 'ten_dang_nhap' => $nextCode,
+                'email' => $defaultEmail,
                 'mat_khau_bam' => bcrypt('cgv2026demo'),
                 'trang_thai' => 'Hoạt động',
             ], ['BAN_VE_HOAN_VE', 'TRA_CUU_HOI_VIEN']);
@@ -912,6 +934,25 @@ class AdminController extends Controller
         ];
         if ($request->filled('ho_ten')) {
             $staffPayload['ho_ten'] = trim((string) $request->input('ho_ten'));
+        }
+        if ($request->has('email')) {
+            $emailRaw = mb_strtolower(trim((string) $request->input('email', '')));
+            if ($emailRaw !== '') {
+                if (mb_strlen($emailRaw) > 100 || ! filter_var($emailRaw, FILTER_VALIDATE_EMAIL)) {
+                    return redirect()->route('admin.people', ['staff' => $maNv])
+                        ->withInput($request->only(['action', 'ma_nv', 'ho_ten', 'email']))
+                        ->with('toast_error', 'Email nhân sự không hợp lệ.');
+                }
+                $conflict = $this->customerRepo->findConflictForStaffEmail($emailRaw, $maNv);
+                if ($conflict) {
+                    return redirect()->route('admin.people', ['staff' => $maNv])
+                        ->withInput($request->only(['action', 'ma_nv', 'ho_ten', 'email']))
+                        ->with('toast_error', "Email {$emailRaw} đã thuộc về nhân viên {$conflict->ho_ten} ({$conflict->ma_nv}).");
+                }
+                $staffPayload['email'] = $emailRaw;
+            } else {
+                $staffPayload['email'] = null;
+            }
         }
         if ($request->filled('new_password')) {
             $staffPayload['mat_khau_bam'] = Hash::make((string) $request->input('new_password'));
