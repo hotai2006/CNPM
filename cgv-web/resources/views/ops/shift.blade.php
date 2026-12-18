@@ -220,10 +220,24 @@
         </div>
         <div class="space-y-2 text-xs mt-4 max-h-64 overflow-y-auto">
             @forelse ($metrics['shiftOrders'] ?? [] as $so)
+                @php
+                    $isFullRef = $so->isFullyRefunded();
+                    $isPartRef = $so->isPartiallyRefunded();
+                    $isNeedsRef = $so->needsRefund();
+                    $statusSuffix = $isPartRef ? ' · Hoàn 1 phần' : ($isNeedsRef ? ' · Cần hoàn tiền' : '');
+                @endphp
                 <div class="flex justify-between p-2.5 rounded-lg bg-[#F8F9FC]">
-                    <span>{{ $so->ma_don }} ({{ $so->kenh_ban }} · {{ $so->phuong_thuc }})</span>
-                    <span class="font-bold {{ $so->trang_thai === 'Đã hủy' ? 'text-[#C6283B]' : '' }}">
-                        {{ $so->trang_thai === 'Đã hủy' ? '-'.\App\Support\CgvFormat::vnd($so->so_tien_da_hoan ?: $so->tong_thanh_toan) : \App\Support\CgvFormat::vnd($so->tong_thanh_toan) }}
+                    <span>{{ $so->ma_don }} ({{ $so->kenh_ban }} · {{ $so->phuong_thuc }}{{ $statusSuffix }})</span>
+                    <span class="font-bold {{ ($isFullRef || $isNeedsRef) ? 'text-[#C6283B]' : '' }}">
+                        @if ($isNeedsRef)
+                            Cần hoàn {{ \App\Support\CgvFormat::vnd($so->so_tien_can_hoan ?: $so->tong_thanh_toan) }}
+                        @elseif ($isFullRef)
+                            -{{ \App\Support\CgvFormat::vnd($so->so_tien_da_hoan ?: $so->tong_thanh_toan) }}
+                        @elseif ($isPartRef)
+                            {{ \App\Support\CgvFormat::vnd($so->tong_thanh_toan) }} (-{{ \App\Support\CgvFormat::vnd($so->so_tien_da_hoan) }})
+                        @else
+                            {{ \App\Support\CgvFormat::vnd($so->tong_thanh_toan) }}
+                        @endif
                     </span>
                 </div>
             @empty

@@ -31,6 +31,9 @@ class KhachHang extends Model
         'email_verified_at',
         'pending_email',
         'pending_email_requested_at',
+        'tai_khoan_hoan_bin',
+        'tai_khoan_hoan_so',
+        'tai_khoan_hoan_ten',
     ];
 
     protected $hidden = ['mat_khau_bam'];

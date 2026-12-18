@@ -1032,6 +1032,13 @@ class CustomerController extends Controller
                 if ($existing) {
                     session()->forget(['booking_draft', 'active_hold_order_id', 'payos_pending_order']);
 
+                    if ($existing->needsRefund() || $existing->trang_thai_cong === 'AUTO_REFUNDED') {
+                        return redirect()->route('gateway.result', $existing->ma_don)
+                            ->with('toast_warning', $existing->isFullyRefunded()
+                                ? 'Thanh toán đến sau khi hết hạn giữ ghế. Hệ thống đã tự động hoàn tiền cho đơn '.$existing->ma_don.'.'
+                                : 'Thanh toán đến sau khi hết hạn giữ ghế — đơn '.$existing->ma_don.' đã được ghi nhận Cần hoàn tiền.');
+                    }
+
                     return redirect()->route('tickets.index', ['ticket' => $existing->ma_don])
                         ->with('toast_success', 'Thanh toán thành công! Đã xuất vé QR '.$existing->ma_ve_hien_thi.'.')
                         ->with('active_modal', 'payment-success');
@@ -1044,8 +1051,16 @@ class CustomerController extends Controller
 
                 $status = strtoupper((string) ($statusRes['data']['status'] ?? 'PENDING'));
                 if ($status === 'PAID') {
-                    $don = $this->payosService->finalizePaidOrder($payosOrderCode);
+                    $meta = $this->payosService->extractPaymentMeta($statusRes['data'] ?? []);
+                    $don = $this->payosService->finalizePaidOrder($payosOrderCode, $meta);
                     session()->forget(['booking_draft', 'active_hold_order_id', 'payos_pending_order']);
+
+                    if ($don && ($don->needsRefund() || $don->trang_thai_cong === 'AUTO_REFUNDED')) {
+                        return redirect()->route('gateway.result', $don->ma_don)
+                            ->with('toast_warning', $don->isFullyRefunded()
+                                ? 'Thanh toán đến sau khi quá hạn giữ ghế. Hệ thống đã tự động hoàn tiền cho đơn '.$don->ma_don.'.'
+                                : 'Thanh toán đến sau khi quá hạn giữ ghế — đơn '.$don->ma_don.' đã được ghi nhận Cần hoàn tiền.');
+                    }
 
                     return redirect()->route('tickets.index', ['ticket' => $don?->ma_don])
                         ->with('toast_success', 'Thanh toán VietQR payOS thành công! Đã xuất vé QR '.$don?->ma_ve_hien_thi.'.')
@@ -1143,8 +1158,8 @@ class CustomerController extends Controller
         $tickets = $this->orderRepo->ordersForMemberOrAll($customer->ma_kh, $query, $status);
         $paymentTransactions = $this->orderRepo->paymentHistoryForCustomer($customer->ma_kh, $query);
         $activeTicket = ($selectedId !== '' ? $tickets->firstWhere('ma_don', $selectedId) : null) ?? $tickets->first();
-        $upcomingTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Sắp chiếu', 'Chờ thanh toán', 'Chờ xác nhận cổng'], true))->values();
-        $historyTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Đã sử dụng', 'Đã hủy', 'Đã hoàn vé', 'Hết hạn'], true))->values();
+        $upcomingTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Sắp chiếu', 'Hoàn tiền một phần', 'Chờ thanh toán', 'Chờ xác nhận cổng', 'Cần hoàn tiền'], true))->values();
+        $historyTickets = $tickets->filter(fn ($t) => in_array($t->display_status, ['Đã sử dụng', 'Hoàn tiền', 'Đã hoàn vé', 'Đã hủy', 'Hết hạn'], true))->values();
         $selectedQr = trim((string) $request->input('qr', ''));
         $supportReasons = [
             'Hủy vé và hoàn tiền trước giờ chiếu',
@@ -1179,7 +1194,7 @@ class CustomerController extends Controller
         if ($order->ma_kh !== $customerId) {
             abort(403, 'Bạn không có quyền gửi lại email cho đơn hàng khác.');
         }
-        if ($order->trang_thai !== 'Đã thanh toán') {
+        if (! $order->hasActiveTicketsStatus()) {
             return back()->with('toast_error', 'Chỉ gửi lại email xác nhận cho đơn đã thanh toán thành công.');
         }
 

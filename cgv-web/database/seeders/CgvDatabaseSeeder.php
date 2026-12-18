@@ -9,6 +9,7 @@ use App\Models\Combo;
 use App\Models\DinhLuongCombo;
 use App\Models\DonHang;
 use App\Models\Ghe;
+use App\Models\GiaoDich;
 use App\Models\GiaoDichThanhToan;
 use App\Models\KhachHang;
 use App\Models\LichSuDiem;
@@ -609,6 +610,16 @@ class CgvDatabaseSeeder extends Seeder
                 'ma_tham_chieu' => 'MOMO-REF-88412',
                 'trang_thai' => 'Thành công',
             ]);
+            GiaoDich::firstOrCreate(['ma_giao_dich' => 'GD-20261130-9012'], [
+                'ma_don' => 'DH20261130-01',
+                'pham_vi' => GiaoDich::SCOPE_ORDER,
+                'loai_giao_dich' => GiaoDich::TYPE_PAYMENT,
+                'phuong_thuc' => 'MoMo / ZaloPay',
+                'so_tien' => 309000,
+                'ma_tham_chieu' => 'MOMO-REF-88412',
+                'trang_thai' => 'Thành công',
+                'thoi_gian' => '2026-11-30 18:12:00',
+            ]);
 
             DonHang::create([
                 'ma_don' => 'DH20261015-08',
@@ -642,6 +653,16 @@ class CgvDatabaseSeeder extends Seeder
                 'ma_tham_chieu' => 'VNPAY-REF-79104',
                 'trang_thai' => 'Thành công',
             ]);
+            GiaoDich::firstOrCreate(['ma_giao_dich' => 'GD-20261015-7910'], [
+                'ma_don' => 'DH20261015-08',
+                'pham_vi' => GiaoDich::SCOPE_ORDER,
+                'loai_giao_dich' => GiaoDich::TYPE_PAYMENT,
+                'phuong_thuc' => 'VNPAY-QR',
+                'so_tien' => 240000,
+                'ma_tham_chieu' => 'VNPAY-REF-79104',
+                'trang_thai' => 'Thành công',
+                'thoi_gian' => '2026-10-15 19:15:00',
+            ]);
 
             DonHang::create([
                 'ma_don' => 'DH20260922-03',
@@ -674,6 +695,16 @@ class CgvDatabaseSeeder extends Seeder
                 'thoi_gian' => '2026-09-22 17:40:00',
                 'ma_tham_chieu' => 'VISA-REF-65201',
                 'trang_thai' => 'Thành công',
+            ]);
+            GiaoDich::firstOrCreate(['ma_giao_dich' => 'GD-20260922-6520'], [
+                'ma_don' => 'DH20260922-03',
+                'pham_vi' => GiaoDich::SCOPE_ORDER,
+                'loai_giao_dich' => GiaoDich::TYPE_PAYMENT,
+                'phuong_thuc' => 'ATM / Visa',
+                'so_tien' => 180000,
+                'ma_tham_chieu' => 'VISA-REF-65201',
+                'trang_thai' => 'Thành công',
+                'thoi_gian' => '2026-09-22 17:40:00',
             ]);
         }
 

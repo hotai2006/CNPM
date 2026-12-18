@@ -189,9 +189,14 @@
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-bold text-[#141620]">Cổng thanh toán &amp; Kênh bán vé</h2>
-                    <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ !empty($payosStatus['configured']) ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF4E4] text-[#A86512]' }}">
-                        {{ !empty($payosStatus['configured']) ? 'payOS Đã kết nối' : 'payOS Demo' }}
-                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ !empty($payosStatus['configured']) ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-[#FFF4E4] text-[#A86512]' }}">
+                            {{ !empty($payosStatus['configured']) ? 'payOS Thu: Đã kết nối' : 'payOS Demo' }}
+                        </span>
+                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ !empty($payoutStatus['configured']) ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-slate-100 text-slate-600' }}">
+                            {{ !empty($payoutStatus['configured']) ? 'payOS Kênh chi (Hoàn tiền): Sẵn sàng' : 'payOS Kênh chi: Thủ công' }}
+                        </span>
+                    </div>
                 </div>
 
                 <div class="space-y-3 text-xs text-slate-700">

@@ -990,7 +990,13 @@ class AdminController extends Controller
         $filteredTransactions = $analytics['transactions']
             ->filter(function ($don) use ($orderQuery, $orderStatus): bool {
                 if ($orderStatus !== '' && strtoupper($orderStatus) !== 'ALL') {
-                    if ($don->display_status !== $orderStatus && $don->trang_thai !== $orderStatus) {
+                    $matchedStatus = match ($orderStatus) {
+                        'Hoàn tiền', 'Đã hoàn vé' => $don->isFullyRefunded() || $don->isPartiallyRefunded(),
+                        'Hoàn tiền một phần' => $don->isPartiallyRefunded(),
+                        'Cần hoàn tiền' => $don->needsRefund(),
+                        default => $don->display_status === $orderStatus || $don->trang_thai === $orderStatus,
+                    };
+                    if (! $matchedStatus) {
                         return false;
                     }
                 }
@@ -1001,6 +1007,7 @@ class AdminController extends Controller
                         .($don->ma_ve_hien_thi ?? '').' '
                         .($don->ten_nguoi_giu ?? '').' '
                         .($don->ghe_tom_tat ?? '').' '
+                        .($don->ghe_da_hoan ?? '').' '
                         .($don->suatChieu?->phim?->ten_phim ?? '')
                     );
                     if (! str_contains($hay, $needle)) {
@@ -1049,11 +1056,19 @@ class AdminController extends Controller
     {
         $code = (string) $request->input('ticket_code', '');
         $perms = session('auth_permissions', []);
+        $rawVeIds = $request->input('ve_ids');
+        $veIds = is_array($rawVeIds) ? $rawVeIds : (is_string($rawVeIds) && trim($rawVeIds) !== '' ? explode(',', $rawVeIds) : null);
+
         $res = $this->opsService->refundTicket(
             $code,
-            'Quản lý hoàn từ báo cáo Admin',
-            'Hoàn tiền về phương thức gốc',
-            is_array($perms) ? $perms : []
+            (string) $request->input('reason', 'Quản lý hoàn từ báo cáo Admin'),
+            (string) $request->input('refund_method', 'Hoàn tiền về phương thức gốc'),
+            is_array($perms) ? $perms : [],
+            [
+                've_ids' => $veIds,
+                'refund_scope' => (string) $request->input('refund_scope', ''),
+                'staff_id' => session('auth_staff_id', 'QL01'),
+            ]
         );
 
         return redirect()->route('admin.reports')
@@ -1075,13 +1090,19 @@ class AdminController extends Controller
         $csvEscape = static fn (mixed $val): string => '"'.str_replace('"', '""', (string) $val).'"';
 
         $lines = [
-            'Loai,Ma don,Thoi gian,Kenh ban,Rap,Phim,Phuong thuc,Tien ve (VND),Tien combo (VND),Giam gia (VND),Thuc thu (VND),Da hoan (VND),Trang thai',
+            'Loai,Ma don,Thoi gian,Kenh ban,Rap,Phim,Phuong thuc,Tien ve (VND),Tien combo (VND),Giam gia (VND),Thuc thu (VND),Da hoan (VND),Can hoan (VND),Ghe da hoan,Trang thai',
         ];
         foreach ($analytics['transactions'] as $tx) {
             $rapName = $tx->suatChieu?->phongChieu?->rapChieu?->ten_rap ?? $tx->nhanVien?->rapChieu?->ten_rap ?? 'CGV Hùng Vương Plaza';
             $phimName = $tx->suatChieu?->phim?->ten_phim ?? 'Bắp nước F&B';
+            $rowType = match (true) {
+                $tx->needsRefund() => 'CAN_HOAN_TIEN',
+                $tx->isFullyRefunded() => 'HOAN_VE',
+                $tx->isPartiallyRefunded() => 'HOAN_MOT_PHAN',
+                default => 'BAN_HANG',
+            };
             $lines[] = implode(',', [
-                $csvEscape($tx->trang_thai === 'Đã hủy' ? 'HOAN_VE' : 'BAN_HANG'),
+                $csvEscape($rowType),
                 $csvEscape($tx->ma_don),
                 $csvEscape(($tx->thoi_gian_tao ?? $tx->created_at)?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') ?? ''),
                 $csvEscape($tx->kenh_ban),
@@ -1093,6 +1114,8 @@ class AdminController extends Controller
                 (int) $tx->tien_giam_gia,
                 (int) $tx->tong_thanh_toan,
                 (int) $tx->so_tien_da_hoan,
+                (int) $tx->so_tien_can_hoan,
+                $csvEscape($tx->ghe_da_hoan ?? ''),
                 $csvEscape($tx->trang_thai),
             ]);
         }
@@ -1109,6 +1132,8 @@ class AdminController extends Controller
             (int) $kpis['discountTotal'],
             (int) $kpis['grossRevenue'],
             (int) $kpis['refundTotal'],
+            (int) ($kpis['pendingRefundTotal'] ?? 0),
+            $csvEscape('ChoHoan='.($kpis['pendingRefundCount'] ?? 0)),
             $csvEscape('Thuần='.$kpis['netRevenue']),
         ]);
 
@@ -1126,6 +1151,7 @@ class AdminController extends Controller
             'cinemas' => $this->roomRepo->allCinemas(),
             'movies' => $this->phimRepo->allOrdered(),
             'payosStatus' => $this->payosService->configStatus(),
+            'payoutStatus' => $this->payosService->payoutConfigStatus(),
             'staffName' => session('auth_staff_name', 'Phạm Tuấn'),
             'staffSub' => session('auth_staff_sub', 'Quản lý rạp'),
         ]);

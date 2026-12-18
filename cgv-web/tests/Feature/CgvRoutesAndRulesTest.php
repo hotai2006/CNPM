@@ -119,7 +119,7 @@ class CgvRoutesAndRulesTest extends TestCase
         ]);
         $this->assertDatabaseHas('don_hang', [
             'ma_don' => 'DH20261130-01',
-            'trang_thai' => 'Đã hủy',
+            'trang_thai' => 'Hoàn tiền',
         ]);
     }
 
@@ -1065,7 +1065,7 @@ class CgvRoutesAndRulesTest extends TestCase
         $this->post('/admin/reports/refund', ['ticket_code' => 'VE-88412'])
             ->assertRedirect(route('admin.reports'))
             ->assertSessionHas('toast_success');
-        $this->assertDatabaseHas('don_hang', ['ma_don' => 'DH20261130-01', 'trang_thai' => 'Đã hủy']);
+        $this->assertDatabaseHas('don_hang', ['ma_don' => 'DH20261130-01', 'trang_thai' => 'Hoàn tiền']);
 
         // 5. Ghim đích danh phim đứng đầu Hero từ /admin/movies và /admin/settings
         $this->post('/admin/movies', [

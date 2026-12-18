@@ -69,9 +69,16 @@
             <p class="text-sm font-extrabold text-[#1F7A47] tabular-nums">Quầy: {{ \App\Support\CgvFormat::vnd($kpis['posRevenue']) }}</p>
         </div>
         <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
-            <p class="text-[11px] text-slate-400">Hoàn vé &amp; Lấp đầy</p>
+            <p class="text-[11px] text-slate-400">Hoàn tiền &amp; Lấp đầy</p>
             <p class="text-xl font-extrabold text-[#C6283B] tabular-nums">-{{ \App\Support\CgvFormat::vnd($kpis['refundTotal']) }}</p>
-            <p class="text-[11px] text-slate-400">{{ $kpis['refundCount'] }} lượt hoàn · {{ str_replace('.', ',', number_format($kpis['avgOccupancy'], 1)) }}% lấp đầy</p>
+            <p class="text-[11px] text-slate-400">
+                {{ $kpis['refundCount'] }} lượt hoàn · {{ str_replace('.', ',', number_format($kpis['avgOccupancy'], 1)) }}% lấp đầy
+            </p>
+            @if (($kpis['pendingRefundCount'] ?? 0) > 0)
+                <p class="text-[11px] font-bold text-amber-700 pt-0.5">
+                    ⚠ {{ $kpis['pendingRefundCount'] }} đơn Cần hoàn tiền ({{ \App\Support\CgvFormat::vnd($kpis['pendingRefundTotal'] ?? 0) }})
+                </p>
+            @endif
         </div>
     </div>
 
@@ -239,7 +246,9 @@
                         <option value="ALL" {{ ($orderStatus ?? 'ALL') === 'ALL' ? 'selected' : '' }}>Tất cả trạng thái</option>
                         <option value="Sắp chiếu" {{ ($orderStatus ?? '') === 'Sắp chiếu' ? 'selected' : '' }}>Sắp chiếu</option>
                         <option value="Đã sử dụng" {{ ($orderStatus ?? '') === 'Đã sử dụng' ? 'selected' : '' }}>Đã sử dụng</option>
-                        <option value="Đã hoàn vé" {{ ($orderStatus ?? '') === 'Đã hoàn vé' ? 'selected' : '' }}>Đã hoàn vé</option>
+                        <option value="Hoàn tiền" {{ in_array($orderStatus ?? '', ['Hoàn tiền', 'Đã hoàn vé'], true) ? 'selected' : '' }}>Hoàn tiền</option>
+                        <option value="Hoàn tiền một phần" {{ ($orderStatus ?? '') === 'Hoàn tiền một phần' ? 'selected' : '' }}>Hoàn tiền một phần</option>
+                        <option value="Cần hoàn tiền" {{ ($orderStatus ?? '') === 'Cần hoàn tiền' ? 'selected' : '' }}>Cần hoàn tiền (Thanh toán trễ)</option>
                     </select>
                 </form>
             </div>
@@ -258,7 +267,17 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($transactions->take(25) as $tx)
-                        @php $isRef = $tx->trang_thai === 'Đã hủy'; @endphp
+                        @php
+                            $isFullRef = $tx->isFullyRefunded();
+                            $isPartRef = $tx->isPartiallyRefunded();
+                            $isNeedsRef = $tx->needsRefund();
+                            $statusColor = match (true) {
+                                $isNeedsRef => 'text-amber-700',
+                                $isFullRef => 'text-rose-600',
+                                $isPartRef => 'text-sky-700',
+                                default => 'text-[#1F7A47]',
+                            };
+                        @endphp
                         <tr>
                             <td class="py-2.5 px-3 text-xs font-bold text-[#141620]">
                                 {{ $tx->ma_don }}
@@ -273,21 +292,44 @@
                             <td class="py-2.5 px-3 text-xs text-slate-600">
                                 {{ $tx->ten_nguoi_giu ?? 'Khách lẻ' }}
                                 <span class="block text-[11px] text-slate-400">{{ $tx->ghe_tom_tat ?: $tx->combo_tom_tat }}</span>
+                                @if (! empty($tx->ghe_da_hoan))
+                                    <span class="block text-[10px] font-semibold text-[#C6283B]">Đã hoàn ghế: {{ $tx->ghe_da_hoan }}</span>
+                                @endif
                             </td>
                             <td class="py-2.5 px-3 text-xs text-slate-600">{{ $tx->phuong_thuc }}</td>
-                            <td class="py-2.5 px-3 text-xs font-bold text-right tabular-nums {{ $isRef ? 'text-[#C6283B]' : 'text-[#141620]' }}">
-                                {{ $isRef ? '-'.\App\Support\CgvFormat::vnd($tx->so_tien_da_hoan ?: $tx->tong_thanh_toan) : \App\Support\CgvFormat::vnd($tx->tong_thanh_toan) }}
+                            <td class="py-2.5 px-3 text-xs font-bold text-right tabular-nums {{ ($isFullRef || $isNeedsRef) ? 'text-[#C6283B]' : 'text-[#141620]' }}">
+                                @if ($isNeedsRef)
+                                    Cần hoàn {{ \App\Support\CgvFormat::vnd($tx->so_tien_can_hoan ?: $tx->tong_thanh_toan) }}
+                                @elseif ($isFullRef)
+                                    -{{ \App\Support\CgvFormat::vnd($tx->so_tien_da_hoan ?: $tx->tong_thanh_toan) }}
+                                @elseif ($isPartRef)
+                                    {{ \App\Support\CgvFormat::vnd($tx->tong_thanh_toan) }}
+                                    <span class="block text-[10px] font-semibold text-[#C6283B]">Đã hoàn -{{ \App\Support\CgvFormat::vnd($tx->so_tien_da_hoan) }}</span>
+                                @else
+                                    {{ \App\Support\CgvFormat::vnd($tx->tong_thanh_toan) }}
+                                @endif
                             </td>
-                            <td class="py-2.5 px-3 text-[11px] font-semibold text-right {{ $tx->display_status === 'Đã hoàn vé' ? 'text-rose-600' : 'text-[#1F7A47]' }}">{{ $tx->display_status }}</td>
+                            <td class="py-2.5 px-3 text-[11px] font-semibold text-right {{ $statusColor }}">{{ $tx->display_status }}</td>
                             <td class="py-2.5 px-3 text-right">
-                                @if ($tx->display_status === 'Sắp chiếu' && (int) $tx->tong_tien_ve > 0)
-                                    <form method="POST" action="{{ route('admin.reports.refund') }}">
-                                        @csrf
-                                        <input type="hidden" name="ticket_code" value="{{ $tx->ma_ve_hien_thi ?: $tx->ma_don }}" />
-                                        <button type="submit" class="h-8 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-[11px] font-semibold cursor-pointer">
-                                            Hoàn vé
-                                        </button>
-                                    </form>
+                                @if ($isNeedsRef)
+                                    <a href="{{ route('ops.refund', ['q' => $tx->ma_don]) }}" class="h-8 px-3 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold inline-flex items-center">
+                                        Xử lý hoàn
+                                    </a>
+                                @elseif (($tx->display_status === 'Sắp chiếu' || $isPartRef) && (int) $tx->tong_tien_ve > 0)
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <a href="{{ route('ops.refund', ['q' => $tx->ma_don]) }}" class="h-8 px-2.5 rounded-lg bg-[#F2F4F8] hover:bg-slate-200 text-[#141620] text-[11px] font-semibold inline-flex items-center">
+                                            Từng vé
+                                        </a>
+                                        @if (! $isPartRef)
+                                            <form method="POST" action="{{ route('admin.reports.refund') }}">
+                                                @csrf
+                                                <input type="hidden" name="ticket_code" value="{{ $tx->ma_ve_hien_thi ?: $tx->ma_don }}" />
+                                                <button type="submit" class="h-8 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-[11px] font-semibold cursor-pointer">
+                                                    Hoàn đơn
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 @else
                                     <span class="text-[11px] text-slate-400">—</span>
                                 @endif
@@ -319,9 +361,12 @@
                                 Cổng: {{ $po->ma_tra_cuu_cong ?: 'Chưa tạo' }} · Ghế: {{ $po->ghe_tom_tat ?: '—' }}
                             </p>
                         </div>
-                        <div class="text-right shrink-0">
-                            <p class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($po->tong_thanh_toan) }}</p>
-                            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800">{{ $po->trang_thai }}</span>
+                        <div class="text-right shrink-0 space-y-1">
+                            <p class="font-bold text-[#141620]">{{ \App\Support\CgvFormat::vnd($po->needsRefund() ? ($po->so_tien_can_hoan ?: $po->tong_thanh_toan) : $po->tong_thanh_toan) }}</p>
+                            <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold {{ $po->needsRefund() ? 'bg-[#FFF1F3] text-[#C6283B]' : 'bg-amber-100 text-amber-800' }}">{{ $po->trang_thai }}</span>
+                            @if ($po->needsRefund())
+                                <a href="{{ route('ops.refund', ['q' => $po->ma_don]) }}" class="block text-[10px] font-bold text-[#D92D43] hover:underline">Hoàn tiền →</a>
+                            @endif
                         </div>
                     </div>
                 @empty

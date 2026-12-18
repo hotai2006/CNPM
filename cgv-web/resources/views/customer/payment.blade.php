@@ -260,7 +260,11 @@
             orderCode,
             payosStatusUrlTemplate,
             (res) => {
-                window.cgvToast('Đã nhận chuyển khoản qua payOS! Đang xuất vé...', 'success');
+                if (res?.latePayment) {
+                    window.cgvToast(res.message || 'Thanh toán đến sau khi quá hạn giữ ghế — đang chuyển sang trang hoàn tiền...', 'warning');
+                } else {
+                    window.cgvToast('Đã nhận chuyển khoản qua payOS! Đang xuất vé...', 'success');
+                }
                 if (res.redirectUrl) window.location.href = res.redirectUrl;
             },
             (st) => {

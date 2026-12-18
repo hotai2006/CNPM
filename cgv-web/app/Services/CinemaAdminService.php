@@ -538,9 +538,14 @@ class CinemaAdminService
         $dateTo = $this->showtimeRepo->normalizeDateYmd($filters['date_to'] ?? ($filters['date'] ?? null));
         $pendingQuery = mb_strtolower(trim((string) ($filters['pending_q'] ?? '')));
 
-        $orders = DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'nhanVien.rapChieu', 'ves', 'giaoDichs'])
+        $orders = DonHang::with(['suatChieu.phim', 'suatChieu.phongChieu.rapChieu', 'nhanVien.rapChieu', 'ves', 'giaoDichs', 'giaoDichChiTiets'])
             ->orderByDesc('thoi_gian_tao')
             ->get();
+
+        $orderRepo = app(\App\Repositories\DonHangVeRepository::class);
+        foreach ($orders as $ord) {
+            $ord->setAttribute('display_status', $orderRepo->resolveTicketDisplayStatus($ord));
+        }
 
         $matchesOrder = function (DonHang $don) use ($cinemaFilter, $shiftFilter, $channelFilter, $dateFrom, $dateTo): bool {
             $rapObj = $don->suatChieu?->phongChieu?->rapChieu ?? $don->nhanVien?->rapChieu;
@@ -581,16 +586,28 @@ class CinemaAdminService
         };
 
         $filteredOrders = $orders->filter($matchesOrder)->values();
-        $settledOrders = $filteredOrders->filter(fn (DonHang $d) => in_array($d->trang_thai, ['Đã thanh toán', 'Đã hủy'], true))->values();
+        $settledOrders = $filteredOrders->filter(function (DonHang $d): bool {
+            if (in_array($d->trang_thai, [
+                DonHang::STATUS_PAID,
+                DonHang::STATUS_PARTIAL_REFUND,
+                DonHang::STATUS_REFUNDED,
+                DonHang::STATUS_NEEDS_REFUND,
+            ], true)) {
+                return true;
+            }
+
+            // Legacy Đã hủy chỉ tính vào đối soát nếu thực sự có hoàn tiền (không tính đơn giữ ghế chưa thanh toán bị hủy)
+            return $d->trang_thai === DonHang::STATUS_CANCELLED && (int) $d->so_tien_da_hoan > 0;
+        })->values();
 
         $pendingOrders = $orders->filter(function (DonHang $d) use ($cinemaFilter, $pendingQuery): bool {
-            if (! in_array($d->trang_thai, ['Chờ thanh toán', 'Chờ cổng thanh toán'], true)) {
+            if (! in_array($d->trang_thai, [DonHang::STATUS_PENDING, DonHang::STATUS_PENDING_GATEWAY, DonHang::STATUS_NEEDS_REFUND], true)) {
                 return false;
             }
             $rapObj = $d->suatChieu?->phongChieu?->rapChieu;
             if ($pendingQuery !== '') {
                 $hay = mb_strtolower(
-                    $d->ma_don.' '.($d->ma_tra_cuu_cong ?? '').' '.($d->ten_nguoi_giu ?? '').' '.($d->email_nhan_ve ?? '').' '.($d->ma_ve_hien_thi ?? '')
+                    $d->ma_don.' '.($d->ma_tra_cuu_cong ?? '').' '.($d->ten_nguoi_giu ?? '').' '.($d->email_nhan_ve ?? '').' '.($d->ma_ve_hien_thi ?? '').' '.($d->ma_yeu_cau ?? '')
                 );
                 if (! str_contains($hay, $pendingQuery)) {
                     return false;
@@ -610,6 +627,10 @@ class CinemaAdminService
         $discountTotal = 0;
         $refundTotal = 0;
         $refundCount = 0;
+        $fullRefundCount = 0;
+        $partialRefundCount = 0;
+        $pendingRefundCount = 0;
+        $pendingRefundTotal = 0;
         $onlineRevenue = 0;
         $onlineCount = 0;
         $posRevenue = 0;
@@ -618,33 +639,51 @@ class CinemaAdminService
         $movieTotals = [];
 
         foreach ($settledOrders as $o) {
-            if ($o->trang_thai === 'Đã hủy') {
+            if ($o->needsRefund()) {
+                $pendingRefundCount++;
+                $pendingRefundTotal += (int) ($o->so_tien_can_hoan ?: $o->tong_thanh_toan);
+                continue;
+            }
+
+            if ($o->isFullyRefunded()) {
                 $refundedAmt = (int) ($o->so_tien_da_hoan ?: $o->tong_thanh_toan);
                 $refundTotal += $refundedAmt;
                 $refundCount++;
+                $fullRefundCount++;
                 continue;
             }
 
             $paidAmt = (int) $o->tong_thanh_toan;
+            $partialRefAmt = $o->isPartiallyRefunded() ? (int) $o->so_tien_da_hoan : 0;
+            $effectiveAmt = max(0, $paidAmt - $partialRefAmt);
+
             $grossRevenue += $paidAmt;
             $ticketRevenue += (int) $o->tong_tien_ve;
             $comboRevenue += (int) $o->tong_tien_combo;
             $discountTotal += (int) $o->tien_giam_gia;
 
-            $seatCount = $o->ves->whereIn('trang_thai', ['Đã bán', 'Đã sử dụng'])->count()
-                ?: ($o->ghe_tom_tat ? count(array_filter(explode(',', (string) $o->ghe_tom_tat))) : 0);
+            if ($partialRefAmt > 0) {
+                $refundTotal += $partialRefAmt;
+                $refundCount++;
+                $partialRefundCount++;
+            }
+
+            $activeSeats = $o->ves->whereIn('trang_thai', ['Đã bán', 'Đã sử dụng'])->count();
+            $seatCount = $activeSeats > 0
+                ? $activeSeats
+                : ($o->ghe_tom_tat ? max(0, count(array_filter(explode(',', (string) $o->ghe_tom_tat))) - (int) $o->so_ve_da_hoan) : 0);
             $ticketsSold += $seatCount;
 
             if ($o->kenh_ban === 'Quầy') {
-                $posRevenue += $paidAmt;
+                $posRevenue += $effectiveAmt;
                 $posCount++;
             } else {
-                $onlineRevenue += $paidAmt;
+                $onlineRevenue += $effectiveAmt;
                 $onlineCount++;
             }
 
             $mvName = $o->suatChieu?->phim?->ten_phim ?? ($o->tong_tien_ve > 0 ? 'Vé lẻ' : 'Bắp nước F&B');
-            $movieTotals[$mvName] = ($movieTotals[$mvName] ?? 0) + $paidAmt;
+            $movieTotals[$mvName] = ($movieTotals[$mvName] ?? 0) + $effectiveAmt;
         }
 
         $netRevenue = max(0, $grossRevenue - $refundTotal);
@@ -728,6 +767,10 @@ class CinemaAdminService
                 'discountTotal' => $discountTotal,
                 'refundTotal' => $refundTotal,
                 'refundCount' => $refundCount,
+                'fullRefundCount' => $fullRefundCount,
+                'partialRefundCount' => $partialRefundCount,
+                'pendingRefundCount' => $pendingRefundCount,
+                'pendingRefundTotal' => $pendingRefundTotal,
                 'netRevenue' => $netRevenue,
                 'ticketsSold' => $ticketsSold,
                 'onlineRevenue' => $onlineRevenue,
@@ -740,7 +783,7 @@ class CinemaAdminService
             'liveBreakdown' => [
                 'ticketRevenue' => CgvFormat::vnd($ticketRevenue),
                 'fbRevenue' => CgvFormat::vnd($comboRevenue),
-                'orderCount' => $settledOrders->where('trang_thai', 'Đã thanh toán')->count(),
+                'orderCount' => $settledOrders->whereIn('trang_thai', [DonHang::STATUS_PAID, DonHang::STATUS_PARTIAL_REFUND])->count(),
                 'showtimesCount' => $showtimes->count(),
             ],
             'transactions' => $settledOrders,
