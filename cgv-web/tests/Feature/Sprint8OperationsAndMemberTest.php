@@ -670,4 +670,36 @@ class Sprint8OperationsAndMemberTest extends TestCase
             'hang_the' => 'VIP',
         ]);
     }
+
+    public function test_expired_vouchers_are_hidden_from_promotions_and_cannot_be_saved(): void
+    {
+        // Giả lập voucher IMAX-COMBO-30 có trạng thái 'Còn hiệu lực' trong DB nhưng han_su_dung đã qua ngày hôm qua
+        \App\Models\Voucher::where('ma_voucher', 'IMAX-COMBO-30')->update([
+            'trang_thai' => 'Còn hiệu lực',
+            'han_su_dung' => $this->frozenMonday->copy()->subDay()->toDateString(),
+        ]);
+
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $promoHtml = $this->get('/promotions')->assertOk()->getContent();
+        $this->assertStringNotContainsString('IMAX-COMBO-30', $promoHtml);
+        $this->assertStringNotContainsString('OLD-EXP-20', $promoHtml);
+        $this->assertStringContainsString('CGV-GOLD-50K', $promoHtml);
+
+        // Thử lưu trực tiếp mã đã quá hạn -> bị từ chối
+        $this->post('/promotions/IMAX-COMBO-30/toggle')
+            ->assertRedirect()
+            ->assertSessionHas('toast_error');
+        $this->assertDatabaseMissing('khach_hang_voucher', [
+            'ma_kh' => 'KH01',
+            'ma_voucher' => 'IMAX-COMBO-30',
+        ]);
+
+        // Trang Admin vẫn thấy để quản lý gia hạn nếu cần
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+        $adminPricing = $this->get('/admin/pricing')->assertOk()->getContent();
+        $this->assertStringContainsString('IMAX-COMBO-30', $adminPricing);
+    }
 }

@@ -47,6 +47,22 @@ class Voucher extends Model
         'da_luu' => 'boolean',
     ];
 
+    public function isExpired(): bool
+    {
+        if ($this->trang_thai === 'Hết hạn') {
+            return true;
+        }
+
+        if (! $this->han_su_dung) {
+            return false;
+        }
+
+        $todayVnYmd = now('Asia/Ho_Chi_Minh')->format('Y-m-d');
+        $expiryVnYmd = $this->han_su_dung->copy()->timezone('Asia/Ho_Chi_Minh')->format('Y-m-d');
+
+        return $expiryVnYmd < $todayVnYmd;
+    }
+
     public static function normalizeMemberTier(?string $tier): string
     {
         $upper = strtoupper(trim((string) $tier));

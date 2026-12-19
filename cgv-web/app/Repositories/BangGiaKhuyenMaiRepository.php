@@ -203,7 +203,7 @@ class BangGiaKhuyenMaiRepository
         return Voucher::orderBy('ma_voucher')
             ->get()
             ->filter(function (Voucher $v) use ($search, $tier, $type, $onlyActive) {
-                if ($onlyActive && $v->trang_thai !== 'Còn hiệu lực') {
+                if ($onlyActive && ($v->trang_thai !== 'Còn hiệu lực' || $v->isExpired())) {
                     return false;
                 }
                 $okQ = true;
@@ -262,7 +262,7 @@ class BangGiaKhuyenMaiRepository
             ->where('so_luot_con_lai', '>', 0)
             ->orderBy('ma_voucher')
             ->get()
-            ->filter(fn (Voucher $v) => $v->checkEligibility($customer)['ok'])
+            ->filter(fn (Voucher $v) => ! $v->isExpired() && $v->checkEligibility($customer)['ok'])
             ->values();
     }
 

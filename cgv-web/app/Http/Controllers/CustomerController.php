@@ -1377,6 +1377,9 @@ class CustomerController extends Controller
         }
 
         $alreadySaved = $this->pricingRepo->isVoucherSavedByCustomer($customer->ma_kh, $v->ma_voucher);
+        if (! $alreadySaved && ($v->trang_thai !== 'Còn hiệu lực' || $v->isExpired())) {
+            return back()->with('toast_error', "Mã {$v->ma_voucher} đã hết hạn hoặc không còn hiệu lực.");
+        }
         $elig = $v->checkEligibility($customer);
         if (! $alreadySaved && ! $elig['ok']) {
             return back()->with('toast_error', $elig['message']);
