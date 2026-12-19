@@ -383,4 +383,18 @@ class Sprint5SeatSelectionCheckoutTest extends TestCase
         $fbResp->assertSee('let fbCart = {};', false);
         $this->assertMatchesRegularExpression('/id="fb-grand-total"[^>]*>\s*0 đ/u', $fbResp->getContent());
     }
+
+    public function test_unsaved_customer_sees_promotions_link_hint_under_voucher_input(): void
+    {
+        // KH03 chưa lưu bất kỳ voucher nào -> không hiện danh sách gợi ý mà hiện dòng hướng dẫn bấm vào Ưu đãi
+        $this->post('/auth/logout');
+        $this->post('/auth/login', ['identifier' => '0987654321', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+
+        $resp = $this->get('/booking/SC-101/seats')->assertOk();
+        $resp->assertDontSee('id="summary-saved-voucher-list"', false);
+        $resp->assertSee('id="summary-saved-voucher-empty"', false);
+        $resp->assertSee('href="'.route('promotions.index').'"', false);
+        $resp->assertSee('để lấy thêm voucher');
+    }
 }

@@ -88,6 +88,10 @@
                         @endforeach
                     </div>
                 </div>
+            @else
+                <p id="summary-saved-voucher-empty" class="text-[11px] text-slate-400 pt-0.5">
+                    Nhấn vào <a href="{{ route('promotions.index') }}" class="font-semibold text-[#FF6B7D] hover:text-[#FF8595] underline">Ưu đãi</a> để lấy thêm voucher.
+                </p>
             @endif
             <p id="summary-voucher-badge" class="{{ $summary['appliedVoucher'] ? 'inline-flex' : 'hidden' }} items-center gap-1.5 text-[11px] font-medium text-emerald-400">
                 <x-icon name="check" class="size-3.5" />
