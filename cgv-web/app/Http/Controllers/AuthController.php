@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuthService;
+use App\Support\CgvFormat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -115,6 +116,17 @@ class AuthController extends Controller
             'password.confirmed' => 'Mật khẩu xác nhận chưa khớp.',
             'agreed.accepted' => 'Bạn cần đồng ý Điều khoản & Chính sách Hội viên CGV.',
         ]);
+
+        $validator->after(function ($v) use ($request) {
+            $phoneCheck = CgvFormat::validatePhone($request->input('so_dien_thoai'));
+            if (! $phoneCheck['ok']) {
+                $v->errors()->add('so_dien_thoai', $phoneCheck['message']);
+            }
+            $dobCheck = CgvFormat::validateDob($request->input('ngay_sinh'));
+            if (! $dobCheck['ok']) {
+                $v->errors()->add('ngay_sinh', $dobCheck['message']);
+            }
+        });
 
         if ($validator->fails()) {
             return back()

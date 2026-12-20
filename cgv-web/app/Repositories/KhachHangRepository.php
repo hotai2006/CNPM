@@ -85,7 +85,7 @@ class KhachHangRepository
                 $okQ = true;
                 if ($search) {
                     $needle = mb_strtolower(trim($search));
-                    $hay = mb_strtolower($kh->ho_ten.' '.$kh->so_dien_thoai.' '.($card?->ma_the ?? ''));
+                    $hay = mb_strtolower($kh->ho_ten.' '.($kh->so_dien_thoai ?? '').' '.($kh->email ?? '').' '.($card?->ma_the ?? ''));
                     $okQ = str_contains($hay, $needle);
                 }
                 $okTier = true;

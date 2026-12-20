@@ -68,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
                 'payWalletEnabled' => in_array(strtolower($settings['PAY_WALLET_ENABLED'] ?? '1'), ['1', 'true', 'yes', 'on'], true),
                 'payCardEnabled' => in_array(strtolower($settings['PAY_CARD_ENABLED'] ?? '1'), ['1', 'true', 'yes', 'on'], true),
                 'autoClassifyMovies' => in_array(strtolower($settings['AUTO_CLASSIFY_MOVIES'] ?? '0'), ['1', 'true', 'yes', 'on'], true),
+                'autoClosePastShowtimes' => in_array(strtolower($settings['AUTO_CLOSE_PAST_SHOWTIMES'] ?? '1'), ['1', 'true', 'yes', 'on'], true),
             ];
 
             $perms = session('auth_permissions', []);

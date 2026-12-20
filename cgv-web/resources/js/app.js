@@ -806,3 +806,30 @@ document.addEventListener('click', (e) => {
   btn.querySelector('[data-eye-open]')?.classList.toggle('hidden', show);
   btn.querySelector('[data-eye-closed]')?.classList.toggle('hidden', !show);
 });
+
+// Chặn gõ dấu âm/chữ/ký tự đặc biệt ngay khi nhấn phím ở ô SĐT & điểm nguyên dương
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement)) return;
+  if (!el.hasAttribute('data-cgv-phone-input') && !el.hasAttribute('data-cgv-digits-input')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+  if (!/^[0-9]$/.test(e.key)) {
+    e.preventDefault();
+  }
+});
+
+// Lọc & giữ đúng ký tự số cho SĐT [data-cgv-phone-input], điểm [data-cgv-digits-input] và Ngày sinh [data-cgv-dob-input]
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement)) return;
+  if (el.hasAttribute('data-cgv-phone-input')) {
+    const cleaned = el.value.replace(/\D/g, '').slice(0, 11);
+    if (el.value !== cleaned) el.value = cleaned;
+  } else if (el.hasAttribute('data-cgv-digits-input')) {
+    const cleaned = el.value.replace(/\D/g, '');
+    if (el.value !== cleaned) el.value = cleaned;
+  } else if (el.hasAttribute('data-cgv-dob-input')) {
+    const cleaned = el.value.replace(/[^0-9/]/g, '').slice(0, 10);
+    if (el.value !== cleaned) el.value = cleaned;
+  }
+});

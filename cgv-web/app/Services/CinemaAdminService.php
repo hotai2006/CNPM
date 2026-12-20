@@ -141,6 +141,11 @@ class CinemaAdminService
             $code = 'SC-'.$nextNum;
         }
 
+        $nowVn = Carbon::now('Asia/Ho_Chi_Minh');
+        $resolvedStatus = ($trangThai === 'Mở bán' && SuatChieu::isAutoClosePastEnabled() && $check['start']->lessThanOrEqualTo($nowVn))
+            ? 'Ngừng mở bán'
+            : $trangThai;
+
         return $this->showtimeRepo->createWithTickets([
             'ma_suat' => $code,
             'ma_phim' => $maPhim,
@@ -151,7 +156,7 @@ class CinemaAdminService
             'ket_thuc' => $check['end'],
             'dinh_dang_chieu' => $fmt,
             'gia_co_ban' => $basePrice,
-            'trang_thai' => $trangThai,
+            'trang_thai' => $resolvedStatus,
         ]);
     }
 
@@ -174,6 +179,11 @@ class CinemaAdminService
             ? trim((string) $dinhDangChieu)
             : ($room->dinh_dang_phong === '2D' ? '2D Phụ đề' : $room->dinh_dang_phong);
 
+        $nowVn = Carbon::now('Asia/Ho_Chi_Minh');
+        $resolvedStatus = ($trangThai === 'Mở bán' && SuatChieu::isAutoClosePastEnabled() && $check['start']->lessThanOrEqualTo($nowVn))
+            ? 'Ngừng mở bán'
+            : $trangThai;
+
         return $this->showtimeRepo->updateShowtime($maSuat, [
             'ma_phim' => $maPhim,
             'ma_phong' => $maPhong,
@@ -181,7 +191,7 @@ class CinemaAdminService
             'bat_dau' => $check['start'],
             'ket_thuc' => $check['end'],
             'dinh_dang_chieu' => $fmt,
-            'trang_thai' => $trangThai,
+            'trang_thai' => $resolvedStatus,
         ]);
     }
 
@@ -347,6 +357,11 @@ class CinemaAdminService
         }
 
         return $updated;
+    }
+
+    public function syncPastShowtimeStatuses(): int
+    {
+        return SuatChieu::syncExpiredStatuses();
     }
 
     public function nextCinemaCode(): string

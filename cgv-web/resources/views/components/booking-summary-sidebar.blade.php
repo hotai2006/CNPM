@@ -140,9 +140,15 @@
                 {{ \App\Support\CgvFormat::vnd($summary['totalPayable']) }}
             </p>
             @if ($ctaFormId)
+                @php $knownCtaIcons = ['check', 'arrow-right', 'refresh-cw']; @endphp
                 <button type="submit" id="summary-cta-submit" form="{{ $ctaFormId }}" @if ($ctaFormAction) formaction="{{ $ctaFormAction }}" @endif class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">
                     <span id="summary-cta-label">{{ $ctaLabel }}</span>
-                    <x-icon :name="$ctaIcon" class="size-3.5 ml-1.5" />
+                    <span id="summary-cta-icon-check" class="{{ $ctaIcon === 'check' ? 'inline-flex' : 'hidden' }} items-center ml-1.5"><x-icon name="check" class="size-3.5" /></span>
+                    <span id="summary-cta-icon-arrow" class="{{ $ctaIcon === 'arrow-right' ? 'inline-flex' : 'hidden' }} items-center ml-1.5"><x-icon name="arrow-right" class="size-3.5" /></span>
+                    <span id="summary-cta-icon-refresh" class="{{ $ctaIcon === 'refresh-cw' ? 'inline-flex' : 'hidden' }} items-center ml-1.5"><x-icon name="refresh-cw" class="size-3.5" /></span>
+                    @if (! in_array($ctaIcon, $knownCtaIcons, true))
+                        <x-icon :name="$ctaIcon" class="size-3.5 ml-1.5" />
+                    @endif
                 </button>
             @elseif ($ctaHref)
                 <button type="button" id="summary-cta-btn" data-href="{{ $ctaHref }}" class="w-full h-11 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs inline-flex items-center justify-center cursor-pointer">

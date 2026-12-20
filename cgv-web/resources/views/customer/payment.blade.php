@@ -77,21 +77,16 @@
                     @endforeach
                 </div>
 
-                {{-- Free 0 VND Order Panel --}}
+                {{-- Free 0 VND Order Notice (single CTA remains in summary sidebar) --}}
                 <div id="payment-free-area" class="pt-2 {{ $isFreeOrder ? '' : 'hidden' }}">
-                    <div class="rounded-2xl bg-emerald-500/15 border border-emerald-500/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="space-y-1.5">
-                            <p class="inline-flex items-center gap-2 text-sm font-bold text-emerald-300">
-                                <x-icon name="check" class="size-4" />
-                                Đơn hàng miễn phí (0 đ) — Không cần quét mã VietQR
-                            </p>
-                            <p class="text-xs text-slate-300 leading-relaxed">
-                                Mã ưu đãi / điểm thưởng đã thanh toán 100% giá trị đơn hàng. Bấm <strong>Xác nhận xuất vé (0 đ)</strong> để nhận mã vé QR ngay lập tức.
-                            </p>
-                        </div>
-                        <button type="submit" class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 cursor-pointer">
-                            Xác nhận xuất vé (0 đ) →
-                        </button>
+                    <div class="rounded-2xl bg-emerald-500/15 border border-emerald-500/35 p-5 space-y-1.5">
+                        <p class="inline-flex items-center gap-2 text-sm font-bold text-emerald-300">
+                            <x-icon name="check" class="size-4" />
+                            Đơn hàng miễn phí (0 đ) — Không cần quét mã VietQR
+                        </p>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            Mã ưu đãi / điểm thưởng đã thanh toán 100% giá trị đơn hàng. Bấm nút <strong>Xác nhận xuất vé (0 đ)</strong> ở khung thanh toán để nhận mã vé QR ngay lập tức.
+                        </p>
                     </div>
                 </div>
 
@@ -318,6 +313,14 @@
                 ? 'Xác nhận xuất vé (0 đ)'
                 : (isCard ? 'Thanh toán qua cổng thử nghiệm' : 'Kiểm tra giao dịch');
         }
+        const activeIconKey = isFree ? 'check' : (isCard ? 'arrow' : 'refresh');
+        ['check', 'arrow', 'refresh'].forEach((k) => {
+            const el = document.getElementById(`summary-cta-icon-${k}`);
+            if (!el) return;
+            const show = k === activeIconKey;
+            el.classList.toggle('hidden', !show);
+            el.classList.toggle('inline-flex', show);
+        });
         if (ctaSubmit) {
             if (!isFree && isCard) {
                 ctaSubmit.setAttribute('formaction', gatewayStartUrl);

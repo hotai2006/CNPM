@@ -65,6 +65,7 @@ class CgvDatabaseSeeder extends Seeder
             ['PAY_WALLET_ENABLED', 'Bật ví điện tử MoMo / ZaloPay', '1', 'Hiển thị phương thức MoMo / ZaloPay khi thanh toán'],
             ['PAY_CARD_ENABLED', 'Bật thẻ ATM / Visa / Mastercard', '1', 'Hiển thị phương thức thanh toán thẻ ngân hàng/quốc tế'],
             ['AUTO_CLASSIFY_MOVIES', 'Tự phân loại phim theo ngày khởi chiếu', '0', 'Tắt (0) = dùng trạng thái thủ công; Bật (1) = tự phân loại Đang chiếu / Sắp chiếu theo ngày khởi chiếu'],
+            ['AUTO_CLOSE_PAST_SHOWTIMES', 'Tự ngừng bán vé khi qua ngày & giờ chiếu', '1', 'Bật (1) = Tự động chuyển suất chiếu sang Ngừng mở bán khi đã qua ngày và giờ chiếu; Tắt (0) = Giữ trạng thái thủ công'],
         ];
         foreach ($thamSos as [$ma, $ten, $val, $desc]) {
             ThamSo::updateOrCreate(['ma_tham_so' => $ma], [
@@ -104,7 +105,7 @@ class CgvDatabaseSeeder extends Seeder
             ['P01', 'RAP01', 'Phòng 01', '2D', 10, 12, 'Hoạt động', []],
             ['P02', 'RAP01', 'Phòng 02', '3D', 9, 10, 'Hoạt động', []],
             ['P03', 'RAP01', 'Phòng 03', 'IMAX', 10, 12, 'Hoạt động', ['E3']],
-            ['P04', 'RAP01', 'Phòng 04', '4DX', 8, 10, 'Bảo trì ghế E3', ['E3']],
+            ['P04', 'RAP01', 'Phòng 04', '4DX', 8, 10, 'Đang bảo trì', ['E3']],
             ['P05', 'RAP02', 'Phòng 05 · Crescent', '2D', 8, 10, 'Hoạt động', []],
             ['P06', 'RAP02', 'Phòng 06 · Crescent IMAX', 'IMAX', 8, 10, 'Hoạt động', []],
             ['P07', 'RAP03', 'Phòng 07 · Đồng Khởi', '2D', 8, 10, 'Hoạt động', []],

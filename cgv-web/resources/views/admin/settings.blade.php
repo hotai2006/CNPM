@@ -183,6 +183,12 @@
                         <input name="settings[NGUONG_DUYET_HOAN]" value="{{ $p('NGUONG_DUYET_HOAN', '500000') }}" class="w-full h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none tabular-nums" />
                     </div>
                 </div>
+
+                <input type="hidden" name="settings[AUTO_CLOSE_PAST_SHOWTIMES_PRESENT]" value="1" />
+                <label class="flex items-center justify-between rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer">
+                    <span>Tự động ngừng bán vé khi suất chiếu qua ngày &amp; giờ chiếu</span>
+                    <input type="checkbox" name="settings[AUTO_CLOSE_PAST_SHOWTIMES]" value="1" {{ $isOn('AUTO_CLOSE_PAST_SHOWTIMES', true) ? 'checked' : '' }} class="size-4 rounded accent-[#D92D43] cursor-pointer" />
+                </label>
             </div>
 
             {{-- Card 4: Kênh bán & Cổng thanh toán --}}
@@ -246,10 +252,10 @@
                         {{ $cn->ma_rap }}
                         <span class="block text-[10px] font-normal text-slate-400">{{ $cn->phong_chieus_count }} phòng</span>
                     </div>
-                    <input name="ten_rap" value="{{ $cn->ten_rap }}" class="h-9 px-2.5 bg-white rounded-lg text-xs font-semibold outline-none" />
-                    <input name="thanh_pho" value="{{ $cn->thanh_pho }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
-                    <input name="dia_chi" value="{{ $cn->dia_chi }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
-                    <input name="so_dien_thoai" value="{{ $cn->so_dien_thoai }}" class="h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                    <input name="ten_rap" value="{{ $cn->ten_rap }}" class="w-full min-w-0 h-9 px-2.5 bg-white rounded-lg text-xs font-semibold outline-none" />
+                    <input name="thanh_pho" value="{{ $cn->thanh_pho }}" class="w-full min-w-0 h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                    <input name="dia_chi" value="{{ $cn->dia_chi }}" class="w-full min-w-0 h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
+                    <input name="so_dien_thoai" value="{{ $cn->so_dien_thoai }}" class="w-full min-w-0 h-9 px-2.5 bg-white rounded-lg text-xs outline-none" />
                     <button type="submit" name="action" value="save_cinema" class="h-9 px-3.5 rounded-lg bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">Lưu</button>
                     <button type="submit" name="action" value="delete_cinema" class="h-9 px-3 rounded-lg bg-[#FFF1F3] hover:bg-[#ffe1e6] text-[#C6283B] text-xs font-semibold cursor-pointer">Xóa</button>
                 </form>

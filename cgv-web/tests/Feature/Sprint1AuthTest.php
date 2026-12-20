@@ -463,11 +463,31 @@ class Sprint1AuthTest extends TestCase
             'email' => 'hung.tran.staff@cgv.vn',
         ]);
 
-        // Thêm nhân sự mới (+ Thêm) tự sinh email mặc định duy nhất và cho phép cập nhật email + mật khẩu
+        // Nhấn + Thêm nhân sự chỉ mở form trống, không tự sinh nhân viên ảo; tạo mới chỉ khi admin điền đủ thông tin hợp lệ
+        $beforeStaffCount = \App\Models\NhanVien::count();
         $this->post('/admin/people', ['action' => 'add_staff'])
+            ->assertRedirect(route('admin.people', ['staff' => 'NEW']))
+            ->assertSessionHas('toast_error');
+        $this->assertSame($beforeStaffCount, \App\Models\NhanVien::count());
+
+        $this->get('/admin/people?staff=NEW')
+            ->assertOk()
+            ->assertSee('Thêm nhân sự mới')
+            ->assertSee('Tạo nhân sự mới');
+
+        $this->post('/admin/people', [
+            'action' => 'create_staff',
+            'ho_ten' => 'Nhân sự Test Admin',
+            'email' => 'nhansu.moi.admin@cgv.vn',
+            'chuc_vu' => 'Nhân viên bán vé',
+            'ma_rap' => 'RAP01',
+            'ca_lam_viec' => 'Ca sáng · 08:00 – 14:00',
+            'trang_thai' => 'Hoạt động',
+            'perm_pos' => '1',
+        ])
             ->assertRedirect()
             ->assertSessionHas('toast_success');
-        $addedStaff = \App\Models\NhanVien::orderByDesc('ma_nv')->first();
+        $addedStaff = \App\Models\NhanVien::where('email', 'nhansu.moi.admin@cgv.vn')->first();
         $this->assertNotNull($addedStaff);
         $this->assertNotEmpty($addedStaff->email);
 

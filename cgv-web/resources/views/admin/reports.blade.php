@@ -27,33 +27,48 @@
         </div>
     </div>
 
-    <form method="GET" action="{{ route('admin.reports') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        <select name="cinema" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option value="ALL" @selected($cinemaFilter === 'ALL')>Tất cả rạp</option>
-            @foreach ($cinemas ?? [] as $rap)
-                <option value="{{ $rap->ten_rap }}" @selected($cinemaFilter === $rap->ten_rap || $cinemaFilter === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
-            @endforeach
-        </select>
-        <input type="date" name="date_from" value="{{ $dateFrom }}" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none" />
-        <input type="date" name="date_to" value="{{ $dateTo }}" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none" />
-        <select name="shift" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option value="Tất cả các ca" @selected($shiftFilter === 'Tất cả các ca')>Tất cả các ca</option>
-            <option value="Ca sáng" @selected($shiftFilter === 'Ca sáng')>Ca sáng (&lt; 14:00)</option>
-            <option value="Ca tối" @selected($shiftFilter === 'Ca tối')>Ca tối (≥ 14:00)</option>
-        </select>
-        <select name="channel" class="h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
-            <option value="ALL" @selected($channelFilter === 'ALL')>Tất cả kênh bán</option>
-            <option value="Trực tuyến" @selected($channelFilter === 'Trực tuyến')>Trực tuyến (Online)</option>
-            <option value="Quầy" @selected($channelFilter === 'Quầy')>Tại quầy (POS)</option>
-        </select>
-        <button type="submit" class="h-10 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
+    <form method="GET" action="{{ route('admin.reports') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 items-end">
+        <div class="space-y-1 min-w-0">
+            <label for="report-filter-cinema" class="text-[11px] font-medium text-slate-500 block">Cụm rạp</label>
+            <select id="report-filter-cinema" name="cinema" class="w-full min-w-0 h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+                <option value="ALL" @selected($cinemaFilter === 'ALL')>Tất cả rạp</option>
+                @foreach ($cinemas ?? [] as $rap)
+                    <option value="{{ $rap->ten_rap }}" @selected($cinemaFilter === $rap->ten_rap || $cinemaFilter === $rap->ma_rap)>{{ $rap->ten_rap }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="space-y-1 min-w-0">
+            <label for="report-filter-date-from" class="text-[11px] font-medium text-slate-500 block">Ngày bắt đầu</label>
+            <input id="report-filter-date-from" type="date" name="date_from" value="{{ $dateFrom }}" class="w-full min-w-0 h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none" />
+        </div>
+        <div class="space-y-1 min-w-0">
+            <label for="report-filter-date-to" class="text-[11px] font-medium text-slate-500 block">Ngày kết thúc</label>
+            <input id="report-filter-date-to" type="date" name="date_to" value="{{ $dateTo }}" class="w-full min-w-0 h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none" />
+        </div>
+        <div class="space-y-1 min-w-0">
+            <label for="report-filter-shift" class="text-[11px] font-medium text-slate-500 block">Ca làm việc</label>
+            <select id="report-filter-shift" name="shift" class="w-full min-w-0 h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+                <option value="Tất cả các ca" @selected($shiftFilter === 'Tất cả các ca')>Tất cả các ca</option>
+                <option value="Ca sáng" @selected($shiftFilter === 'Ca sáng')>Ca sáng (&lt; 14:00)</option>
+                <option value="Ca tối" @selected($shiftFilter === 'Ca tối')>Ca tối (≥ 14:00)</option>
+            </select>
+        </div>
+        <div class="space-y-1 min-w-0">
+            <label for="report-filter-channel" class="text-[11px] font-medium text-slate-500 block">Kênh bán</label>
+            <select id="report-filter-channel" name="channel" class="w-full min-w-0 h-10 px-3 bg-white rounded-xl text-xs shadow-xs outline-none cursor-pointer">
+                <option value="ALL" @selected($channelFilter === 'ALL')>Tất cả kênh bán</option>
+                <option value="Trực tuyến" @selected($channelFilter === 'Trực tuyến')>Trực tuyến (Online)</option>
+                <option value="Quầy" @selected($channelFilter === 'Quầy')>Tại quầy (POS)</option>
+            </select>
+        </div>
+        <button type="submit" class="w-full h-10 px-4 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white text-xs font-semibold cursor-pointer">
             Lọc báo cáo
         </button>
     </form>
 
     {{-- 4 KPI Cards từ CSDL thực --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="rounded-2xl bg-white p-5 space-y-1 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <div class="rounded-2xl bg-white p-5 space-y-1 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <p class="text-[11px] text-slate-400">Doanh thu thuần (Gross − Hoàn)</p>
             <p id="report-net-revenue" class="text-2xl font-extrabold text-[#141620] tabular-nums">{{ \App\Support\CgvFormat::vnd($kpis['netRevenue']) }}</p>
             <p class="text-[11px] text-slate-400">Thu gộp {{ \App\Support\CgvFormat::vnd($kpis['grossRevenue']) }}</p>
@@ -84,7 +99,7 @@
 
     {{-- Charts Row --}}
     <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-5 items-stretch">
-        <div class="rounded-2xl bg-white p-5 flex flex-col justify-between gap-5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <div class="rounded-2xl bg-white p-5 min-w-0 flex flex-col justify-between gap-5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex items-center justify-between">
                 <h2 class="text-base font-bold text-[#141620]">Doanh thu theo phim &amp; F&amp;B</h2>
                 <span class="text-[11px] text-slate-400">Nghìn đồng</span>
@@ -103,7 +118,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl bg-white p-5 space-y-5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <div class="rounded-2xl bg-white p-5 space-y-5 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <h2 class="text-base font-bold text-[#141620]">Lấp đầy theo phòng</h2>
             <div class="space-y-4">
                 @foreach ($roomOccupancy as $rm)
@@ -125,8 +140,8 @@
     </div>
 
     {{-- Reconciliation Row --}}
-    <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-5 items-start">
-        <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+    <div class="grid grid-cols-1 xl:grid-cols-[1.35fr_0.95fr] gap-5 items-start">
+        <div class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-bold text-[#141620]">Đối soát doanh thu ca</h2>
                 <span class="rounded-full bg-[#FFF4E4] px-3 py-1 text-[10px] font-bold text-[#A86512]">
@@ -163,6 +178,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
 
             <div class="space-y-1.5 pt-2 text-xs">
                 <div class="flex justify-between text-slate-500">
@@ -177,7 +193,7 @@
         </div>
 
         @if ($selectedRecon)
-        <form method="POST" action="{{ route('admin.reports.approve') }}" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <form method="POST" action="{{ route('admin.reports.approve') }}" class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             @csrf
             <input type="hidden" name="ma_bb" value="{{ $selectedRecon->ma_bb }}" />
             <div class="space-y-2">
@@ -230,8 +246,8 @@
     </div>
 
     {{-- Tra cứu đơn chờ thanh toán / chờ đối soát cổng + Chi tiết giao dịch thực tế (VH04) --}}
-    <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
-        <div id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+    <div class="grid grid-cols-1 2xl:grid-cols-[1.8fr_1fr] gap-5 items-start">
+        <div id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-base font-bold text-[#141620]">Chi tiết giao dịch &amp; đơn hàng ({{ $transactions->count() }} đơn)</h2>
                 <form method="GET" action="{{ route('admin.reports') }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -297,7 +313,7 @@
                                 @endif
                             </td>
                             <td class="py-2.5 px-3 text-xs text-slate-600">{{ $tx->phuong_thuc }}</td>
-                            <td class="py-2.5 px-3 text-xs font-bold text-right tabular-nums {{ ($isFullRef || $isNeedsRef) ? 'text-[#C6283B]' : 'text-[#141620]' }}">
+                            <td class="py-2.5 px-3 text-xs font-bold text-right tabular-nums whitespace-nowrap {{ ($isFullRef || $isNeedsRef) ? 'text-[#C6283B]' : 'text-[#141620]' }}">
                                 @if ($isNeedsRef)
                                     Cần hoàn {{ \App\Support\CgvFormat::vnd($tx->so_tien_can_hoan ?: $tx->tong_thanh_toan) }}
                                 @elseif ($isFullRef)
@@ -309,8 +325,8 @@
                                     {{ \App\Support\CgvFormat::vnd($tx->tong_thanh_toan) }}
                                 @endif
                             </td>
-                            <td class="py-2.5 px-3 text-[11px] font-semibold text-right {{ $statusColor }}">{{ $tx->display_status }}</td>
-                            <td class="py-2.5 px-3 text-right">
+                            <td class="py-2.5 px-3 text-[11px] font-semibold text-right whitespace-nowrap {{ $statusColor }}">{{ $tx->display_status }}</td>
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap">
                                 @if ($isNeedsRef)
                                     <a href="{{ route('ops.refund', ['q' => $tx->ma_don]) }}" class="h-8 px-3 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold inline-flex items-center">
                                         Xử lý hoàn
@@ -343,10 +359,12 @@
             </div>
         </div>
 
-        <div id="pending-order-lookup" class="rounded-2xl bg-white p-5 space-y-3 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <div id="pending-order-lookup" class="rounded-2xl bg-white p-5 space-y-3 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <h2 class="text-base font-bold text-[#141620]">Tra mã đơn chờ thanh toán / đối soát cổng</h2>
             <form method="GET" action="{{ route('admin.reports') }}" class="flex flex-col sm:flex-row gap-2">
                 <input type="hidden" name="cinema" value="{{ $cinemaFilter }}" />
+                <input type="hidden" name="date_from" value="{{ $dateFrom }}" />
+                <input type="hidden" name="date_to" value="{{ $dateTo }}" />
                 <input type="hidden" name="shift" value="{{ $shiftFilter }}" />
                 <input type="hidden" name="channel" value="{{ $channelFilter }}" />
                 <input name="pending_q" value="{{ $pendingQuery ?? '' }}" placeholder="Nhập mã đơn (DH...) hoặc mã tra cứu cổng..." class="flex-1 min-w-0 h-9 px-3 bg-[#F3F5F9] rounded-lg text-xs outline-none" />
@@ -376,7 +394,7 @@
         </div>
     </div>
 
-    <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+    <div class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
         <h2 class="text-base font-bold text-[#141620]">Doanh thu &amp; tỷ lệ lấp đầy theo phòng chiếu</h2>
         <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[540px]">

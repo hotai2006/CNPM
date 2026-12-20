@@ -31,6 +31,25 @@
 
             <form method="POST" action="{{ route('admin.movies.post') }}">
                 @csrf
+                <input type="hidden" name="action" value="toggle_auto_close_showtimes" />
+                <input type="hidden" name="movie" value="{{ $selectedMovie?->ma_phim }}" />
+                <input type="hidden" name="schedule" value="{{ $selectedScheduleId }}" />
+                <input type="hidden" name="q" value="{{ $search }}" />
+                <input type="hidden" name="status" value="{{ $statusFilter }}" />
+                <input type="hidden" name="format" value="{{ $formatFilter }}" />
+                <button
+                    id="toggle-auto-close-showtimes-btn"
+                    type="submit"
+                    class="h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer {{ ($autoClosePastEnabled ?? true) ? 'bg-[#EAF5EE] text-[#1F7A47] hover:bg-[#dcf0e3]' : 'bg-white text-slate-600 hover:bg-slate-100 shadow-xs' }}"
+                    title="Tự động chuyển suất chiếu sang Ngừng mở bán sau khi qua ngày và giờ chiếu"
+                >
+                    <span class="size-2 rounded-full {{ ($autoClosePastEnabled ?? true) ? 'bg-[#1F7A47]' : 'bg-slate-300' }}"></span>
+                    <span>Tự ngừng bán sau giờ chiếu: {{ ($autoClosePastEnabled ?? true) ? 'Bật' : 'Tắt' }}</span>
+                </button>
+            </form>
+
+            <form method="POST" action="{{ route('admin.movies.post') }}">
+                @csrf
                 <input type="hidden" name="action" value="add_movie" />
                 <button type="submit" class="h-10 px-5 rounded-xl bg-[#D92D43] hover:bg-[#be2438] text-white font-semibold text-xs cursor-pointer">
                     + Thêm phim mới
@@ -128,7 +147,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-5 items-start">
         {{-- Lập lịch chiếu & Trạng thái mở bán (VH01) --}}
-        <div class="rounded-2xl bg-white p-5 space-y-3.5 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <div class="rounded-2xl bg-white p-5 space-y-3.5 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-base font-bold text-[#141620]">Lập lịch chiếu</h2>
@@ -246,8 +265,13 @@
                             @csrf
                             <input type="hidden" name="action" value="toggle_showtime_status" />
                             <input type="hidden" name="ma_suat" value="{{ $st->ma_suat }}" />
-                            <button type="submit" class="rounded-full px-2.5 py-1 text-[10px] font-bold cursor-pointer {{ $st->trang_thai === 'Mở bán' ? 'bg-[#EAF5EE] text-[#1F7A47]' : 'bg-slate-200 text-slate-600' }}">
-                                {{ $st->trang_thai }}
+                            @php $isPastShow = $st->isPast(); @endphp
+                            <button
+                                type="submit"
+                                title="{{ $isPastShow ? 'Suất chiếu đã qua ngày/giờ mở bán' : 'Bấm để đổi trạng thái mở bán' }}"
+                                class="rounded-full px-2.5 py-1 text-[10px] font-bold cursor-pointer {{ $st->trang_thai === 'Mở bán' ? 'bg-[#EAF5EE] text-[#1F7A47]' : ($isPastShow ? 'bg-slate-200 text-slate-600' : 'bg-slate-200 text-slate-600') }}"
+                            >
+                                {{ $st->trang_thai }}{{ $isPastShow && $st->trang_thai === 'Ngừng mở bán' ? ' · Quá giờ' : '' }}
                             </button>
                         </form>
                     </div>

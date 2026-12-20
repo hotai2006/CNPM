@@ -19,6 +19,7 @@ use App\Services\AuthService;
 use App\Services\BookingService;
 use App\Services\CinemaAdminService;
 use App\Services\PayosService;
+use App\Support\CgvFormat;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -70,8 +71,12 @@ class CustomerController extends Controller
         $tab = $request->input('tab', 'showing');
         $statusFilter = $tab === 'upcoming' ? 'Sắp chiếu' : 'Đang chiếu';
         $search = trim((string) $request->input('q', ''));
-        $formatFilter = (string) $request->input('format', 'ALL');
-        $genreFilter = (string) $request->input('genre', 'ALL');
+        $selectedFormats = $this->parseMultiFilter($request->input('format', 'ALL'));
+        $selectedGenres = $this->parseMultiFilter($request->input('genre', 'ALL'));
+        $selectedAges = array_values(array_unique(array_map('strtoupper', $this->parseMultiFilter($request->input('age', 'ALL')))));
+        $formatFilter = ! empty($selectedFormats) ? implode(',', $selectedFormats) : 'ALL';
+        $genreFilter = ! empty($selectedGenres) ? implode(',', $selectedGenres) : 'ALL';
+        $ageFilter = ! empty($selectedAges) ? implode(',', $selectedAges) : 'ALL';
         $selectedDateRaw = (string) $request->input('date', $defaultDate);
         $selectedDate = $this->showtimeRepo->normalizeDateYmd($selectedDateRaw) ?? $defaultDate;
 
@@ -80,6 +85,7 @@ class CustomerController extends Controller
             'q' => $search,
             'format' => $formatFilter,
             'genre' => $genreFilter,
+            'age' => $ageFilter,
             'date' => $selectedDate,
             'cinema' => $selectedCinema,
         ]]);
@@ -102,7 +108,7 @@ class CustomerController extends Controller
         }
         $heroMovies = $heroPool->take($maxHeroSlides)->values();
 
-        $filteredMovies = $allMovies->filter(function ($m) use ($statusFilter, $search, $formatFilter, $genreFilter) {
+        $filteredMovies = $allMovies->filter(function ($m) use ($statusFilter, $search, $selectedFormats, $selectedGenres, $selectedAges) {
             if ($m->trang_thai !== $statusFilter) {
                 return false;
             }
@@ -113,14 +119,29 @@ class CustomerController extends Controller
                     return false;
                 }
             }
-            if ($formatFilter !== 'ALL') {
-                $fmts = implode(' ', $m->dinh_dang_ho_tro ?? []);
-                if (! str_contains($fmts, $formatFilter)) {
+            if (! empty($selectedFormats)) {
+                $fmts = mb_strtolower(implode(' ', $m->dinh_dang_ho_tro ?? []));
+                $matchedFormat = collect($selectedFormats)->contains(
+                    fn (string $fmt) => str_contains($fmts, mb_strtolower($fmt))
+                );
+                if (! $matchedFormat) {
                     return false;
                 }
             }
-            if ($genreFilter !== 'ALL' && ! str_contains(mb_strtolower($m->the_loai), mb_strtolower($genreFilter))) {
-                return false;
+            if (! empty($selectedGenres)) {
+                $genresLower = mb_strtolower((string) $m->the_loai);
+                $matchedGenre = collect($selectedGenres)->contains(
+                    fn (string $g) => str_contains($genresLower, mb_strtolower($g))
+                );
+                if (! $matchedGenre) {
+                    return false;
+                }
+            }
+            if (! empty($selectedAges)) {
+                $movieAge = strtoupper(trim((string) $m->nhan_do_tuoi));
+                if (! in_array($movieAge, $selectedAges, true)) {
+                    return false;
+                }
             }
 
             return true;
@@ -152,6 +173,25 @@ class CustomerController extends Controller
             ->merge(['Tâm lý', 'Hoạt hình', 'Khoa học viễn tưởng'])
             ->unique()
             ->values();
+        $dynamicAges = collect(['P', 'K', 'T13', 'T16', 'T18'])
+            ->merge(
+                $allMovies->where('trang_thai', '!=', 'Ngừng chiếu')
+                    ->pluck('nhan_do_tuoi')
+                    ->filter()
+                    ->map(fn (string $a) => strtoupper(trim($a)))
+            )
+            ->unique()
+            ->values();
+
+        $activeFilterChips = $this->buildExploreFilterChips(
+            $tab,
+            $selectedCinema,
+            $selectedDate,
+            $search,
+            $selectedFormats,
+            $selectedGenres,
+            $selectedAges
+        );
 
         return view('customer.explore', [
             'heroMovies' => $heroMovies,
@@ -162,14 +202,103 @@ class CustomerController extends Controller
             'bookableByMovie' => $bookableByMovie,
             'dateOptions' => $dateOptions,
             'dynamicGenres' => $dynamicGenres,
+            'dynamicAges' => $dynamicAges,
             'tab' => $tab,
             'search' => $search,
             'formatFilter' => $formatFilter,
             'genreFilter' => $genreFilter,
+            'ageFilter' => $ageFilter,
+            'selectedFormats' => $selectedFormats,
+            'selectedGenres' => $selectedGenres,
+            'selectedAges' => $selectedAges,
+            'activeFilterChips' => $activeFilterChips,
             'selectedDate' => $selectedDate,
             'selectedCinema' => $selectedCinema,
             'navActive' => 'explore',
         ]);
+    }
+
+    /**
+     * Chuẩn hóa tham số đa bộ lọc (hỗ trợ cả chuỗi phân tách dấu phẩy lẫn mảng ?key[]=...).
+     *
+     * @return array<int, string>
+     */
+    private function parseMultiFilter(mixed $raw): array
+    {
+        $items = is_array($raw) ? $raw : explode(',', (string) $raw);
+
+        return collect($items)
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn (string $v) => $v !== '' && strtoupper($v) !== 'ALL')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Tạo danh sách chip bộ lọc đang áp dụng để hiển thị & gỡ từng tiêu chí trên trang Khám phá.
+     *
+     * @param  array<int, string>  $selectedFormats
+     * @param  array<int, string>  $selectedGenres
+     * @param  array<int, string>  $selectedAges
+     * @return array<int, array{group: string, value: string, label: string, removeUrl: string}>
+     */
+    private function buildExploreFilterChips(
+        string $tab,
+        string $selectedCinema,
+        string $selectedDate,
+        string $search,
+        array $selectedFormats,
+        array $selectedGenres,
+        array $selectedAges
+    ): array {
+        $baseQuery = array_filter([
+            'tab' => $tab,
+            'cinema' => $selectedCinema,
+            'date' => $selectedDate,
+            'q' => $search !== '' ? $search : null,
+            'format' => ! empty($selectedFormats) ? implode(',', $selectedFormats) : null,
+            'genre' => ! empty($selectedGenres) ? implode(',', $selectedGenres) : null,
+            'age' => ! empty($selectedAges) ? implode(',', $selectedAges) : null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        $formatLabels = ['2D' => '2D Phụ đề', '3D' => '3D', 'IMAX' => 'IMAX', '4DX' => '4DX'];
+        $chips = [];
+
+        if ($search !== '') {
+            $q = $baseQuery;
+            unset($q['q']);
+            $chips[] = [
+                'group' => 'search',
+                'value' => $search,
+                'label' => 'Từ khóa: "'.$search.'"',
+                'removeUrl' => route('home', $q),
+            ];
+        }
+
+        $appendGroupChips = function (string $group, string $prefix, array $values, array $labelMap = []) use (&$chips, $baseQuery): void {
+            foreach ($values as $val) {
+                $q = $baseQuery;
+                $remaining = array_values(array_diff($values, [$val]));
+                if (! empty($remaining)) {
+                    $q[$group] = implode(',', $remaining);
+                } else {
+                    unset($q[$group]);
+                }
+                $chips[] = [
+                    'group' => $group,
+                    'value' => $val,
+                    'label' => $prefix.': '.($labelMap[$val] ?? $val),
+                    'removeUrl' => route('home', $q),
+                ];
+            }
+        };
+
+        $appendGroupChips('format', 'Định dạng', $selectedFormats, $formatLabels);
+        $appendGroupChips('genre', 'Thể loại', $selectedGenres);
+        $appendGroupChips('age', 'Độ tuổi', $selectedAges);
+
+        return $chips;
     }
 
     public function schedule(Request $request): View
@@ -1266,13 +1395,21 @@ class CustomerController extends Controller
         }
 
         $name = trim((string) $request->input('ho_ten', ''));
-        $phone = trim((string) $request->input('so_dien_thoai', ''));
+        $phoneCheck = CgvFormat::validatePhone($request->input('so_dien_thoai'));
+        if (! $phoneCheck['ok']) {
+            return back()
+                ->with('toast_error', $phoneCheck['message'])
+                ->with('active_modal', 'cgv-member-profile-modal');
+        }
+        $phone = $phoneCheck['value'] ?? '';
         $email = mb_strtolower(trim((string) $request->input('email', '')));
 
         if ($phone !== '' && $phone !== $customer->so_dien_thoai) {
             $dupPhone = \App\Models\KhachHang::where('so_dien_thoai', $phone)->where('ma_kh', '!=', $customerId)->exists();
             if ($dupPhone) {
-                return back()->with('toast_error', 'Số điện thoại này đã được sử dụng cho tài khoản khác.');
+                return back()
+                    ->with('toast_error', 'Số điện thoại này đã được sử dụng cho tài khoản khác.')
+                    ->with('active_modal', 'cgv-member-profile-modal');
             }
         }
 

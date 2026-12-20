@@ -88,7 +88,7 @@
         $hasMgrPerm = ! empty($refundEval['hasManagerPermission']);
     @endphp
     <div class="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-5 items-start">
-        <div class="space-y-4">
+        <div class="space-y-4 min-w-0">
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div class="flex flex-wrap items-center gap-2">
                     @if ($isLateNeedsRefund)

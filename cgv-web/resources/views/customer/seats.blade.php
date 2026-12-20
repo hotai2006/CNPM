@@ -49,7 +49,7 @@
     @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.6fr_0.9fr] gap-6 items-start">
-        <div class="space-y-5">
+        <div class="space-y-5 min-w-0">
             {{-- Seat Map Panel --}}
             <div
                 id="seat-map-panel"

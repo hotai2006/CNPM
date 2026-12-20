@@ -669,6 +669,99 @@ class Sprint8OperationsAndMemberTest extends TestCase
             'diem_tich_luy' => 1000,
             'hang_the' => 'VIP',
         ]);
+
+        // 5. Hội viên đăng ký bằng email không có SĐT và ngày sinh (ngay_sinh = null) bấm vào xem & lưu ở /admin/people không bị lỗi 500
+        \App\Models\KhachHang::create([
+            'ma_kh' => 'KH97',
+            'ho_ten' => 'Nguyễn Co Dính',
+            'so_dien_thoai' => null,
+            'email' => 'codinh@gmail.com',
+            'ngay_sinh' => null,
+            'mat_khau_bam' => bcrypt('cgv2026demo'),
+            'trang_thai' => 'Đã kích hoạt',
+        ]);
+        \App\Models\TheHoiVien::create([
+            'ma_the' => 'CGV-HV-325302',
+            'ma_kh' => 'KH97',
+            'hang_the' => 'Member',
+            'diem_tich_luy' => 0,
+            'tong_chi_tieu_nam' => 0,
+            'nguong_vip' => 10000000,
+            'trang_thai' => 'Hoạt động',
+        ]);
+
+        $this->get('/admin/people?member=KH97&staff=NV01&tier=ALL&role=ALL')
+            ->assertStatus(200)
+            ->assertSee('Nguyễn Co Dính')
+            ->assertSee('codinh@gmail.com')
+            ->assertSee('type="date" name="ngay_sinh"', false)
+            ->assertSee('value=""', false);
+
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH97',
+            'ho_ten' => 'Nguyễn Co Dính',
+            'so_dien_thoai' => '',
+            'email' => 'codinh@gmail.com',
+            'ngay_sinh' => '',
+            'hang_the' => 'Member',
+            'diem_tich_luy' => '0',
+        ])->assertRedirect(route('admin.people', ['member' => 'KH97']))
+            ->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('khach_hang', [
+            'ma_kh' => 'KH97',
+            'ngay_sinh' => null,
+            'so_dien_thoai' => null,
+        ]);
+    }
+
+    public function test_vh01_auto_closes_past_showtimes_and_allows_admin_toggle(): void
+    {
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        // Mặc định AUTO_CLOSE_PAST_SHOWTIMES bật: mở /admin/movies tự động chuyển suất đã qua ngày/giờ (SC-199, SC-198) sang Ngừng mở bán trong DB
+        $adminHtml = $this->get('/admin/movies')->assertStatus(200)->getContent();
+        $this->assertStringContainsString('Tự ngừng bán sau giờ chiếu: Bật', $adminHtml);
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => 'SC-199', 'trang_thai' => 'Ngừng mở bán']);
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => 'SC-198', 'trang_thai' => 'Ngừng mở bán']);
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => 'SC-101', 'trang_thai' => 'Mở bán']);
+
+        // Khi đang bật tự ngừng bán, bấm mở lại suất đã qua giờ SC-199 bị chặn và giữ Ngừng mở bán
+        $this->post('/admin/movies', [
+            'action' => 'toggle_showtime_status',
+            'ma_suat' => 'SC-199',
+        ])->assertRedirect()->assertSessionHas('toast_warning');
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => 'SC-199', 'trang_thai' => 'Ngừng mở bán']);
+
+        // Suất tương lai vừa tạo ở trạng thái Mở bán: khi đồng hồ vượt qua ngày & giờ chiếu -> tự xét Ngừng mở bán
+        $futureStart = $this->frozenMonday->copy()->addDays(4)->setTime(10, 0);
+        $this->post('/admin/movies', [
+            'action' => 'publish_schedule',
+            'sched_movie' => 'PH01',
+            'sched_room' => 'P01',
+            'sched_date' => $futureStart->format('d/m/Y'),
+            'sched_time' => $futureStart->format('H:i'),
+            'sched_format' => '2D Phụ đề',
+            'sched_status' => 'Mở bán',
+        ])->assertSessionHas('toast_success');
+        $timedShow = SuatChieu::where('ma_phong', 'P01')->orderByDesc('created_at')->orderByDesc('bat_dau')->firstOrFail();
+        $this->assertSame('Mở bán', $timedShow->trang_thai);
+
+        \Carbon\Carbon::setTestNow($futureStart->copy()->addMinute());
+        $this->get('/admin/movies')->assertStatus(200);
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => $timedShow->ma_suat, 'trang_thai' => 'Ngừng mở bán']);
+
+        // Tắt tự ngừng bán -> chuyển sang thủ công
+        $this->post('/admin/movies', ['action' => 'toggle_auto_close_showtimes'])
+            ->assertRedirect()->assertSessionHas('toast_info');
+        $this->assertSame('0', \App\Models\ThamSo::strValue('AUTO_CLOSE_PAST_SHOWTIMES'));
+
+        // Bật lại -> tự quét và đồng bộ nếu có suất quá giờ vẫn đang Mở bán
+        SuatChieu::where('ma_suat', $timedShow->ma_suat)->update(['trang_thai' => 'Mở bán']);
+        $this->post('/admin/movies', ['action' => 'toggle_auto_close_showtimes'])
+            ->assertRedirect()->assertSessionHas('toast_success');
+        $this->assertDatabaseHas('suat_chieu', ['ma_suat' => $timedShow->ma_suat, 'trang_thai' => 'Ngừng mở bán']);
     }
 
     public function test_expired_vouchers_are_hidden_from_promotions_and_cannot_be_saved(): void
@@ -701,5 +794,235 @@ class Sprint8OperationsAndMemberTest extends TestCase
             ->assertRedirect(route('admin.movies'));
         $adminPricing = $this->get('/admin/pricing')->assertOk()->getContent();
         $this->assertStringContainsString('IMAX-COMBO-30', $adminPricing);
+    }
+
+    public function test_phone_and_dob_reject_letters_special_chars_and_no_dummy_member_or_staff_auto_creation(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        // 1. Đăng ký khách hàng từ chối SĐT chứa chữ/ký tự đặc biệt, ngày sinh chứa chữ/ký tự lạ và năm sinh tương lai
+        $this->post('/auth/register', [
+            'ho_ten' => 'Nguyễn Kiểm Tra',
+            'email' => 'check.invalid.input@cgv.vn',
+            'so_dien_thoai' => '0909abc!@#',
+            'ngay_sinh' => 'abc!@#',
+            'password' => 'Passw0rd123',
+            'password_confirmation' => 'Passw0rd123',
+            'agreed' => '1',
+        ])->assertSessionHasErrors(['so_dien_thoai', 'ngay_sinh']);
+        $this->assertDatabaseMissing('khach_hang', ['email' => 'check.invalid.input@cgv.vn']);
+
+        $this->post('/auth/register', [
+            'ho_ten' => 'Nguyễn Kiểm Tra',
+            'email' => 'check.future.dob@cgv.vn',
+            'so_dien_thoai' => '0909111222',
+            'ngay_sinh' => '01/01/3000',
+            'password' => 'Passw0rd123',
+            'password_confirmation' => 'Passw0rd123',
+            'agreed' => '1',
+        ])->assertSessionHasErrors(['ngay_sinh']);
+        $this->assertDatabaseMissing('khach_hang', ['email' => 'check.future.dob@cgv.vn']);
+
+        // 2. Đăng nhập quản trị rạp QL01 -> giao diện /admin/people chỉ mở form trống khi bấm + Thêm hội viên / + Thêm nhân sự
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        $peopleHtml = $this->get('/admin/people')->assertOk()->getContent();
+        $this->assertStringContainsString('member=NEW', $peopleHtml);
+        $this->assertStringContainsString('staff=NEW', $peopleHtml);
+        $this->assertStringNotContainsString('name="action" value="add_member"', $peopleHtml);
+        $this->assertStringNotContainsString('name="action" value="add_staff"', $peopleHtml);
+
+        $beforeMembers = \App\Models\KhachHang::count();
+        $beforeStaff = \App\Models\NhanVien::count();
+
+        // Chặn tạo hội viên/nhân sự ảo khi thiếu dữ liệu hoặc gửi action add_member / add_staff rỗng
+        $this->post('/admin/people', ['action' => 'add_member'])
+            ->assertRedirect(route('admin.people', ['member' => 'NEW']))
+            ->assertSessionHas('toast_error');
+        $this->post('/admin/people', ['action' => 'add_staff'])
+            ->assertRedirect(route('admin.people', ['staff' => 'NEW']))
+            ->assertSessionHas('toast_error');
+        $this->assertSame($beforeMembers, \App\Models\KhachHang::count());
+        $this->assertSame($beforeStaff, \App\Models\NhanVien::count());
+
+        // Chặn lưu hội viên với SĐT chứa chữ/ký tự đặc biệt hoặc ngày sinh tương lai 01/01/3000
+        $kh01 = \App\Models\KhachHang::findOrFail('KH01');
+        $originalPhone = $kh01->so_dien_thoai;
+        $originalDob = $kh01->ngay_sinh?->format('Y-m-d');
+
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH01',
+            'ho_ten' => $kh01->ho_ten,
+            'email' => $kh01->email,
+            'so_dien_thoai' => '0909xyz!@#',
+            'ngay_sinh' => '01/01/3000',
+            'hang_the' => 'Gold Member',
+            'diem_tich_luy' => '500',
+        ])
+            ->assertRedirect(route('admin.people', ['member' => 'KH01']))
+            ->assertSessionHasErrors(['so_dien_thoai', 'ngay_sinh'])
+            ->assertSessionHas('toast_error');
+
+        $kh01->refresh();
+        $this->assertSame($originalPhone, $kh01->so_dien_thoai);
+        $this->assertSame($originalDob, $kh01->ngay_sinh?->format('Y-m-d'));
+
+        // Tạo hội viên và nhân sự thành công khi admin nhập tay đầy đủ dữ liệu hợp lệ
+        $this->post('/admin/people', [
+            'action' => 'create_member',
+            'ho_ten' => 'Lê Minh Tâm',
+            'email' => 'leminhtam@cgv.vn',
+            'so_dien_thoai' => '0909555666',
+            'ngay_sinh' => '20/11/1999',
+            'hang_the' => 'Member',
+            'diem_tich_luy' => '0',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+
+        $createdMember = \App\Models\KhachHang::where('email', 'leminhtam@cgv.vn')->first();
+        $this->assertNotNull($createdMember);
+        $this->assertSame('Lê Minh Tâm', $createdMember->ho_ten);
+        $this->assertSame('0909555666', $createdMember->so_dien_thoai);
+        $this->assertSame('1999-11-20', $createdMember->ngay_sinh?->format('Y-m-d'));
+
+        $this->post('/admin/people', [
+            'action' => 'create_staff',
+            'ho_ten' => 'Phạm Quốc Hưng',
+            'email' => 'phamquochung@cgv.vn',
+            'chuc_vu' => 'Nhân viên soát vé',
+            'ma_rap' => 'RAP01',
+            'ca_lam_viec' => 'Ca tối · 14:00 – 22:00',
+            'trang_thai' => 'Hoạt động',
+            'perm_checkin' => '1',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+
+        $this->assertDatabaseHas('nhan_vien', [
+            'ho_ten' => 'Phạm Quốc Hưng',
+            'email' => 'phamquochung@cgv.vn',
+            'chuc_vu' => 'Nhân viên soát vé',
+        ]);
+
+        // Hồ sơ cá nhân khách hàng (/tickets/profile) cũng chặn SĐT chứa chữ/ký tự đặc biệt
+        $this->post('/auth/login', ['identifier' => 'minhanh@gmail.com', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('home'));
+        $kh01BeforeProfile = \App\Models\KhachHang::findOrFail('KH01')->so_dien_thoai;
+        $this->post('/tickets/profile', [
+            'ho_ten' => 'Nguyễn Minh Anh',
+            'so_dien_thoai' => '0909bad!@#',
+            'email' => 'minhanh@gmail.com',
+        ])->assertRedirect()->assertSessionHas('toast_error');
+        $this->assertSame($kh01BeforeProfile, \App\Models\KhachHang::findOrFail('KH01')->so_dien_thoai);
+    }
+
+    public function test_dob_picker_caps_max_year_dynamically_and_points_reject_negative_or_non_digits(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $today2026 = Carbon::today('Asia/Ho_Chi_Minh')->toDateString();
+
+        // Form đăng ký dùng type="date" và giới hạn tối đa năm hiện tại (2026)
+        $regHtml = $this->get('/auth/register')->assertOk()->getContent();
+        $this->assertStringContainsString('id="reg-dob-input" name="ngay_sinh" type="date" min="1900-01-01" max="'.$today2026.'"', $regHtml);
+
+        // Đăng nhập QL01 kiểm tra /admin/people
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        $peopleHtml = $this->get('/admin/people')->assertOk()->getContent();
+        $this->assertStringContainsString('type="date" name="ngay_sinh" min="1900-01-01" max="'.$today2026.'"', $peopleHtml);
+        $this->assertStringContainsString('id="member-points-input" type="text" name="diem_tich_luy" data-cgv-digits-input inputmode="numeric" pattern="[0-9]*"', $peopleHtml);
+
+        // Chặn điểm âm (-10000) và chữ/ký tự lạ trên save_member, recalculate_tier và create_member (không tự lột dấu '-' thành +10000)
+        $kh01 = \App\Models\KhachHang::with('theHoiVien')->findOrFail('KH01');
+        $origPoints = (int) $kh01->theHoiVien->diem_tich_luy;
+        $origTier = $kh01->theHoiVien->hang_the;
+
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH01',
+            'ho_ten' => $kh01->ho_ten,
+            'email' => $kh01->email,
+            'hang_the' => $origTier,
+            'diem_tich_luy' => '-10000',
+        ])->assertSessionHasErrors('diem_tich_luy')->assertSessionHas('toast_error');
+
+        $this->post('/admin/people', [
+            'action' => 'recalculate_tier',
+            'ma_kh' => 'KH01',
+            'diem_tich_luy' => '-10000',
+        ])->assertSessionHasErrors('diem_tich_luy')->assertSessionHas('toast_error');
+
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH01',
+            'ho_ten' => $kh01->ho_ten,
+            'email' => $kh01->email,
+            'hang_the' => $origTier,
+            'diem_tich_luy' => '12ab',
+        ])->assertSessionHasErrors('diem_tich_luy')->assertSessionHas('toast_error');
+
+        $this->post('/admin/people', [
+            'action' => 'create_member',
+            'ho_ten' => 'Nguyễn Âm Điểm',
+            'email' => 'negative.points@cgv.vn',
+            'diem_tich_luy' => '-500',
+        ])->assertSessionHasErrors('diem_tich_luy')->assertSessionHas('toast_error');
+        $this->assertDatabaseMissing('khach_hang', ['email' => 'negative.points@cgv.vn']);
+
+        $kh01->refresh();
+        $this->assertSame($origPoints, (int) $kh01->theHoiVien->diem_tich_luy);
+        $this->assertSame($origTier, $kh01->theHoiVien->hang_the);
+
+        // Chặn chọn ngày năm 2027 khi đang ở năm 2026
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH01',
+            'ho_ten' => $kh01->ho_ten,
+            'email' => $kh01->email,
+            'ngay_sinh' => '2027-01-01',
+        ])->assertSessionHasErrors('ngay_sinh')->assertSessionHas('toast_error');
+
+        // Qua năm 2027 -> max tự động tăng thành 2027-06-15 và cho phép năm 2027, chặn 2028
+        Carbon::setTestNow(Carbon::create(2027, 6, 15, 10, 0, 0, 'Asia/Ho_Chi_Minh'));
+        $people2027Html = $this->get('/admin/people')->assertOk()->getContent();
+        $this->assertStringContainsString('max="2027-06-15"', $people2027Html);
+
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH01',
+            'ho_ten' => $kh01->ho_ten,
+            'email' => $kh01->email,
+            'ngay_sinh' => '2027-05-01',
+        ])->assertRedirect()->assertSessionHas('toast_success');
+
+        $this->post('/admin/people', [
+            'action' => 'save_member',
+            'ma_kh' => 'KH01',
+            'ho_ten' => $kh01->ho_ten,
+            'email' => $kh01->email,
+            'ngay_sinh' => '2028-01-01',
+        ])->assertSessionHasErrors('ngay_sinh')->assertSessionHas('toast_error');
+
+        Carbon::setTestNow();
+    }
+
+    public function test_admin_reports_page_has_balanced_layout_containers_and_responsive_grid_classes(): void
+    {
+        $this->post('/auth/login', ['identifier' => 'QL01', 'password' => 'cgv2026demo'])
+            ->assertRedirect(route('admin.movies'));
+
+        $html = $this->get('/admin/reports')->assertOk()->getContent();
+        $divOpen = preg_match_all('/<div\b/i', $html);
+        $divClose = preg_match_all('/<\/div>/i', $html);
+
+        $this->assertSame($divOpen, $divClose, 'HTML /admin/reports không được thiếu thẻ đóng </div> gây vỡ grid responsive.');
+        $this->assertStringContainsString('for="report-filter-date-from"', $html);
+        $this->assertStringContainsString('Ngày bắt đầu', $html);
+        $this->assertStringContainsString('for="report-filter-date-to"', $html);
+        $this->assertStringContainsString('Ngày kết thúc', $html);
+        $this->assertStringContainsString('grid-cols-1 2xl:grid-cols-[1.8fr_1fr]', $html);
+        $this->assertStringContainsString('id="report-transactions-table" class="rounded-2xl bg-white p-5 space-y-4 min-w-0', $html);
+        $this->assertStringContainsString('id="pending-order-lookup" class="rounded-2xl bg-white p-5 space-y-3 min-w-0', $html);
     }
 }

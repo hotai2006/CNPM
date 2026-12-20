@@ -85,7 +85,7 @@
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
-        <div class="space-y-3">
+        <div class="space-y-3 min-w-0">
             <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <div>
                     <h2 class="text-base font-bold text-[#141620]">Đối chiếu tiền vé, combo và hoàn theo phương thức</h2>

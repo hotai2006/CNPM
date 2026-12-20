@@ -11,7 +11,7 @@
 
     {{-- Top 2 Columns: Ticket Price Table + Edit Form --}}
     <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_0.9fr] gap-5 items-start">
-        <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)] overflow-x-auto">
+        <div class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             <h2 class="text-base font-bold text-[#141620]">Bảng giá vé ({{ $pricingRules->count() }} mức giá)</h2>
             <form method="GET" action="{{ route('admin.pricing') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input type="hidden" name="rule" value="{{ $activeRule?->ma_bang_gia }}" />
@@ -152,7 +152,7 @@
 
     {{-- Bottom 2 Columns: Combos + Discount Vouchers --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <form method="POST" action="{{ route('admin.pricing.post') }}" enctype="multipart/form-data" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <form method="POST" action="{{ route('admin.pricing.post') }}" enctype="multipart/form-data" class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             @csrf
             <input type="hidden" name="ma_combo" value="{{ $activeCombo?->ma_combo }}" />
             <h2 class="text-base font-bold text-[#141620]">Combo bắp nước</h2>
@@ -226,7 +226,7 @@
             @endif
         </form>
 
-        <form method="POST" action="{{ route('admin.pricing.post') }}" class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+        <form method="POST" action="{{ route('admin.pricing.post') }}" class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
             @csrf
             <h2 class="text-base font-bold text-[#141620]">Mã giảm giá</h2>
 

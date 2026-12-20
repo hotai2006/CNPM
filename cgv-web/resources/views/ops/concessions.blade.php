@@ -130,7 +130,7 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-start">
-            <div class="rounded-2xl bg-white p-5 space-y-4 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
+            <div class="rounded-2xl bg-white p-5 space-y-4 min-w-0 shadow-[0_1px_3px_rgba(16,17,23,0.035)]">
                 <h3 class="text-sm font-bold text-[#141620]">Bảng tồn kho theo ca</h3>
                 <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse min-w-[520px]">
